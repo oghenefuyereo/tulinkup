@@ -1,5 +1,14 @@
 import Link from "next/link";
 
+import {
+  adminNavigation,
+  flattenNavigation,
+} from "@/lib/adminNavigation";
+
+// Process the nested menu using recursion.
+const navigationItems = flattenNavigation(adminNavigation);
+
+
 // Keep administrator navigation separate from student and tutor dashboards.
 export function AdminDashboardShell({ name, children, activePage = "overview" }) {
   return (
@@ -21,125 +30,42 @@ export function AdminDashboardShell({ name, children, activePage = "overview" })
               aria-label="Administrator navigation"
               className="mt-6 space-y-2"
             >
-              <Link
-                href="/dashboard/admin"
-                aria-current={activePage === "overview" ? "page" : undefined}
-                className={
-    "block rounded-xl px-4 py-3 font-bold text-white " +
-    (activePage === "overview" ? "bg-[#26469b]" : "")
-  }
-              >
-                Overview
-              </Link>
-
-              <Link
-    href="/dashboard/admin/tutor-approvals"
-    aria-current={
-      activePage === "tutor-approvals" ? "page" : undefined
-    }
-    className={
-      "block rounded-xl px-4 py-3 font-bold text-white " +
-      (activePage === "tutor-approvals" ? "bg-[#26469b]" : "")
-    }
-  >
-    Tutor approvals
-  </Link>
-
-              <Link
-                href="/dashboard/admin/users"
-                aria-current={activePage === "users" ? "page" : undefined}
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "users" ? "bg-[#26469b]" : "")
+              {navigationItems.map(item => {
+                // Display category headings.
+                if (!item.href) {
+                  return (
+                    <p
+                      key={item.id}
+                      className="px-4 pt-4 text-xs font-bold uppercase tracking-wider text-white/60"
+                      style={{
+                        paddingLeft: 16 + item.depth * 12,
+                      }}
+                    >
+                      {item.label}
+                    </p>
+                  );
                 }
-              >
-                All users
-              </Link>
 
+                // Display navigation links.
+                const isActive = activePage === item.id;
 
-              <Link
-                href="/dashboard/admin/students"
-                aria-current={activePage === "students" ? "page" : undefined}
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "students" ? "bg-[#26469b]" : "")
-                }
-              >
-                Students
-              </Link>
-
-              <Link
-                href="/dashboard/admin/tutors"
-                aria-current={activePage === "tutors" ? "page" : undefined}
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "tutors" ? "bg-[#26469b]" : "")
-                }
-              >
-                Tutors
-              </Link>
-
-
-              <Link
-                href="/dashboard/admin/bookings"
-                aria-current={activePage === "bookings" ? "page" : undefined}
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "bookings" ? "bg-[#26469b]" : "")
-                }
-              >
-                Bookings
-              </Link>
-
-              <Link
-                href="/dashboard/admin/group-classes"
-                aria-current={activePage === "group-classes" ? "page" : undefined}
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "group-classes" ? "bg-[#26469b]" : "")
-                }
-              >
-                Group classes
-              </Link>
-
-              <Link
-                href="/dashboard/admin/message-reports"
-                aria-current={
-                  activePage === "message-reports" ? "page" : undefined
-                }
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "message-reports" ? "bg-[#26469b]" : "")
-                }
-              >
-                Message reports
-              </Link>
-
-              <Link
-                href="/dashboard/admin/audit-logs"
-                aria-current={
-                  activePage === "audit-logs" ? "page" : undefined
-                }
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "audit-logs" ? "bg-[#26469b]" : "")
-                }
-              >
-                Audit logs
-              </Link>
-
-              <Link
-                href="/dashboard/admin/settings"
-                aria-current={
-                  activePage === "settings" ? "page" : undefined
-                }
-                className={
-                  "block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "settings" ? "bg-[#26469b]" : "")
-                }
-              >
-                Settings
-              </Link>
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={
+                      "block rounded-xl px-4 py-3 font-bold text-white " +
+                      (isActive ? "bg-[#26469b]" : "")
+                    }
+                    style={{
+                      paddingLeft: 16 + item.depth * 12,
+                    }}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
 
           </div>
