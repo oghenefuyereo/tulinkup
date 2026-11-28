@@ -1,12 +1,24 @@
 # Overview
 
-I am a software engineer and the founder of Inovenatic Group, a digital solutions company registered in Ontario, Canada. Inovenatic helps businesses of all sizes establish and strengthen their online and physical presence through software development, branding, and digital services to improve their visibility, sales, and revenue.
+I am a software product engineer and the founder of Inovenatic Group, a digital solutions company registered in Ontario, Canada. Inovenatic helps businesses of all sizes establish and strengthen their online and physical presence through software development, branding, and digital services to improve their visibility, sales, and revenue.
 
-TuLinkUp is an educational technology product under Inovenatic Group, designed to connect students with tutors and make academic support more accessible. I launched the TuLinkUp website with a waitlist in September 2026 to introduce the platform and generate interest. Developing this application is an opportunity to transform that initial concept into a functional software product while expanding my programming knowledge.
+TuLinkUp is an educational technology product under Inovenatic Group, designed to connect students with tutors and make academic support more accessible. I launched the TuLinkUp website with a waitlist in September 2026 to introduce the platform and generate interest.
 
-I am using JavaScript to develop the application's core functionality, including managing tutor information, processing user interactions, and building features that will allow students to discover tutors based on their learning needs. This work provides practical experience with JavaScript syntax and programming concepts such as variables, functions, arrays, objects, conditional statements, loops, and asynchronous operations.
+For this module, I continued developing TuLinkUp by improving the authentication system and developing an administrator dashboard. I integrated Google and GitHub authentication to allow users to register and sign in using their existing accounts. I also implemented administrator features for managing students, tutors, tutor approvals, account statuses, bookings, and group classes.
 
-My purpose for developing TuLinkUp is to deepen my understanding of JavaScript, strengthen my problem-solving skills, and gain experience writing clean, reusable, and maintainable code. As I continue building the platform, I want to apply what I learn to create reliable software solutions that solve real-world problems and support the long-term growth of Inovenatic Group.
+Throughout this module, I worked with the following JavaScript programming concepts:
+
+Displaying output: Using JavaScript and React to display platform statistics, user information, and administrator dashboard content.
+
+Array functions: Using built-in JavaScript array methods such as map(), filter(), and flatMap() to process and display application data.
+
+Recursion: Implementing a recursive function to process nested administrator navigation items and organize the dashboard menu.
+
+External libraries: Using JavaScript libraries and npm packages to support authentication, application security, and other platform functionality.
+
+Exception handling: Using try, catch, and throw to handle authentication errors, invalid inputs, database errors, and unauthorized requests.
+
+My purpose for continuing the development of TuLinkUp is to deepen my understanding of JavaScript, improve my problem-solving skills, and gain practical experience developing secure, reusable, and maintainable software. This project also allows me to apply what I learn to solve real-world problems and support the long-term growth of Inovenatic Group.
 
 [Software Demo Video](https://youtu.be/3aJ22Dq3qv4)
 
@@ -41,3 +53,28 @@ This development environment allows me to practice JavaScript programming, datab
 - Enhance the user interface and mobile responsiveness.
 - Conduct comprehensive testing and fix remaining bugs.
 - Deploy TuLinkUp for public use and continue improving the platform based on user feedback.
+
+
+
+
+
+
+I am a software product engineer and the founder of Inovenatic Group, a digital solutions company registered in Ontario, Canada. Inovenatic helps businesses of all sizes establish and strengthen their online and physical presence through software development, branding, and digital services to improve their visibility, sales, and revenue.
+
+TuLinkUp is an educational technology product under Inovenatic Group, designed to connect students with tutors and make academic support more accessible. I launched the TuLinkUp website with a waitlist in September 2026 to introduce the platform and generate interest.
+
+For this module, I continued developing TuLinkUp by improving the authentication system and developing an administrator dashboard. I integrated Google and GitHub authentication to allow users to register and sign in using their existing accounts. I also implemented administrator features for managing students, tutors, tutor approvals, account statuses, bookings, and group classes.
+
+Throughout this module, I worked with the following JavaScript programming concepts:
+
+Displaying output: Using JavaScript and React to display platform statistics, user information, and administrator dashboard content.
+
+Array functions: Using built-in JavaScript array methods such as map(), filter(), and flatMap() to process and display application data.
+
+Recursion: Implementing a recursive function to process nested administrator navigation items and organize the dashboard menu.
+
+External libraries: Using JavaScript libraries and npm packages to support authentication, application security, and other platform functionality.
+
+Exception handling: Using try, catch, and throw to handle authentication errors, invalid inputs, database errors, and unauthorized requests.
+
+My purpose for continuing the development of TuLinkUp is to deepen my understanding of JavaScript, improve my problem-solving skills, and gain practical experience developing secure, reusable, and maintainable software. This project also allows me to apply what I learn to solve real-world problems and support the long-term growth of Inovenatic Group.
