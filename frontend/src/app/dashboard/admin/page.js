@@ -1,12 +1,13 @@
+
 import AdminOverviewRefresh from "@/components/AdminOverviewRefresh";
 import Link from "next/link";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
-// Import server-side authentication utilities.
+// Import the tools needed to read cookies and redirect users.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-// Prevent caching of protected administrator information.
+// Always load fresh dashboard data instead of using cached data.
 export const dynamic = "force-dynamic";
 
 export const metadata = {
@@ -17,12 +18,12 @@ export const metadata = {
   },
 };
 
-// Configure the Express backend URL.
+// Get the backend URL from the environment variables.
 const API_URL = (
   process.env.API_URL || "http://localhost:5001"
 ).replace(/\/+$/, "");
 
-// Verify protected requests through the Express backend.
+// Send a request to the backend using the user's login token.
 async function getProtectedData(endpoint, token) {
   return fetch(API_URL + endpoint, {
     headers: {
@@ -35,7 +36,7 @@ async function getProtectedData(endpoint, token) {
   });
 }
 
-// Display a safe error without exposing backend information.
+// Show an error message when administrator access cannot be verified.
 function VerificationError() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-20">
@@ -51,7 +52,7 @@ function VerificationError() {
   );
 }
 
-// Create the protected administrator dashboard.
+// Check who is signed in and load the administrator dashboard.
 export default async function AdminDashboard() {
   const cookieStore = await cookies();
 
@@ -59,7 +60,7 @@ export default async function AdminDashboard() {
     "tulinkup_token"
   )?.value;
 
-  // Require authentication before loading administrator content.
+  // Send the user to the login page if there is no token.
   if (!token) {
     redirect("/login");
   }
@@ -67,6 +68,7 @@ export default async function AdminDashboard() {
   let userResponse;
   let user;
 
+  // Get the details of the currently signed-in user.
   try {
     userResponse = await getProtectedData(
       "/api/auth/me",
@@ -81,7 +83,7 @@ export default async function AdminDashboard() {
     return <VerificationError />;
   }
 
-  // Reject invalid or expired authentication.
+  // Ask the user to log in again if the token is no longer valid.
   if (userResponse.status === 401) {
     redirect("/login");
   }
@@ -90,24 +92,25 @@ export default async function AdminDashboard() {
     return <VerificationError />;
   }
 
-  // Redirect authenticated students to their own dashboard.
+  // Students should only have access to their own dashboard.
   if (user.role === "student") {
     redirect("/dashboard/student");
   }
 
-  // Redirect authenticated tutors to their own dashboard.
+  // Tutors should only have access to their own dashboard.
   if (user.role === "tutor") {
     redirect("/dashboard/tutor");
   }
 
-  // Reject unsupported roles.
+  // Only administrators can continue to this dashboard.
   if (user.role !== "admin") {
     redirect("/login");
   }
 
-  // Confirm authorization using the protected administrator API.
   let adminResponse;
 
+  // Get the dashboard data and confirm administrator access.
+  // Use try and catch to handle errors from the backend request.
   try {
     adminResponse = await getProtectedData(
       "/api/admin/dashboard",
@@ -125,10 +128,9 @@ export default async function AdminDashboard() {
     return <VerificationError />;
   }
 
-
-  // Read the statistics returned by the protected administrator API.
   let dashboard;
 
+  // Convert the backend response into a JavaScript object.
   try {
     dashboard = await adminResponse.json();
   } catch {
@@ -137,10 +139,12 @@ export default async function AdminDashboard() {
 
   const statistics = dashboard?.statistics;
 
+  // Check that a count is a safe whole number and is not negative.
   function validCount(value) {
     return Number.isSafeInteger(value) && value >= 0;
   }
 
+  // Group related statistics so they can be displayed together.
   const statisticGroups = [
     {
       title: "Platform users",
@@ -182,7 +186,8 @@ export default async function AdminDashboard() {
     },
   ];
 
-  // Reject missing or invalid statistics instead of displaying misleading totals.
+  // Use every() to check all the counts before displaying them.
+  // Also check that the response was successful and has a valid date.
   if (
     dashboard?.success !== true ||
     !statisticGroups.every(group =>
@@ -196,6 +201,7 @@ export default async function AdminDashboard() {
 
   const users = statistics.users;
 
+  // Make sure the account counts match the total number of users.
   if (
     users.students + users.tutors + users.administrators !== users.total ||
     users.active + users.suspended + users.removed !== users.total
@@ -203,11 +209,13 @@ export default async function AdminDashboard() {
     return <VerificationError />;
   }
 
+  // Use Administrator as the default name if no name is available.
   const fullName =
     user.full_name ||
     user.fullName ||
     "Administrator";
 
+  // Store the administration pages and their descriptions in an array.
   const modules = [
     {
       title: "User management",
@@ -246,14 +254,17 @@ export default async function AdminDashboard() {
     },
   ];
 
+  // Format numbers to make large counts easier to read.
   const numberFormat = new Intl.NumberFormat("en-CA");
 
+  // Display the last updated date and time in Toronto time.
   const updatedAt = new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "America/Toronto",
   }).format(new Date(dashboard.generatedAt));
 
+  // Display the dashboard information in the browser.
   return (
     <AdminDashboardShell name={fullName} activePage="overview">
       <div className="min-w-0">
@@ -263,6 +274,7 @@ export default async function AdminDashboard() {
           Administrator Dashboard
         </h1>
 
+        {/* Display the name of the signed-in administrator. */}
         <p className="mt-3 text-[#71809a]">
           Welcome, {fullName}. Monitor and manage your platform.
         </p>
@@ -287,6 +299,7 @@ export default async function AdminDashboard() {
           </h2>
 
           <div className="mt-4 grid gap-5 xl:grid-cols-2">
+            {/* Use map() to create a card for each group of statistics. */}
             {statisticGroups.map(group => (
               <article key={group.title} className="panel p-5">
                 <div className="flex items-center justify-between gap-3">
@@ -303,6 +316,7 @@ export default async function AdminDashboard() {
                 </div>
 
                 <dl className="mt-5 grid grid-cols-2 gap-3">
+                  {/* Use another map() to display each label and its value. */}
                   {group.items.map(([label, value]) => (
                     <div
                       key={label}
@@ -340,6 +354,7 @@ export default async function AdminDashboard() {
           </h2>
 
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {/* Create a navigation card for each module in the array. */}
             {modules.map(module => (
               <Link
                 key={module.href}
