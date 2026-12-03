@@ -2,6 +2,7 @@
 
 const {
   getStripeIdentityConfiguration,
+  getStripeIdentityClient,
 } = require("../config/stripeIdentity");
 
 const {
@@ -169,8 +170,7 @@ async function retrieveStripeVerificationSession(
   const sessionId =
     validateStripeSessionId(providerSessionId);
 
-  const { stripe } =
-    getStripeIdentityConfiguration();
+  const stripe = getStripeIdentityClient();
 
   let session;
 

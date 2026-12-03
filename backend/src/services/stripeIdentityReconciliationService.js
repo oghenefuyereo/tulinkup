@@ -5,7 +5,6 @@ const pool = require("../config/db");
 const {
   IDENTITY_PROVIDER,
   IDENTITY_ENVIRONMENT,
-  requireStripeIdentityEnabled,
 } = require("../config/stripeIdentity");
 
 const {
@@ -77,7 +76,8 @@ async function reconcileStripeIdentityEvent(
   authenticatedEvent,
   database = pool
 ) {
-  requireStripeIdentityEnabled();
+  // Existing sessions must reconcile even when
+  // new verification requests are disabled.
 
   const event =
     normalizeStripeIdentityEvent(authenticatedEvent);
@@ -343,25 +343,25 @@ async function reconcileStripeIdentityEvent(
       `UPDATE public.tutor_verifications
        SET provider_session_id = $1,
            provider_status = $2,
-           status = $3,
+           status = $3::varchar,
            updated_at = NOW(),
            reviewed_at = CASE
-             WHEN $3 = 'pending' THEN NULL
-             WHEN status <> $3 THEN NOW()
+             WHEN $3::varchar = 'pending' THEN NULL
+             WHEN status <> $3::varchar THEN NOW()
              ELSE reviewed_at
            END,
            reviewed_by = CASE
-             WHEN status <> $3 THEN NULL
+             WHEN status <> $3::varchar THEN NULL
              ELSE reviewed_by
            END,
            verified_at = CASE
-             WHEN $3 = 'verified'
+             WHEN $3::varchar = 'verified'
                AND status <> 'verified'
              THEN NOW()
              ELSE verified_at
            END,
            expires_at = CASE
-             WHEN $3 = 'verified'
+             WHEN $3::varchar = 'verified'
                AND status <> 'verified'
              THEN NOW() + ($4::integer * INTERVAL '1 day')
              ELSE expires_at
