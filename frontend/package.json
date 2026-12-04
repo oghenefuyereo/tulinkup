@@ -27,5 +27,10 @@
   "main": "index.js",
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.0"
+    }
+  }
 }
