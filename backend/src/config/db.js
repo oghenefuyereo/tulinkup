@@ -61,7 +61,13 @@ if (allowLocalTestConnection) {
 // Share the connection pool across the backend.
 const pool = new Pool({
   connectionString,
-  ssl
+  ssl,
+
+  // Prevent indefinitely blocked database connection requests.
+  connectionTimeoutMillis: 5000,
+
+  // Release unused database connections after 30 seconds.
+  idleTimeoutMillis: 30000
 });
 
 // Handle unexpected errors from idle database connections.

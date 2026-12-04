@@ -7,11 +7,20 @@ const { initializeSocketServer } = require("./realtime/socketServer");
 const cors = require("cors");
 const pool = require("./config/db");
 
+const {
+  getDiditConfig,
+} = require("./config/didit");
+
+const {
+  createDiditWebhookWorker,
+} = require("./workers/diditWebhookWorker");
+
 const { handleStripeWebhook } = require("./controllers/stripeWebhookController");
 
 // Routes for the main features of TuLinkUp.
 const authRoutes = require("./routes/authRoutes");
 const tutorRoutes = require("./routes/tutorRoutes");
+const tutorVerificationRoutes = require("./routes/tutorVerificationRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const availabilityRoutes = require("./routes/availabilityRoutes");
@@ -51,6 +60,12 @@ app.post(
     limit: "256kb",
   }),
   handleStripeWebhook
+);
+
+// Register Didit with dedicated JSON parsing and error handling.
+app.use(
+  "/api/verifications/didit",
+  require("./routes/diditWebhookRoutes")
 );
 
 // Allow Express to read JSON sent from the frontend.
@@ -112,6 +127,7 @@ app.use("/api/auth", authRoutes);
 // Register protected administrator endpoints.
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/tutors", tutorRoutes);
+app.use("/api/tutor-verifications", tutorVerificationRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/availability", availabilityRoutes);
@@ -188,23 +204,127 @@ app.use((error, req, res, next) => {
   });
 });
 
+// Configure the optional Didit background worker.
+const diditConfig = getDiditConfig();
+
+if (diditConfig.enabled && !diditConfig.applicationId) {
+  throw new Error("Didit application configuration is incomplete.");
+}
+
+const diditWorker = diditConfig.enabled
+  ? createDiditWebhookWorker()
+  : null;
+
 // Start the TuLinkUp backend.
 const server = http.createServer(app);
 
-// Attach real-time messaging to the existing HTTP server.
-initializeSocketServer(server, FRONTEND_URL);
+// Attach real-time messaging to the shared HTTP server.
+const io = initializeSocketServer(server, FRONTEND_URL);
+
+const SHUTDOWN_TIMEOUT_MS = 25000;
+
+let shuttingDown = false;
+
+// Stop background processing and release server resources.
+async function shutdown(signal, exitCode = 0) {
+  if (shuttingDown) {
+    return;
+  }
+
+  shuttingDown = true;
+
+  console.log("TuLinkUp shutdown initiated.", { signal });
+
+  // Prevent indefinitely blocked shutdown operations.
+  const deadline = setTimeout(() => {
+    console.error("TuLinkUp shutdown deadline exceeded.");
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+
+  try {
+    // Stop claiming new verification events.
+    const workerStopped = diditWorker
+      ? diditWorker.stop()
+      : Promise.resolve();
+
+    // Socket.IO closes its connections and attached HTTP server.
+    const serverClosed = new Promise((resolve, reject) => {
+      io.close(error => {
+        if (
+          error &&
+          error.code !== "ERR_SERVER_NOT_RUNNING"
+        ) {
+          reject(error);
+          return;
+        }
+
+        resolve();
+      });
+    });
+
+    // Allow existing HTTP requests and worker processing to finish.
+    await Promise.all([
+      workerStopped,
+      serverClosed,
+    ]);
+
+    // Release database connections after active work finishes.
+    await pool.end();
+
+    clearTimeout(deadline);
+
+    console.log("TuLinkUp shutdown completed.");
+
+    process.exit(exitCode);
+  } catch {
+    clearTimeout(deadline);
+
+    console.error("TuLinkUp graceful shutdown failed.");
+
+    process.exit(1);
+  }
+}
+
+// Handle termination requests from the hosting environment.
+process.once("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});
+
+process.once("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+
+// Handle HTTP server failures without exposing sensitive data.
+server.on("error", () => {
+  console.error("TuLinkUp HTTP server error.");
+
+  void shutdown("server_error", 1);
+});
 
 // Start the shared HTTP and Socket.IO server.
 server.listen(PORT, () => {
+  if (shuttingDown) {
+    return;
+  }
+
   console.log(`TuLinkUp API listening on port ${PORT}`);
   console.log(`Frontend: ${FRONTEND_URL}`);
-});
 
-// Show any errors that happen when starting the server.
-server.on("error", (error) => {
-  console.error("Server error:", error.message);
+  if (diditWorker) {
+    try {
+      diditWorker.start();
+
+      console.log("Didit background worker started.");
+    } catch {
+      console.error("Didit background worker startup failed.");
+
+      void shutdown("worker_startup_error", 1);
+    }
+  } else {
+    console.log("Didit background worker disabled.");
+  }
 });
 
 server.on("close", () => {
-  console.log("TuLinkUp server was closed");
+  console.log("TuLinkUp server was closed.");
 });

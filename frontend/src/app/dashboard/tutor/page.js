@@ -187,7 +187,15 @@ export default async function TutorDashboard() {
             Set availability
           </Link>
 
-          {/* Allow tutors to manage their group live classes. */}
+          {/* Provide access to tutor verification. */}
+        <Link
+          href="/dashboard/tutor/verification"
+          className="btn-secondary"
+        >
+          Manage verification
+        </Link>
+
+        {/* Allow tutors to manage their group live classes. */}
           <Link
             href="/dashboard/tutor/group-classes"
             className="btn-primary"

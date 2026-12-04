@@ -70,7 +70,14 @@ export function DashboardShell({
             "/profile",
           ],
 
-          // Manage tutoring availability.
+          // Manage tutor identity and background verification.
+        [
+          "user",
+          "Verification",
+          "/dashboard/tutor/verification",
+        ],
+
+        // Manage tutoring availability.
           [
             "calendar",
             "Availability",
