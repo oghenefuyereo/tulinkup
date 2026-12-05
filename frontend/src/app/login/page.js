@@ -15,8 +15,6 @@ export default function LoginPage() {
     <>
       <AuthForm mode="login" />
       <div className="mx-auto max-w-md px-4 pb-8 text-center text-sm">
-        <a className="text-blue-700 underline" href="/forgot-password">Forgot your password?</a>
-        <span className="mx-2">·</span>
         <a className="text-blue-700 underline" href="/verify-email">Verify your email</a>
       </div>
     </>

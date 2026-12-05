@@ -498,9 +498,7 @@ export function AuthForm({
                 </label>
 
                 {/* Display the password recovery placeholder. */}
-                <span className="font-semibold text-[#26469b]">
-                  Forgot password?
-                </span>
+                <a href="/forgot-password" className="font-semibold text-[#26469b] cursor-pointer hover:underline">Forgot password?</a>
               </div>
             )}
 
