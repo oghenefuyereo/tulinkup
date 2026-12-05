@@ -53,6 +53,14 @@ function validateUuid(value) {
 // Accept verification links only from the expected provider.
 function validateSessionUrl(value) {
   try {
+    if (
+      typeof value !== "string" ||
+      value.trim() !== value ||
+      value.length === 0
+    ) {
+      throw new Error("Invalid URL");
+    }
+
     const url = new URL(value);
 
     if (
@@ -60,7 +68,8 @@ function validateSessionUrl(value) {
       url.username ||
       url.password ||
       url.hash ||
-      !url.pathname.startsWith("/session/")
+      !url.pathname.startsWith("/session/") ||
+      url.pathname.slice("/session/".length).length === 0
     ) {
       throw new Error("Invalid URL");
     }
@@ -233,11 +242,11 @@ const MAX_DECISION_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 // Retrieve a decision directly from the authenticated provider API.
 // Expected identifiers must originate from a trusted database record.
-async function retrieveVerificationDecision({
+async function retrieveAuthenticatedDecision({
   tutorUserId,
   sessionId,
   attemptId,
-}) {
+}, includeContinuation = false) {
   const config = requireDiditEnabled();
 
   const userId = validateVerificationId(tutorUserId);
@@ -320,7 +329,34 @@ async function retrieveVerificationDecision({
     attemptId: reference,
     status: data.status,
     environment: config.environment,
+    ...(includeContinuation
+      ? {
+          verificationUrl:
+            RESUMABLE_DIDIT_STATUSES.includes(data.status) &&
+            data.session_url
+              ? validateSessionUrl(data.session_url)
+              : null,
+        }
+      : {}),
   };
+}
+
+// Only explicitly permitted provider states may resume.
+const RESUMABLE_DIDIT_STATUSES = Object.freeze([
+  "Not Started",
+  "In Progress",
+  "Awaiting User",
+]);
+
+// Preserve the existing sanitized decision response.
+async function retrieveVerificationDecision(input) {
+  return retrieveAuthenticatedDecision(input);
+}
+
+// Retrieve a continuation URL only for an authenticated
+// session belonging to the expected tutor and attempt.
+async function retrieveVerificationContinuation(input) {
+  return retrieveAuthenticatedDecision(input, true);
 }
 
 module.exports = {
@@ -328,4 +364,5 @@ module.exports = {
   DIDIT_STATUSES,
   createVerificationSession,
   retrieveVerificationDecision,
+  retrieveVerificationContinuation,
 };

@@ -25,6 +25,7 @@ function handleVerificationError(res, error) {
     "VERIFICATION_ALREADY_PROCESSING",
     "VERIFICATION_RECONCILIATION_REQUIRED",
     "VERIFICATION_COMMIT_UNCERTAIN",
+    "VERIFICATION_CONTINUATION_CHANGED",
   ]);
 
   const status = Object.hasOwn(messages, error?.statusCode)
@@ -33,7 +34,11 @@ function handleVerificationError(res, error) {
 
   const response = {
     success: false,
-    message: messages[status],
+    message:
+      status === 409 &&
+      error?.code === "VERIFICATION_CONTINUATION_CHANGED"
+        ? "Verification changed during continuation. Refresh your status."
+        : messages[status],
   };
 
   if (allowedCodes.has(error?.code)) {

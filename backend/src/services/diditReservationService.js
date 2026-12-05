@@ -26,7 +26,8 @@ const RESERVATION_COLUMNS = `
   provider_session_id,
   provider_status,
   submitted_at,
-  updated_at
+  updated_at,
+  xmin::text AS row_version
 `;
 
 // Serialize reservation operations for the same tutor.
@@ -142,6 +143,59 @@ async function reserveDiditVerification(
         created: true,
         verification,
       };
+    },
+    database
+  );
+}
+
+// Revalidate an existing session after the provider request.
+// Never create or modify a reservation during continuation.
+async function revalidateDiditContinuation(
+  tutorUserId,
+  snapshot,
+  database
+) {
+  return withTutorVerificationTransaction(
+    tutorUserId,
+    async (client, id) => {
+      await lockTutorReservation(client, id);
+
+      const result = await client.query(
+        `SELECT ${RESERVATION_COLUMNS}
+         FROM public.tutor_verifications
+         WHERE id = $1
+           AND tutor_user_id = $2
+           AND verification_type = 'identity'
+           AND provider = 'didit'
+           AND environment = $3
+           AND status = 'pending'
+           AND provider_creation_state = 'associated'
+           AND provider_session_id = $4
+           AND provider_attempt_id = $5
+           AND xmin::text = $6
+         FOR UPDATE`,
+        [
+          snapshot.id,
+          id,
+          ENVIRONMENT,
+          snapshot.provider_session_id,
+          snapshot.provider_attempt_id,
+          snapshot.row_version,
+        ]
+      );
+
+      if (result.rowCount !== 1) {
+        const error = verificationError(
+          "Verification changed during continuation. Refresh your status.",
+          409
+        );
+
+        error.code = "VERIFICATION_CONTINUATION_CHANGED";
+
+        throw error;
+      }
+
+      return result.rows[0];
     },
     database
   );
@@ -374,6 +428,7 @@ async function markDiditReservationUncertain(
 }
 
 module.exports = {
+  revalidateDiditContinuation,
   reserveDiditVerification,
   claimDiditReservation,
   associateDiditSession,

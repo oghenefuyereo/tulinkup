@@ -105,6 +105,16 @@ mockModule("../src/services/diditOrchestrationService", {
       });
     }
 
+    if (mode === "continuation-changed") {
+      throw Object.assign(
+        new Error("PRIVATE_DATABASE_INFORMATION"),
+        {
+          statusCode: 409,
+          code: "VERIFICATION_CONTINUATION_CHANGED",
+        }
+      );
+    }
+
     if (mode === "limited") {
       throw Object.assign(new Error("Rate limited"), {
         statusCode: 429,
@@ -118,9 +128,10 @@ mockModule("../src/services/diditOrchestrationService", {
         status: "pending",
         creationState: "associated",
       },
-      verificationUrl: mode === "created"
-        ? "https://verify.didit.me/session/synthetic-test"
-        : null,
+      verificationUrl:
+        mode === "created" || mode === "continued"
+          ? "https://verify.didit.me/session/synthetic-test"
+          : null,
       sessionToken: "PRIVATE_SESSION_TOKEN",
     };
   },
@@ -345,6 +356,50 @@ test("Existing verification returns 200 without a new URL", async () => {
   assert.equal(result.status, 200);
   assert.equal(result.body.created, false);
   assert.equal(result.body.verificationUrl, null);
+});
+
+test("Existing verification resumes with a safe URL", async () => {
+  mode = "continued";
+
+  const result = await request("/identity/start", {
+    method: "POST",
+    token: tutor,
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.success, true);
+  assert.equal(result.body.created, false);
+  assert.equal(result.body.environment, "test");
+  assert.equal(result.cache, "no-store");
+
+  assert.equal(
+    result.body.verificationUrl,
+    "https://verify.didit.me/session/synthetic-test"
+  );
+
+  assert.equal(
+    JSON.stringify(result.body).includes("PRIVATE_SESSION_TOKEN"),
+    false
+  );
+});
+
+test("Changed continuation returns a controlled conflict", async () => {
+  mode = "continuation-changed";
+
+  const result = await request("/identity/start", {
+    method: "POST",
+    token: tutor,
+  });
+
+  assert.equal(result.status, 409);
+  assert.equal(result.cache, "no-store");
+
+  assert.deepEqual(result.body, {
+    success: false,
+    message:
+      "Verification changed during continuation. Refresh your status.",
+    code: "VERIFICATION_CONTINUATION_CHANGED",
+  });
 });
 
 for (const [scenario, status, code] of [

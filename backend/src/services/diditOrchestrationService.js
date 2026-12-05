@@ -11,10 +11,12 @@ const {
 
 const {
   createVerificationSession,
+  retrieveVerificationContinuation,
 } = require("./diditService");
 
 const {
   reserveDiditVerification,
+  revalidateDiditContinuation,
   claimDiditReservation,
   associateDiditSession,
   markDiditReservationUncertain,
@@ -44,7 +46,38 @@ async function startDiditVerification(
 
   const record = reservation.verification;
 
-  // Existing attempts must never trigger duplicate API requests.
+  // Resume an associated pending session without creating
+  // another provider session or modifying verification status.
+  if (
+    record.provider_creation_state === "associated" &&
+    record.status === "pending" &&
+    record.provider === "didit" &&
+    record.environment === "test" &&
+    String(record.tutor_user_id) === String(id) &&
+    record.provider_session_id &&
+    record.provider_attempt_id
+  ) {
+    const continuation =
+      await retrieveVerificationContinuation({
+        tutorUserId: id,
+        sessionId: record.provider_session_id,
+        attemptId: record.provider_attempt_id,
+      });
+
+    const current = await revalidateDiditContinuation(
+      id,
+      record,
+      database
+    );
+
+    return {
+      created: false,
+      verification: summarizeVerification(current),
+      verificationUrl: continuation.verificationUrl,
+    };
+  }
+
+  // Other existing attempts must never create duplicate sessions.
   if (record.provider_creation_state !== "reserved") {
     return {
       created: false,

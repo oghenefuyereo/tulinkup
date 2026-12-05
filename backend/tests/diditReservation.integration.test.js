@@ -613,7 +613,17 @@ const workflowId =
   "11111111-1111-4111-8111-111111111111";
 
 let providerCalls = 0;
+let providerCreationCalls = 0;
+let providerContinuationCalls = 0;
 let providerFailure = false;
+
+let continuationStatus = "In Progress";
+let continuationUrl =
+  "https://verify.didit.me/session/mock-token";
+
+let continuationHook = null;
+
+const mockSessions = new Map();
 
 function configureMockDidit(enabled = true) {
   process.env.DIDIT_ENABLED = String(enabled);
@@ -626,6 +636,54 @@ function configureMockDidit(enabled = true) {
 
   global.fetch = async (url, options) => {
     providerCalls++;
+
+    assert.equal(
+      options.headers["x-api-key"],
+      "sk_test_mock_only"
+    );
+
+    assert.equal(options.redirect, "error");
+    assert.equal(options.cache, "no-store");
+
+    if (options.method === "GET") {
+      providerContinuationCalls++;
+
+      const match = String(url).match(
+        /^https:\/\/verification\.didit\.me\/v3\/session\/([a-f0-9-]+)\/decision\/$/
+      );
+
+      assert.ok(match);
+      assert.equal(options.body, undefined);
+
+      const session = mockSessions.get(match[1]);
+
+      assert.ok(session);
+
+      if (providerFailure) {
+        throw new Error("Simulated network failure");
+      }
+
+      if (continuationHook) {
+        await continuationHook(session);
+      }
+
+      return new Response(
+        JSON.stringify({
+          ...session,
+          status: continuationStatus,
+          session_url: continuationUrl,
+          session_token: "private-mock-token",
+        }),
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+    }
+
+    providerCreationCalls++;
 
     assert.equal(
       String(url),
@@ -643,9 +701,20 @@ function configureMockDidit(enabled = true) {
       throw new Error("Simulated network failure");
     }
 
+    const sessionId = randomUUID();
+
+    mockSessions.set(sessionId, {
+      session_id: sessionId,
+      workflow_id: workflowId,
+      vendor_data: payload.vendor_data,
+      metadata: {
+        attempt_id: payload.metadata.attempt_id,
+      },
+    });
+
     return new Response(
       JSON.stringify({
-        session_id: randomUUID(),
+        session_id: sessionId,
         workflow_id: workflowId,
         vendor_data: payload.vendor_data,
         status: "Not Started",
@@ -738,19 +807,385 @@ test("Orchestration creates and associates a session", async () => {
   );
 });
 
-test("Existing sessions do not create duplicate API requests", async () => {
-  const previousCalls = providerCalls;
+test("Existing sessions resume without duplicate creation", async () => {
+  const previousCreationCalls = providerCreationCalls;
+  const previousContinuationCalls =
+    providerContinuationCalls;
 
   const result =
     await startDiditVerification("9001", database);
 
   assert.equal(result.created, false);
-  assert.equal(result.verificationUrl, null);
-  assert.equal(providerCalls, previousCalls);
+
+  assert.equal(
+    result.verificationUrl,
+    "https://verify.didit.me/session/mock-token"
+  );
+
+  assert.equal(
+    providerCreationCalls,
+    previousCreationCalls
+  );
+
+  assert.equal(
+    providerContinuationCalls,
+    previousContinuationCalls + 1
+  );
+
+  assert.equal(
+    JSON.stringify(result).includes("private-mock-token"),
+    false
+  );
+});
+
+test("Repeated continuation never creates another session", async () => {
+  const previousCreationCalls = providerCreationCalls;
+  const previousContinuationCalls =
+    providerContinuationCalls;
+
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () =>
+      startDiditVerification("9001", database)
+    )
+  );
+
+  for (const result of results) {
+    assert.equal(result.created, false);
+    assert.equal(
+      result.verificationUrl,
+      continuationUrl
+    );
+  }
+
+  assert.equal(
+    providerCreationCalls,
+    previousCreationCalls
+  );
+
+  assert.equal(
+    providerContinuationCalls,
+    previousContinuationCalls + 5
+  );
+});
+
+test("Completed provider sessions cannot resume", async () => {
+  continuationStatus = "Approved";
+
+  try {
+    const result =
+      await startDiditVerification("9001", database);
+
+    assert.equal(result.created, false);
+    assert.equal(result.verificationUrl, null);
+    assert.equal(result.verification.status, "pending");
+  } finally {
+    continuationStatus = "In Progress";
+  }
+});
+
+test("Missing continuation URL is handled safely", async () => {
+  const originalUrl = continuationUrl;
+  continuationUrl = undefined;
+
+  try {
+    const result =
+      await startDiditVerification("9001", database);
+
+    assert.equal(result.created, false);
+    assert.equal(result.verificationUrl, null);
+  } finally {
+    continuationUrl = originalUrl;
+  }
+});
+
+test("Continuation failure preserves the associated session", async () => {
+  const previousCreationCalls = providerCreationCalls;
+
+  providerFailure = true;
+
+  try {
+    await assert.rejects(
+      () => startDiditVerification("9001", database),
+      { code: "DECISION_RETRIEVAL_FAILED" }
+    );
+  } finally {
+    providerFailure = false;
+  }
+
+  const stored = await adminQuery(`
+    SELECT provider_creation_state, provider_session_id
+    FROM public.tutor_verifications
+    WHERE tutor_user_id = 9001
+  `);
+
+  assert.equal(stored.rowCount, 1);
+
+  assert.equal(
+    stored.rows[0].provider_creation_state,
+    "associated"
+  );
+
+  assert.ok(stored.rows[0].provider_session_id);
+
+  assert.equal(
+    providerCreationCalls,
+    previousCreationCalls
+  );
+});
+
+test("Changed row version prevents stale continuation", async () => {
+  continuationHook = async () => {
+    await adminQuery(`
+      UPDATE public.tutor_verifications
+      SET updated_at = clock_timestamp()
+      WHERE tutor_user_id = 9001
+        AND environment = 'test'
+        AND provider_creation_state = 'associated'
+    `);
+  };
+
+  try {
+    await assert.rejects(
+      () => startDiditVerification("9001", database),
+      {
+        statusCode: 409,
+        code: "VERIFICATION_CONTINUATION_CHANGED",
+      }
+    );
+  } finally {
+    continuationHook = null;
+  }
+});
+
+test("Successful continuation preserves verification and audit records", async () => {
+  const snapshot = async () => {
+    const result = await adminQuery(`
+      SELECT
+        v.id,
+        v.status,
+        v.provider_status,
+        v.provider_session_id,
+        v.provider_attempt_id,
+        v.provider_creation_state,
+        v.updated_at,
+        v.xmin::text AS row_version,
+        (
+          SELECT COUNT(*)::int
+          FROM public.tutor_verification_events e
+          WHERE e.verification_id = v.id
+        ) AS audit_events
+      FROM public.tutor_verifications v
+      WHERE v.tutor_user_id = 9001
+        AND v.verification_type = 'identity'
+        AND v.provider = 'didit'
+        AND v.environment = 'test'
+        AND v.provider_creation_state = 'associated'
+    `);
+
+    assert.equal(result.rowCount, 1);
+
+    return result.rows[0];
+  };
+
+  const before = await snapshot();
+
+  const previousCreationCalls = providerCreationCalls;
+  const previousContinuationCalls = providerContinuationCalls;
+
+  const result =
+    await startDiditVerification("9001", database);
+
+  assert.equal(result.created, false);
+  assert.equal(result.verificationUrl, continuationUrl);
+
+  assert.deepEqual(await snapshot(), before);
+
+  assert.equal(
+    providerCreationCalls,
+    previousCreationCalls
+  );
+
+  assert.equal(
+    providerContinuationCalls,
+    previousContinuationCalls + 1
+  );
+});
+
+test("Suspension during provider retrieval prevents continuation", async () => {
+  const previousCreationCalls = providerCreationCalls;
+  const previousContinuationCalls = providerContinuationCalls;
+
+  continuationHook = async () => {
+    const changed = await adminQuery(`
+      UPDATE public.users
+      SET account_status = 'suspended'
+      WHERE id = 9001
+        AND role = 'tutor'
+        AND account_status = 'active'
+    `);
+
+    assert.equal(changed.rowCount, 1);
+  };
+
+  try {
+    await assert.rejects(
+      () => startDiditVerification("9001", database),
+      { statusCode: 403 }
+    );
+
+    const stored = await adminQuery(`
+      SELECT provider_creation_state, provider_session_id
+      FROM public.tutor_verifications
+      WHERE tutor_user_id = 9001
+        AND environment = 'test'
+        AND verification_type = 'identity'
+    `);
+
+    assert.equal(stored.rowCount, 1);
+    assert.equal(
+      stored.rows[0].provider_creation_state,
+      "associated"
+    );
+
+    assert.ok(stored.rows[0].provider_session_id);
+
+    assert.equal(
+      providerCreationCalls,
+      previousCreationCalls
+    );
+
+    assert.equal(
+      providerContinuationCalls,
+      previousContinuationCalls + 1
+    );
+  } finally {
+    continuationHook = null;
+
+    await adminQuery(`
+      UPDATE public.users
+      SET account_status = 'active'
+      WHERE id = 9001
+        AND role = 'tutor'
+    `);
+  }
+});
+
+test("Verification status change during retrieval prevents continuation", async () => {
+  const previousCreationCalls = providerCreationCalls;
+  const previousContinuationCalls = providerContinuationCalls;
+
+  const original = await adminQuery(`
+    SELECT id, status, provider_status, reviewed_at
+    FROM public.tutor_verifications
+    WHERE tutor_user_id = 9001
+      AND verification_type = 'identity'
+      AND provider = 'didit'
+      AND environment = 'test'
+      AND status = 'pending'
+      AND provider_creation_state = 'associated'
+  `);
+
+  assert.equal(original.rowCount, 1);
+
+  const snapshot = original.rows[0];
+
+  assert.equal(snapshot.reviewed_at, null);
+
+  let transitionApplied = false;
+
+  continuationHook = async () => {
+    const changed = await adminQuery(`
+      UPDATE public.tutor_verifications
+      SET status = 'under_review',
+          provider_status = 'In Review',
+          reviewed_at = clock_timestamp(),
+          updated_at = clock_timestamp()
+      WHERE tutor_user_id = 9001
+        AND verification_type = 'identity'
+        AND provider = 'didit'
+        AND environment = 'test'
+        AND status = 'pending'
+        AND provider_creation_state = 'associated'
+      RETURNING id, status, provider_status, reviewed_at
+    `);
+
+    assert.equal(changed.rowCount, 1);
+    assert.equal(changed.rows[0].id, snapshot.id);
+    assert.equal(changed.rows[0].status, "under_review");
+    assert.equal(changed.rows[0].provider_status, "In Review");
+    assert.ok(changed.rows[0].reviewed_at);
+
+    transitionApplied = true;
+  };
+
+  try {
+    await assert.rejects(
+      () => startDiditVerification("9001", database),
+      {
+        statusCode: 409,
+        code: "VERIFICATION_CONTINUATION_CHANGED",
+      }
+    );
+
+    assert.equal(transitionApplied, true);
+
+    const stored = await adminQuery(`
+      SELECT
+        id,
+        status,
+        provider_status,
+        reviewed_at,
+        provider_creation_state
+      FROM public.tutor_verifications
+      WHERE tutor_user_id = 9001
+        AND verification_type = 'identity'
+        AND provider = 'didit'
+        AND environment = 'test'
+    `);
+
+    assert.equal(stored.rowCount, 1);
+    assert.equal(stored.rows[0].id, snapshot.id);
+    assert.equal(stored.rows[0].status, "under_review");
+    assert.equal(stored.rows[0].provider_status, "In Review");
+    assert.ok(stored.rows[0].reviewed_at);
+
+    assert.equal(
+      stored.rows[0].provider_creation_state,
+      "associated"
+    );
+
+    assert.equal(
+      providerCreationCalls,
+      previousCreationCalls
+    );
+
+    assert.equal(
+      providerContinuationCalls,
+      previousContinuationCalls + 1
+    );
+  } finally {
+    continuationHook = null;
+
+    await adminQuery(`
+      UPDATE public.tutor_verifications
+      SET status = 'pending',
+          reviewed_at = NULL,
+          provider_status = $1,
+          updated_at = clock_timestamp()
+      WHERE tutor_user_id = 9001
+        AND verification_type = 'identity'
+        AND provider = 'didit'
+        AND environment = 'test'
+        AND status = 'under_review'
+        AND provider_creation_state = 'associated'
+    `, [snapshot.provider_status]);
+  }
 });
 
 test("Concurrent orchestration creates one external session", async () => {
   providerCalls = 0;
+  providerCreationCalls = 0;
+  providerContinuationCalls = 0;
 
   const results = await Promise.allSettled(
     Array.from({ length: 5 }, () =>
@@ -764,7 +1199,12 @@ test("Concurrent orchestration creates one external session", async () => {
   );
 
   assert.equal(created.length, 1);
-  assert.equal(providerCalls, 1);
+  assert.equal(providerCreationCalls, 1);
+
+  assert.equal(
+    providerCalls,
+    providerCreationCalls + providerContinuationCalls
+  );
 
   for (const result of results) {
     if (result.status === "rejected") {
