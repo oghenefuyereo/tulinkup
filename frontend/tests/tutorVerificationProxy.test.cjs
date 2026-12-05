@@ -19,6 +19,8 @@ function createProxy(options = {}) {
     Request,
     Response,
     AbortSignal,
+    setTimeout,
+    clearTimeout,
     console: { error() {} },
 
     process: {
@@ -335,3 +337,35 @@ test("Applies privacy response headers", async () => {
     "no-referrer"
   );
 });
+
+
+for (const method of ["manual", "certn"]) {
+  const path = ["background", method, "start"];
+
+  test(`Forwards bodyless ${method} sandbox requests`, async () => {
+    const proxy = createProxy();
+
+    const result = await proxy.request(path, {
+      method: "POST",
+      headers: trustedHeaders
+    });
+
+    assert.equal(result.status, 200);
+    assert.equal(proxy.calls.length, 1);
+    assert.ok(proxy.calls[0].url.endsWith(path.join("/")));
+    assert.equal(proxy.calls[0].settings.body, undefined);
+  });
+
+  test(`Rejects client data for ${method} sandbox requests`, async () => {
+    const proxy = createProxy();
+
+    const result = await proxy.request(path, {
+      method: "POST",
+      headers: trustedHeaders,
+      body: JSON.stringify({ environment: "live" })
+    });
+
+    assert.equal(result.status, 400);
+    assert.equal(proxy.calls.length, 0);
+  });
+}

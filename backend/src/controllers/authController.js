@@ -4,6 +4,8 @@ const bcrypt = require("bcryptjs");
 
 // Import the database connection to access user information.
 const pool = require("../config/db");
+const { normalizeEmail, validPassword, scheduleRegistrationVerification } =
+  require("../services/accountEmailService");
 
 const {
   validateLegalAcceptance,
@@ -49,15 +51,18 @@ const register = async (req, res) => {
     }
 
     // Require a password with at least eight characters.
-    if (typeof password !== "string" || password.length < 8) {
+    if (!validPassword(password)) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 8 characters"
+        message: "Password must be at least 8 characters and at most 72 UTF-8 bytes"
       });
     }
 
     // Remove extra spaces and convert the email to lowercase.
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail || typeof full_name !== "string" || !full_name.trim()) {
+      return res.status(400).json({ success: false, message: "Enter a valid name and email." });
+    }
 
     // Check the database to see if the email is already registered.
     const existingUser = await pool.query(
@@ -98,6 +103,7 @@ const register = async (req, res) => {
     });
 
     await client.query("COMMIT");
+    scheduleRegistrationVerification(normalizedEmail);
 
     // Confirm that the account was created successfully.
     return res.status(201).json({
@@ -169,7 +175,7 @@ const login = async (req, res) => {
 
     // Search for the account using the submitted email.
     const result = await pool.query(
-      `SELECT id, full_name, email, password_hash, role, account_status
+      `SELECT id, full_name, email, password_hash, role, account_status, session_version, email_verified_at
        FROM public.users
        WHERE email = $1`,
       [normalizedEmail]
@@ -224,7 +230,8 @@ const login = async (req, res) => {
     const token = jwt.sign(
       {
         userId: user.id,
-        role: user.role
+        role: user.role,
+        sessionVersion: user.session_version
       },
       process.env.JWT_SECRET,
       { algorithm: "HS256", expiresIn: "1h" }
@@ -239,7 +246,8 @@ const login = async (req, res) => {
         id: user.id,
         full_name: user.full_name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        email_verified_at: user.email_verified_at
       }
     });
 
@@ -265,6 +273,7 @@ const getMe = async (req, res) => {
          u.id,
          u.full_name,
          u.email,
+         u.email_verified_at,
          u.phone,
          u.role,
          tp.profile_image_url,

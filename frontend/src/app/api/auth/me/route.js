@@ -63,6 +63,7 @@ export async function GET() {
       user: {
         id: user.id,
         fullName: user.full_name,
+        emailVerified: Boolean(user.email_verified_at),
         role: user.role,
         hasProfileImage:
           user.role === "student" &&

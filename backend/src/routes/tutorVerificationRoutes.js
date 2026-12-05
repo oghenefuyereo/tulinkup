@@ -38,6 +38,10 @@ router.get("/", listMyVerifications);
 router.post("/identity/start", startMyIdentityVerification);
 
 // Retrieve an individual verification owned by the tutor.
+const background = require("../controllers/backgroundVerificationController");
+router.post("/background/manual/start", background.startManual);
+router.post("/background/certn/start", background.startCertn);
+
 router.get("/:id", getMyVerification);
 
 module.exports = router;

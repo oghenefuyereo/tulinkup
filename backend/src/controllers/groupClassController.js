@@ -1,4 +1,8 @@
 const pool = require("../config/db");
+const {
+  enqueueGroupEnrollmentEmail,
+  enqueueGroupCancellationEmail,
+} = require("../services/bookingEmailQueueService");
 
 const {
   validateTutorId,
@@ -625,6 +629,8 @@ async function updateGroupClassStatus(req, res) {
       }
     }
 
+    let cancelledEnrollments = [];
+
     if (status === "cancelled") {
       if (!["draft", "published"].includes(groupClass.status)) {
         await rollbackBookingTransaction(client);
@@ -650,7 +656,7 @@ async function updateGroupClassStatus(req, res) {
         return fail(res, 409, "Payment review is required.");
       }
 
-      await client.query(
+      const cancelled = await client.query(
         `
           UPDATE public.group_class_enrollments
           SET
@@ -658,9 +664,11 @@ async function updateGroupClassStatus(req, res) {
             updated_at = NOW()
           WHERE class_id = $1
           AND enrollment_status IN ('pending', 'confirmed')
+          RETURNING student_id
         `,
         [id]
       );
+      cancelledEnrollments = cancelled.rows;
     }
 
     const updated = await client.query(
@@ -684,6 +692,9 @@ async function updateGroupClassStatus(req, res) {
       throw new Error("Unexpected class write result.");
     }
 
+    if (status === "cancelled" && groupClass.status === "published") {
+      await enqueueGroupCancellationEmail(client, groupClass, cancelledEnrollments);
+    }
     await commitBookingTransaction(client);
 
     res.json({
@@ -952,6 +963,7 @@ async function enrollInGroupClass(req, res) {
       throw new Error("Unexpected class write result.");
     }
 
+    await enqueueGroupEnrollmentEmail(client, groupClass, result.rows[0], "confirmed");
     await commitBookingTransaction(client);
 
     res.status(existingEnrollment ? 200 : 201).json({
@@ -1127,6 +1139,7 @@ async function cancelEnrollment(req, res) {
       throw new Error("Unexpected class write result.");
     }
 
+    await enqueueGroupEnrollmentEmail(client, groupClass, result.rows[0], "cancelled");
     await commitBookingTransaction(client);
 
     // Confirm that the enrolment was cancelled.

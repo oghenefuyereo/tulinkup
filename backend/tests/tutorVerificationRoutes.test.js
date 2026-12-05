@@ -16,11 +16,11 @@ global.fetch = async () => {
 };
 
 const accounts = {
-  "9001": { id: "9001", role: "tutor", account_status: "active" },
-  "9002": { id: "9002", role: "tutor", account_status: "active" },
-  "9003": { id: "9003", role: "student", account_status: "active" },
-  "9004": { id: "9004", role: "tutor", account_status: "suspended" },
-  "9005": { id: "9005", role: "admin", account_status: "active" },
+  "9001": { id: "9001", role: "tutor", account_status: "active", session_version: 0 },
+  "9002": { id: "9002", role: "tutor", account_status: "active", session_version: 0 },
+  "9003": { id: "9003", role: "student", account_status: "active", session_version: 0 },
+  "9004": { id: "9004", role: "tutor", account_status: "suspended", session_version: 0 },
+  "9005": { id: "9005", role: "admin", account_status: "active", session_version: 0 },
 };
 
 const record = {
@@ -166,9 +166,9 @@ after(async () => {
   });
 });
 
-function token(userId, role = "tutor") {
+function token(userId, role = "tutor", sessionVersion) {
   return jwt.sign(
-    { userId, role },
+    { userId, role, sessionVersion },
     process.env.JWT_SECRET,
     { algorithm: "HS256", expiresIn: "5m" }
   );
@@ -428,3 +428,20 @@ for (const [scenario, status, code] of [
     );
   });
 }
+
+
+test("Password reset invalidates older authentication tokens", async () => {
+  accounts["9001"].session_version = 1;
+
+  try {
+    const expired = await request("/", { token: tutor });
+    assert.equal(expired.status, 401);
+
+    const current = await request("/", {
+      token: token("9001", "tutor", 1)
+    });
+    assert.equal(current.status, 200);
+  } finally {
+    accounts["9001"].session_version = 0;
+  }
+});

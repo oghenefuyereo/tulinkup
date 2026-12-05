@@ -105,4 +105,8 @@ router.patch(
   changeAdminMessageReportStatus
 );
 
+const background = require("../controllers/backgroundVerificationController");
+router.get("/background-verifications", background.listReviews);
+router.post("/background-verifications/:id/:action", background.review);
+
 module.exports = router;

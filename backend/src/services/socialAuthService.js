@@ -86,7 +86,7 @@ async function authenticateSocialUser(
 
     const existing = await client.query(
       `SELECT u.id, u.full_name, u.email,
-              u.role, u.account_status
+              u.role, u.account_status, u.session_version
        FROM public.oauth_accounts o
        JOIN public.users u ON u.id = o.user_id
        WHERE o.provider = $1
@@ -130,7 +130,7 @@ async function authenticateSocialUser(
           (full_name, email, password_hash, role)
          VALUES ($1, $2, $3, $4)
          RETURNING id, full_name, email,
-                   role, account_status`,
+                   role, account_status, session_version`,
         [
           profile.fullName,
           profile.email,
@@ -178,7 +178,8 @@ async function authenticateSocialUser(
     const token = jwt.sign(
       {
         userId: user.id,
-        role: user.role
+        role: user.role,
+        sessionVersion: user.session_version
       },
       process.env.JWT_SECRET,
       {

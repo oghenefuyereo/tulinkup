@@ -60,7 +60,7 @@ async function protect(req, res, next) {
 
   try {
     const result = await pool.query(
-      `SELECT id, role, account_status
+      `SELECT id, role, account_status, session_version
        FROM public.users
        WHERE id = $1`,
       [String(decoded.userId)]
@@ -89,6 +89,14 @@ async function protect(req, res, next) {
       return res.status(403).json({
         success: false,
         message: "Account permissions changed. Please sign in again."
+      });
+    }
+
+    // Legacy tokens remain valid only until the first password reset.
+    if (!Number.isInteger(decoded.sessionVersion ?? 0) ||
+        (decoded.sessionVersion ?? 0) !== user.session_version) {
+      return res.status(401).json({
+        success: false, message: "Session expired. Please sign in again."
       });
     }
 

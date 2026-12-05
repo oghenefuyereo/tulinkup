@@ -30,7 +30,7 @@ function allowedMethod(endpoint) {
     return "GET";
   }
 
-  if (endpoint === "identity/start") {
+  if (["identity/start", "background/manual/start", "background/certn/start"].includes(endpoint)) {
     return "POST";
   }
 

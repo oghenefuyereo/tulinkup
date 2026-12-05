@@ -6,6 +6,7 @@ const {
 
 
 const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
 const {
   verifySocketTicket
@@ -91,7 +92,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
       );
 
       const result = await pool.query(
-        `SELECT id, role, account_status
+        `SELECT id, role, account_status, session_version, password_reset_at
          FROM public.users
          WHERE id = $1`,
         [identity.userId]
@@ -109,12 +110,23 @@ function initializeSocketServer(httpServer, frontendUrl) {
         throw new Error("Invalid account permissions.");
       }
 
+      // Ticket has already passed signature verification above.
+      // Reject pre-reset tickets, including tickets issued in the reset second.
+      if (user.password_reset_at) {
+        const claims = jwt.decode(socket.handshake.auth.ticket);
+        if (!Number.isInteger(claims?.iat) ||
+            claims.iat <= Math.floor(new Date(user.password_reset_at).getTime() / 1000)) {
+          throw new Error("Socket ticket expired after password reset.");
+        }
+      }
+
       // Prevent the same ticket from being used twice.
       consumeSocketTicket(identity);
 
       socket.data.user = {
         userId: String(user.id),
-        role: user.role
+        role: user.role,
+        sessionVersion: user.session_version
       };
 
       return next();
@@ -176,7 +188,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
 
       try {
         const result = await pool.query(
-          `SELECT id, role, account_status
+          `SELECT id, role, account_status, session_version, password_reset_at
            FROM public.users
            WHERE id = $1`,
           [userId]
@@ -187,7 +199,8 @@ function initializeSocketServer(httpServer, frontendUrl) {
         if (
           !user ||
           user.account_status !== "active" ||
-          user.role !== role
+          user.role !== role ||
+          user.session_version !== socket.data.user.sessionVersion
         ) {
           socket.disconnect(true);
         }

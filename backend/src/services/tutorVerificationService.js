@@ -145,6 +145,7 @@ async function listTutorVerifications(
              AND verified_at IS NOT NULL
              AND expires_at > NOW()
              AND provider = 'manual'
+             AND environment = 'live'
            ) AS currently_verified
          FROM public.tutor_verifications
          WHERE tutor_user_id = $1
@@ -191,6 +192,7 @@ async function getTutorVerification(
              AND verified_at IS NOT NULL
              AND expires_at > NOW()
              AND provider = 'manual'
+             AND environment = 'live'
            ) AS currently_verified
          FROM public.tutor_verifications
          WHERE id = $1

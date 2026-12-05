@@ -14,6 +14,7 @@ const {
 const {
   createDiditWebhookWorker,
 } = require("./workers/diditWebhookWorker");
+const { createBookingEmailWorker } = require("./workers/bookingEmailWorker");
 
 const { handleStripeWebhook } = require("./controllers/stripeWebhookController");
 
@@ -215,6 +216,10 @@ const diditWorker = diditConfig.enabled
   ? createDiditWebhookWorker()
   : null;
 
+const bookingEmailWorker = process.env.EMAIL_ENABLED === "true"
+  ? createBookingEmailWorker()
+  : null;
+
 // Start the TuLinkUp backend.
 const server = http.createServer(app);
 
@@ -265,6 +270,7 @@ async function shutdown(signal, exitCode = 0) {
     // Allow existing HTTP requests and worker processing to finish.
     await Promise.all([
       workerStopped,
+      bookingEmailWorker?.stop(),
       serverClosed,
     ]);
 
@@ -309,6 +315,13 @@ server.listen(PORT, () => {
 
   console.log(`TuLinkUp API listening on port ${PORT}`);
   console.log(`Frontend: ${FRONTEND_URL}`);
+
+  if (bookingEmailWorker) {
+    bookingEmailWorker.start();
+    console.log("Booking email worker started.");
+  } else {
+    console.log("Booking email worker disabled.");
+  }
 
   if (diditWorker) {
     try {

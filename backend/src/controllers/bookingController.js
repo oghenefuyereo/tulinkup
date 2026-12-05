@@ -1,5 +1,6 @@
 // Import the database connection to manage student bookings.
 const pool = require("../config/db");
+const { enqueuePrivateBookingEmail } = require("../services/bookingEmailQueueService");
 
 const {
   beginBookingTransaction,
@@ -887,6 +888,9 @@ async function updateBookingStatus(req, res) {
     const responseBooking = formatBooking(updated.rows[0]);
 
     // Save the changes once the update succeeds.
+    if (status === "accepted" || status === "cancelled") {
+      await enqueuePrivateBookingEmail(client, updated.rows[0], status);
+    }
     await commitBookingTransaction(client);
 
     // Send the updated booking information back to the frontend.

@@ -81,6 +81,9 @@ export function TutorVerificationPanel() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [backgroundConsent, setBackgroundConsent] = useState(false);
+  const [backgroundMessage, setBackgroundMessage] = useState("");
   const [historyError, setHistoryError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
@@ -153,6 +156,34 @@ export function TutorVerificationPanel() {
   );
 
   const approved = identity?.status === "verified";
+
+  const backgroundCurrent = ["pending", "under_review", "verified"].includes(background?.status);
+
+  async function startBackground(method) {
+    if (backgroundBusy || loading || historyError || backgroundCurrent || !backgroundConsent) return;
+    setBackgroundBusy(true);
+    setBackgroundMessage("");
+    try {
+      const response = await fetch(`${API}/background/${method}/start`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        redirect: "error", signal: AbortSignal.timeout(45000)
+      });
+      const data = await response.json();
+      if (!response.ok || data.success !== true || data.environment !== "test") {
+        setBackgroundMessage("Sandbox request unavailable. Refresh before retrying.");
+      } else {
+        setBackgroundMessage(data.created
+          ? "Sandbox request submitted for administrator review."
+          : "An existing background request was found. Refresh your status.");
+        setBackgroundConsent(false);
+      }
+    } catch {
+      setBackgroundMessage("Unable to confirm the request. Refresh before retrying.");
+    } finally {
+      await loadHistory();
+      setBackgroundBusy(false);
+    }
+  }
 
   // Start verification only through the authenticated API.
   async function startVerification() {
@@ -343,28 +374,45 @@ export function TutorVerificationPanel() {
         </p>
       </section>
 
-      {/* Background verification remains separate. */}
+      {/* Background checks are separate from identity and always sandbox-only here. */}
       <section className="panel p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-extrabold">
-            Background verification
-          </h2>
-
-          <span className="rounded-full bg-[#edf1fa] px-3 py-1 text-xs font-bold text-[#26469b]">
-            Coming soon
-          </span>
+          <h2 className="text-xl font-extrabold">Background verification</h2>
+          {!loading && !historyError && <VerificationStatus record={background} />}
         </div>
-
-        <p className="mt-3 text-[#71809a]">
-          Additional verification to support trust and safety
-          across the TuLinkUp community.
-        </p>
-
-        {background && !historyError && !loading && (
-          <p className="mt-3 text-sm text-[#5a6780]">
-            Latest recorded status: {statusLabel(background.status)}
-          </p>
+        <p className="mt-2 text-[#71809a]">Choose a background verification method independently of Didit identity verification.</p>
+        <div className="mt-4 rounded-xl bg-[#edf1fa] p-3 text-sm text-[#173472]">
+          Sandbox only. No real background check, paid order or public verified badge.
+          Do not upload or send personal documents.
+        </div>
+        {background && <p className="mt-3 text-sm text-[#5a6780]">
+          Latest method: {background.provider === "certn" ? "Certn simulation" : "Manual review"}
+        </p>}
+        {!backgroundCurrent && (
+          <label className="mt-4 flex items-start gap-2 text-sm text-[#5a6780]">
+            <input type="checkbox" checked={backgroundConsent} onChange={e => setBackgroundConsent(e.target.checked)} />
+            I understand these are synthetic test records and no real screening will occur.
+          </label>
         )}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-[#edf0f5] p-4">
+            <h3 className="font-bold">Manual verification</h3>
+            <p className="mt-2 text-sm text-[#71809a]">Submit a built-in sample document record for administrator review. No file upload is accepted in sandbox.</p>
+            <button type="button" className="btn-secondary mt-4 disabled:opacity-50"
+              disabled={backgroundBusy || loading || !!historyError || backgroundCurrent || !backgroundConsent}
+              onClick={() => startBackground("manual")}>Submit sample document</button>
+          </div>
+          <div className="rounded-xl border border-[#edf0f5] p-4">
+            <h3 className="font-bold">Automated background check — Certn</h3>
+            <p className="mt-2 text-sm text-[#71809a]">Simulate a provider report locally. The live Certn API is not connected.</p>
+            <button type="button" className="btn-primary mt-4 disabled:opacity-50"
+              disabled={backgroundBusy || loading || !!historyError || backgroundCurrent || !backgroundConsent}
+              onClick={() => startBackground("certn")}>Start Certn simulation</button>
+          </div>
+        </div>
+        <button type="button" onClick={loadHistory} disabled={loading || backgroundBusy}
+          className="btn-secondary mt-4 disabled:opacity-50">Refresh background status</button>
+        {backgroundMessage && <p role="status" className="mt-3 text-sm text-[#173472]">{backgroundMessage}</p>}
       </section>
 
       {/* Display actual verification records from the backend. */}
@@ -407,7 +455,7 @@ export function TutorVerificationPanel() {
                   <p className="font-bold">
                     {record.verification_type === "identity"
                       ? "Identity verification"
-                      : "Background verification"}
+                      : "Background verification (" + (record.provider === "certn" ? "Certn simulation" : "Manual") + ")"}
                   </p>
 
                   <p className="mt-1 text-xs text-[#71809a]">

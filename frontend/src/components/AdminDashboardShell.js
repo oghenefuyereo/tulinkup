@@ -66,6 +66,12 @@ export function AdminDashboardShell({ name, children, activePage = "overview" })
                   </Link>
                 );
               })}
+              <Link href="/dashboard/admin/background-verifications"
+                aria-current={activePage === "background-verifications" ? "page" : undefined}
+                className={"block rounded-xl px-4 py-3 font-bold text-white " +
+                  (activePage === "background-verifications" ? "bg-[#26469b]" : "")}>
+                Background verification
+              </Link>
             </nav>
 
           </div>
