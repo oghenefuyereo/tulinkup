@@ -111,7 +111,37 @@ export default function NotificationBell() {
               <p className="mt-1 text-sm text-[#68758c]">{message.message}</p>
               <p className="mt-2 text-xs text-[#68758c]">{new Date(item.created_at).toLocaleString()}</p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <Link href="/dashboard/tutor" onClick={() => setOpen(false)} className="text-[#26469b] underline">View dashboard</Link>
+                <Link
+  href="/dashboard/tutor"
+  onClick={async (event) => {
+    if (
+      event.metaKey || event.ctrlKey ||
+      event.shiftKey || event.altKey
+    ) return;
+
+    event.preventDefault();
+
+    if (!item.read_at) {
+      try {
+        await fetch(
+          `/api/notifications/${encodeURIComponent(item.id)}/read`,
+          {
+            method: "POST",
+            credentials: "same-origin",
+            signal: AbortSignal.timeout(5000)
+          }
+        );
+      } catch {
+        // Preserve dashboard navigation if marking as read fails.
+      }
+    }
+
+    window.location.assign("/dashboard/tutor");
+  }}
+  className="text-[#26469b] underline"
+>
+  View dashboard
+</Link>
                 {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => markRead(item.id)} className="text-[#26469b] underline disabled:opacity-50">{reading === item.id ? "Updating…" : "Mark as read"}</button>}
               </div>
             </article>;
