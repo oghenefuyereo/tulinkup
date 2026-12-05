@@ -86,8 +86,55 @@ async function proxyVerification(request, context) {
       }
 
       // Starting verification requires no client-supplied data.
-      if (request.body !== null) {
+      // Empty POST requests may expose a non-null readable stream.
+      const contentLength = request.headers.get("content-length");
+
+      if (
+        contentLength !== null &&
+        !/^0+$/.test(contentLength)
+      ) {
         return failure("Unexpected request body.", 400);
+      }
+
+      if (request.body !== null) {
+        const reader = request.body.getReader();
+
+        let timeoutId;
+
+        const deadline = new Promise((resolve) => {
+          timeoutId = setTimeout(
+            () => resolve({ timedOut: true }),
+            5000
+          );
+        });
+
+        try {
+          while (true) {
+            const result = await Promise.race([
+              reader.read(),
+              deadline
+            ]);
+
+            if (result.timedOut) {
+              void reader.cancel().catch(() => {});
+
+              return failure("Request body timeout.", 408);
+            }
+
+            if (result.done) {
+              break;
+            }
+
+            if (result.value && result.value.byteLength > 0) {
+              void reader.cancel().catch(() => {});
+
+              return failure("Unexpected request body.", 400);
+            }
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          reader.releaseLock();
+        }
       }
     }
 
