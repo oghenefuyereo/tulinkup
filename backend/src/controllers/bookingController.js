@@ -21,6 +21,7 @@ const {
   lockTutorSchedule,
   hasGroupClassConflict,
   getBookingStartTime,
+  bookingFitsAvailability,
 } = require("../utils/schedulingConflict");
 
 // Import the platform pricing rules.
@@ -457,7 +458,8 @@ async function createBooking(req, res) {
          AND tutor_id = $2
          AND is_available = TRUE
          AND available_date = $3
-         AND start_time = $4
+         AND start_time <= $4::time
+         AND end_time > $4::time
        FOR UPDATE`,
       [
         slotID,
@@ -479,21 +481,8 @@ async function createBooking(req, res) {
     // Get the available time slot from the database.
     const slot = slotResult.rows[0];
 
-    // Convert a time value into minutes so it is easier to compare.
-    const toMinutes = (value) => {
-      const [hours, minutes] = String(value)
-        .split(":")
-        .map(Number);
-
-      return hours * 60 + minutes;
-    };
-
-    // Calculate when the available slot starts and ends.
-    const startMinutes = toMinutes(slot.start_time);
-    const endMinutes = toMinutes(slot.end_time);
-
-    // Make sure the requested session fits within the available time.
-    if (startMinutes + durationMinutes > endMinutes) {
+    // Validate the requested start and full duration against the locked window.
+    if (!bookingFitsAvailability(startTime, durationMinutes, slot.start_time, slot.end_time)) {
       await rollbackBookingTransaction(client);
 
       return res.status(400).json({

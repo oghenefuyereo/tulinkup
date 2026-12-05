@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 
 // Import the icons used in the booking form.
 import { Icon } from "./Icons";
+import { expandBookingAvailability, availableForDuration } from "@/lib/bookingAvailability.mjs";
 
 // Define the private tutoring pricing rules.
 const MAX_HOURLY_RATE_CENTS = 2500;
@@ -85,15 +86,6 @@ function formatDate(dateString, options) {
   return date.toLocaleDateString("en-CA", options);
 }
 
-// Convert a time value into minutes.
-function toMinutes(value) {
-  const [hours, minutes] = String(value)
-    .split(":")
-    .map(Number);
-
-  return hours * 60 + minutes;
-}
-
 // Prepare availability slots in a consistent format.
 function normalizeSlots(slots) {
   return (Array.isArray(slots) ? slots : [])
@@ -133,7 +125,7 @@ export function BookingForm({ tutor, slots = [] }) {
 
   // Prepare the tutor's available time slots.
   const normalizedSlots = useMemo(
-    () => normalizeSlots(slots),
+    () => expandBookingAvailability(normalizeSlots(slots)),
     [slots]
   );
 
@@ -236,11 +228,7 @@ export function BookingForm({ tutor, slots = [] }) {
 
   // Check whether the selected session fits the available time slot.
   const slotFitsDuration =
-    Boolean(selectedSlot) &&
-    VALID_DURATIONS.includes(durationMinutes) &&
-    toMinutes(selectedSlot.startTime) +
-      durationMinutes <=
-      toMinutes(selectedSlot.endTime);
+    availableForDuration(selectedSlot, durationMinutes);
 
   // Check whether the student can submit the booking.
   const canSubmit =
@@ -358,7 +346,7 @@ export function BookingForm({ tutor, slots = [] }) {
         },
         body: JSON.stringify({
           tutorID: tutor.id,
-          slotID: selectedSlot.id,
+          slotID: selectedSlot.availabilityId,
           subjectID,
           date: selectedSlot.date,
           startTime: selectedSlot.startTime,
@@ -512,15 +500,25 @@ export function BookingForm({ tutor, slots = [] }) {
         {/* Allow students to select an available time. */}
         <div className="mt-7">
           <label className="form-label">
-            2. Select a time
+            2. Select a time (Eastern Time)
           </label>
+          <p className="mb-3 text-sm text-[#68758c]">
+            Choose a future start time. Shorter sessions may fit more times.
+          </p>
 
+          {available.length > 0 && !available.some(
+            (slot) => availableForDuration(slot, durationMinutes)
+          ) && (
+            <p className="mb-3 text-sm text-amber-700">
+              No remaining start times fit this duration. Choose a shorter session or another date.
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             {available.map((slot) => (
               <button
                 type="button"
                 key={slot.id}
-                disabled={state.loading}
+                disabled={state.loading || !availableForDuration(slot, durationMinutes)}
                 aria-pressed={slotID === slot.id}
                 onClick={() => {
                   setSlotID(slot.id);
@@ -530,7 +528,7 @@ export function BookingForm({ tutor, slots = [] }) {
                   slotID === slot.id
                     ? "border-[#26469b] bg-[#26469b] text-white"
                     : "border-[#dce2ec] bg-white text-[#32415e]"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 {slot.startTime}
               </button>

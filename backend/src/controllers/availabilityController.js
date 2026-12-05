@@ -1,6 +1,7 @@
 
 // Import the database connection so we can manage tutor availability.
 const pool = require("../config/db");
+const { UPCOMING_AVAILABILITY_SQL } = require("../utils/schedulingConflict");
 
 // Check that a date is real and follows the YYYY-MM-DD format.
 function isValidDate(value) {
@@ -314,7 +315,7 @@ async function getTutorAvailability(req, res) {
       `SELECT
          a.id,
          a.tutor_id,
-         a.available_date,
+         a.available_date::text AS available_date,
          a.start_time,
          a.end_time,
          a.is_available
@@ -328,13 +329,7 @@ async function getTutorAvailability(req, res) {
          AND u.account_status = 'active'
          AND tp.approval_status = 'approved'
          AND a.is_available = TRUE
-         AND (
-           a.available_date > CURRENT_DATE
-           OR (
-             a.available_date = CURRENT_DATE
-             AND a.end_time > LOCALTIME
-           )
-         )
+         AND ${UPCOMING_AVAILABILITY_SQL}
        ORDER BY a.available_date, a.start_time`,
       [tutorId]
     );

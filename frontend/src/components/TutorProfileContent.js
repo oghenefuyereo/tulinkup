@@ -222,7 +222,7 @@ export default function TutorProfileContent({
               </p>
 
               <p className="mt-1 text-sm text-[#68758c]">
-                {formatTime(slot.startTime)}
+                {formatTime(slot.startTime)} – {formatTime(slot.endTime)} ET
               </p>
             </div>
           </div>

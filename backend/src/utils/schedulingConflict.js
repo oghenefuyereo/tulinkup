@@ -2,6 +2,24 @@
 // Set the default time zone for one-on-one bookings.
 const BOOKING_TIME_ZONE = "America/Toronto";
 
+// Availability is stored as Toronto wall-clock dates and times.
+// This fixed SQL expression is shared by every public availability query.
+const UPCOMING_AVAILABILITY_SQL =
+  `((a.available_date + a.end_time) AT TIME ZONE '${BOOKING_TIME_ZONE}') > CURRENT_TIMESTAMP`;
+
+function bookingFitsAvailability(start, duration, windowStart, windowEnd) {
+  const toSeconds = (value) => {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d(?:\.\d+)?))?$/.exec(String(value));
+    if (!match) return NaN;
+    return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
+  };
+  const requested = toSeconds(start);
+  const from = toSeconds(windowStart);
+  const until = toSeconds(windowEnd);
+  return Number.isInteger(duration) && duration > 0 &&
+    requested >= from && requested + duration * 60 <= until;
+}
+
 // Lock the tutor's schedule during a database transaction.
 // This prevents simultaneous requests from creating conflicts.
 async function lockTutorSchedule(client, tutorId) {
@@ -107,6 +125,8 @@ async function getBookingStartTime(client, date, time) {
 
 // Export the scheduling functions for both controllers.
 module.exports = {
+  UPCOMING_AVAILABILITY_SQL,
+  bookingFitsAvailability,
   lockTutorSchedule,
   hasGroupClassConflict,
   hasBookingConflict,

@@ -1,5 +1,6 @@
 // Import the database connection to retrieve tutor information.
 const pool = require("../config/db");
+const { UPCOMING_AVAILABILITY_SQL } = require("../utils/schedulingConflict");
 
 // Import the platform pricing configuration.
 const {
@@ -205,13 +206,7 @@ async function getMyTutorProfile(req, res) {
            AND u.role = 'tutor'
            AND u.account_status = 'active'
            AND a.is_available = TRUE
-           AND (
-             a.available_date > CURRENT_DATE
-             OR (
-               a.available_date = CURRENT_DATE
-               AND a.end_time > LOCALTIME
-             )
-           )
+           AND ${UPCOMING_AVAILABILITY_SQL}
          ORDER BY a.available_date, a.start_time, a.id`,
         [userId]
       );
@@ -391,7 +386,7 @@ async function getTutorExtras(req, res) {
     const result = await pool.query(
       `SELECT
         a.id,
-        a.available_date AS date,
+        a.available_date::text AS date,
         a.start_time AS "startTime",
         a.end_time AS "endTime"
        FROM public.tutor_availability a
@@ -404,13 +399,7 @@ async function getTutorExtras(req, res) {
          AND u.account_status = 'active'
          AND tp.approval_status = 'approved'
          AND a.is_available = TRUE
-         AND (
-           a.available_date > CURRENT_DATE
-           OR (
-             a.available_date = CURRENT_DATE
-             AND a.end_time > LOCALTIME
-           )
-         )
+         AND ${UPCOMING_AVAILABILITY_SQL}
        ORDER BY a.available_date, a.start_time
        LIMIT 20`,
       [tutor.userId]
