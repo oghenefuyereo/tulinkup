@@ -259,7 +259,35 @@ function passwordResetEmail({ name, token }) {
   });
 }
 
+// Tutor profile approval is distinct from identity or background verification.
+function tutorApprovalDecisionEmail({ name, status }) {
+  if (!["approved", "rejected"].includes(status)) {
+    throw new Error("Invalid tutor approval email status.");
+  }
+  const approved = status === "approved";
+  return createTemplate({
+    subject: approved
+      ? "Your TuLinkUp tutor profile has been approved"
+      : "Update on your TuLinkUp tutor application",
+    name,
+    heading: approved ? "Congratulations! Your tutor profile is approved" : "Tutor application update",
+    paragraphs: approved
+      ? [
+          "Your tutor profile has been approved by the TuLinkUp administration team.",
+          "Visit your dashboard to manage your profile and availability and prepare to offer tutoring services."
+        ]
+      : [
+          "Your tutor profile is not approved to offer tutoring services at this time.",
+          "Visit your dashboard or contact TuLinkUp support for information about the next steps."
+        ],
+    details: [["Tutor profile approval", approved ? "Approved" : "Rejected"]],
+    actionLabel: "View tutor dashboard",
+    actionUrl: createActionUrl("/dashboard/tutor")
+  });
+}
+
 module.exports = {
+  tutorApprovalDecisionEmail,
   bookingConfirmationEmail,
   bookingCancellationEmail,
   emailVerificationEmail,

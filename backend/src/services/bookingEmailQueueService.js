@@ -5,6 +5,7 @@ const { isValidEmail } = require("./emailService");
 const {
   bookingConfirmationEmail,
   bookingCancellationEmail,
+  tutorApprovalDecisionEmail,
 } = require("./emailTemplateService");
 
 function emailEnabled() {
@@ -101,7 +102,28 @@ async function enqueueGroupCancellationEmail(client, groupClass, enrollments) {
   await enqueue(client, tutor, groupDetails(groupClass, null, tutor, "class"), "cancelled");
 }
 
+// Queue one notification inside the administrator's approval transaction.
+async function enqueueTutorApprovalEmail(client, userId, status) {
+  if (!emailEnabled() || !["approved", "rejected"].includes(status)) return;
+
+  const users = await getUsers(client, [userId]);
+  const tutor = users.get(String(userId));
+  if (!tutor || tutor.role !== "tutor" ||
+      tutor.account_status !== "active" || !isValidEmail(tutor.email)) return;
+
+  const payload = {
+    to: tutor.email,
+    ...tutorApprovalDecisionEmail({ name: nameOf(tutor), status }),
+  };
+  await client.query(
+    `INSERT INTO public.booking_email_queue (id, scope, recipient_user_id, payload)
+     VALUES ($1, $2, $3, $4::jsonb)`,
+    [randomUUID(), emailScope(), tutor.id, JSON.stringify(payload)]
+  );
+}
+
 module.exports = {
+  enqueueTutorApprovalEmail,
   emailEnabled, emailScope, enqueuePrivateBookingEmail,
   enqueueGroupEnrollmentEmail, enqueueGroupCancellationEmail,
 };
