@@ -87,7 +87,7 @@ export default function AccountEmailForm({ mode }) {
               </label>
             </>}
             <button type="submit" disabled={busy || (reset && !token)}
-              className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">
+              className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
               {busy ? "Please wait…" : reset ? "Reset password" : verify && token ? "Verify email" : "Send email"}
             </button>
           </form>
