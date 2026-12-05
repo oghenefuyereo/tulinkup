@@ -60,4 +60,23 @@ async function markNotificationRead(database, userId, id) {
   return result.rowCount === 1;
 }
 
-module.exports = { enqueueTutorApprovalNotification, listNotifications, markNotificationRead, validNotificationId };
+// Call only inside the transaction that created or updated the booking.
+async function enqueueBookingNotification(client, booking, event) {
+  if (!["requested", "accepted", "declined", "cancelled", "completed"].includes(event)) {
+    throw new Error("Invalid booking notification event.");
+  }
+  const recipients = [
+    [assertUserId(booking.student_id), "student"],
+    [assertUserId(booking.tutor_id), "tutor"],
+  ];
+  for (const [id, role] of recipients) {
+    await client.query(
+      `INSERT INTO public.in_app_notifications
+         (id, recipient_user_id, scope, event_type)
+       VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), id, notificationScope(), "booking_" + event + "_" + role]
+    );
+  }
+}
+
+module.exports = { enqueueBookingNotification, enqueueTutorApprovalNotification, listNotifications, markNotificationRead, validNotificationId };

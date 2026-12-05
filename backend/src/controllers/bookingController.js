@@ -1,6 +1,7 @@
 // Import the database connection to manage student bookings.
 const pool = require("../config/db");
 const { enqueuePrivateBookingEmail } = require("../services/bookingEmailQueueService");
+const { enqueueBookingNotification } = require("../services/inAppNotificationService");
 
 const {
   beginBookingTransaction,
@@ -623,6 +624,9 @@ async function createBooking(req, res) {
       throw new Error("Booking insert could not be verified.");
     }
 
+    // Persist notifications in the same transaction; email is delivered by the existing worker.
+    await enqueueBookingNotification(client, result.rows[0], "requested");
+    await enqueuePrivateBookingEmail(client, result.rows[0], "requested");
     // Save the transaction after the booking is created successfully.
     await commitBookingTransaction(client);
 
@@ -877,7 +881,8 @@ async function updateBookingStatus(req, res) {
     const responseBooking = formatBooking(updated.rows[0]);
 
     // Save the changes once the update succeeds.
-    if (status === "accepted" || status === "cancelled") {
+    await enqueueBookingNotification(client, updated.rows[0], status);
+    if (["accepted", "cancelled", "declined"].includes(status)) {
       await enqueuePrivateBookingEmail(client, updated.rows[0], status);
     }
     await commitBookingTransaction(client);

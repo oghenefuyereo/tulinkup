@@ -7,6 +7,16 @@ import { Icon } from "../Icons";
 const content = {
   tutor_approved: { title: "Tutor profile approved", message: "Your tutor profile has been approved. Visit your dashboard to get started." },
   tutor_rejected: { title: "Tutor application update", message: "Your tutor profile is not currently approved. Visit your dashboard for next steps." },
+  booking_requested_student: { title: "Booking request submitted", message: "Your booking request has been submitted. Wait for your tutor to respond.", href: "/dashboard/student" },
+  booking_requested_tutor: { title: "New booking request", message: "A student requested a tutoring session. Review the request on your dashboard.", href: "/dashboard/tutor" },
+  booking_accepted_student: { title: "Booking approved", message: "Your tutor accepted your booking. Visit your dashboard for session details.", href: "/dashboard/student" },
+  booking_accepted_tutor: { title: "Booking accepted", message: "You accepted a student's booking request. Visit your dashboard for session details.", href: "/dashboard/tutor" },
+  booking_declined_student: { title: "Booking declined", message: "Your tutor declined the booking request. Visit your dashboard for details.", href: "/dashboard/student" },
+  booking_declined_tutor: { title: "Booking declined", message: "You declined a student's booking request.", href: "/dashboard/tutor" },
+  booking_cancelled_student: { title: "Booking cancelled", message: "Your tutoring booking was cancelled.", href: "/dashboard/student" },
+  booking_cancelled_tutor: { title: "Booking cancelled", message: "A student's tutoring booking was cancelled.", href: "/dashboard/tutor" },
+  booking_completed_student: { title: "Session completed", message: "Your tutoring session was marked as completed.", href: "/dashboard/student" },
+  booking_completed_tutor: { title: "Session completed", message: "You marked the tutoring session as completed.", href: "/dashboard/tutor" },
 };
 
 export default function NotificationBell() {
@@ -112,7 +122,7 @@ export default function NotificationBell() {
               <p className="mt-2 text-xs text-[#68758c]">{new Date(item.created_at).toLocaleString()}</p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold">
                 <Link
-  href="/dashboard/tutor"
+  href={message.href || "/dashboard/tutor"}
   onClick={async (event) => {
     if (
       event.metaKey || event.ctrlKey ||

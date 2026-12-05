@@ -286,7 +286,47 @@ function tutorApprovalDecisionEmail({ name, status }) {
   });
 }
 
+// A request is not a confirmed session.
+function bookingRequestEmail({ name, studentName, tutorName, sessionTitle, sessionDate, sessionTime, role }) {
+  if (role !== "tutor") throw new Error("Invalid booking request recipient.");
+  return createTemplate({
+    subject: "New TuLinkUp booking request",
+    name,
+    heading: "A student requested a session",
+    paragraphs: [
+      "A student has requested a tutoring session with you.",
+      "Visit your dashboard to accept or decline the request."
+    ],
+    details: [
+      ["Session", sessionTitle], ["Student", studentName], ["Tutor", tutorName],
+      ["Date", sessionDate], ["Time", sessionTime]
+    ],
+    actionLabel: "Review booking request",
+    actionUrl: createActionUrl(bookingDashboardPath(role))
+  });
+}
+
+function bookingDeclinedEmail({ name, studentName, tutorName, sessionTitle, sessionDate, sessionTime, role }) {
+  return createTemplate({
+    subject: "Your TuLinkUp booking request was declined",
+    name,
+    heading: "Booking request declined",
+    paragraphs: [
+      role === "student" ? "Your tutor declined the booking request." : "You declined a student's booking request.",
+      "Visit your dashboard for booking details."
+    ],
+    details: [
+      ["Session", sessionTitle], ["Student", studentName], ["Tutor", tutorName],
+      ["Date", sessionDate], ["Time", sessionTime]
+    ],
+    actionLabel: "View dashboard",
+    actionUrl: createActionUrl(bookingDashboardPath(role))
+  });
+}
+
 module.exports = {
+  bookingRequestEmail,
+  bookingDeclinedEmail,
   tutorApprovalDecisionEmail,
   bookingConfirmationEmail,
   bookingCancellationEmail,

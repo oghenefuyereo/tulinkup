@@ -5,6 +5,8 @@ const { isValidEmail } = require("./emailService");
 const {
   bookingConfirmationEmail,
   bookingCancellationEmail,
+  bookingRequestEmail,
+  bookingDeclinedEmail,
   tutorApprovalDecisionEmail,
 } = require("./emailTemplateService");
 
@@ -31,8 +33,13 @@ const nameOf = user => user?.full_name || "TuLinkUp member";
 async function enqueue(client, user, details, event) {
   if (!user || user.account_status !== "active" ||
       !["student", "tutor"].includes(user.role) || !isValidEmail(user.email)) return;
-  const template = event === "confirmed"
-    ? bookingConfirmationEmail : bookingCancellationEmail;
+  const template = {
+    confirmed: bookingConfirmationEmail,
+    cancelled: bookingCancellationEmail,
+    requested: bookingRequestEmail,
+    declined: bookingDeclinedEmail,
+  }[event];
+  if (!template) throw new Error("Invalid booking email event.");
   const payload = {
     to: user.email,
     ...template({ ...details, role: user.role, name: nameOf(user) }),
@@ -46,7 +53,7 @@ async function enqueue(client, user, details, event) {
 
 async function enqueuePrivateBookingEmail(client, booking, status) {
   if (!emailEnabled()) return;
-  if (!["accepted", "cancelled"].includes(status)) return;
+  if (!["requested", "accepted", "cancelled", "declined"].includes(status)) return;
   const users = await getUsers(client, [booking.student_id, booking.tutor_id]);
   const student = users.get(String(booking.student_id));
   const tutor = users.get(String(booking.tutor_id));
@@ -61,10 +68,10 @@ async function enqueuePrivateBookingEmail(client, booking, status) {
     tutorName: nameOf(tutor),
     sessionTitle: "One-on-one tutoring",
     sessionDate: rows[0].date,
-    sessionTime: rows[0].time + " (see dashboard for time zone)",
+    sessionTime: rows[0].time + " ET",
   };
-  const event = status === "accepted" ? "confirmed" : "cancelled";
-  await enqueue(client, student, details, event);
+  const event = status === "accepted" ? "confirmed" : status;
+  if (status !== "requested") await enqueue(client, student, details, event);
   await enqueue(client, tutor, details, event);
 }
 
