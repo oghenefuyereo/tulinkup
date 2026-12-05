@@ -24,7 +24,19 @@ function endpoint(role, operation) {
         429: "Too many requests. Try again later.",
         503: "Background verification sandbox is unavailable. Refresh before retrying."
       };
-      if (code === 503) console.error("Background verification request unavailable.");
+      if (code === 503) {
+        console.error("Background verification request unavailable.", {
+          reason: error?.message === "Background verification sandbox is disabled."
+            ? "SANDBOX_DISABLED"
+            : "REQUEST_FAILED",
+          sqlState: /^[A-Z0-9]{5}$/.test(error?.code || "")
+            ? error.code
+            : null,
+          constraint: /^[a-z0-9_]{1,63}$/.test(error?.constraint || "")
+            ? error.constraint
+            : null
+        });
+      }
       return res.status(code).json({ success: false, message: messages[code] });
     }
   };

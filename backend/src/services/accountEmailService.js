@@ -137,7 +137,7 @@ async function consumeAccountToken(token, purpose, password) {
     );
     if (!lookup.rowCount) throw fault("Invalid or expired link.");
     const { rows } = await client.query(
-      `SELECT u.id, u.email, u.account_status, u.role,
+      `SELECT u.id, u.email, u.account_status, u.role, u.password_hash,
               EXISTS (SELECT 1 FROM public.oauth_accounts o WHERE o.user_id = u.id) AS social
        FROM public.users u WHERE u.id = $1 FOR UPDATE OF u`, [lookup.rows[0].user_id]
     );
@@ -159,6 +159,10 @@ async function consumeAccountToken(token, purpose, password) {
       );
     } else {
       // bcrypt policy matches the existing login; no raw password or token is persisted.
+      if (await bcrypt.compare(password, user.password_hash)) {
+        throw fault("Your new password must be different from your current password.");
+      }
+
       const passwordHash = await bcrypt.hash(password, 12);
       await client.query(
         `UPDATE public.users SET password_hash = $2,
