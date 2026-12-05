@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useUnreadMessages } from "@/context/UnreadMessagesContext";
 import UnreadMessageBadge from "@/components/messaging/UnreadMessageBadge";
+import NotificationBell from "@/components/notifications/NotificationBell";
 
 // Import Link for navigation between pages.
 import Link from "next/link";
@@ -142,16 +143,13 @@ export function Header() {
           </form>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            {/* Notifications will be enabled in a future update. */}
-            <button
-              type="button"
-              disabled
-              title="Notifications coming soon"
-              aria-label="Notifications coming soon"
-              className="grid h-8 w-8 cursor-not-allowed place-items-center text-[#68758c] sm:h-10 sm:w-10"
-            >
-              <Icon name="bell" className="h-5 w-5" />
-            </button>
+            {user ? (
+              <NotificationBell key={String(user.id)} />
+            ) : (
+              <Link href="/login" aria-label="Log in to view notifications" title="Notifications" className="grid h-10 w-10 place-items-center rounded-full text-[#26469b]">
+                <Icon name="bell" className="h-5 w-5" />
+              </Link>
+            )}
 
             {/* Private messaging with live unread counts. */}
             <Link

@@ -1,0 +1,123 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Icon } from "../Icons";
+
+const content = {
+  tutor_approved: { title: "Tutor profile approved", message: "Your tutor profile has been approved. Visit your dashboard to get started." },
+  tutor_rejected: { title: "Tutor application update", message: "Your tutor profile is not currently approved. Visit your dashboard for next steps." },
+};
+
+export default function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(false);
+  const [reading, setReading] = useState(null);
+  const root = useRef(null);
+  const button = useRef(null);
+  const sequence = useRef(0);
+  const alive = useRef(false);
+
+  const refresh = useCallback(async () => {
+    const current = ++sequence.current;
+    try {
+      const res = await fetch("/api/notifications", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error("Notifications unavailable");
+      if (alive.current && current === sequence.current) {
+        setData(result);
+        setError(false);
+      }
+    } catch {
+      if (alive.current && current === sequence.current) setError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    refresh();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, 15000);
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refresh);
+    return () => {
+      alive.current = false;
+      ++sequence.current;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const onKey = (event) => {
+      if (event.key === "Escape") { setOpen(false); button.current?.focus(); }
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  async function markRead(id) {
+    if (reading) return;
+    setReading(id);
+    try {
+      const res = await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
+        method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(15000)
+      });
+      if (!res.ok) throw new Error("Unable to mark as read");
+      if (alive.current) await refresh();
+    } catch {
+      if (alive.current) setError(true);
+    } finally {
+      if (alive.current) setReading(null);
+    }
+  }
+
+  const count = data?.unreadCount || 0;
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button ref={button} type="button" title="Notifications"
+        aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
+        aria-expanded={open} aria-controls="header-notification-panel"
+        onClick={() => { if (!open) refresh(); setOpen(!open); }}
+        className="relative grid h-10 w-10 place-items-center rounded-full text-[#26469b] transition hover:bg-[#edf1fa]">
+        <Icon name="bell" className="h-5 w-5" />
+        {count > 0 && <span aria-hidden="true" className="absolute right-0 top-0 grid min-h-5 min-w-5 place-items-center rounded-full bg-[#26469b] px-1 text-[10px] font-bold text-white">{count > 99 ? "99+" : count}</span>}
+      </button>
+      {open && (
+        <section id="header-notification-panel" aria-label="Notifications"
+          className="fixed left-3 right-3 top-[72px] z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-[#e3e7ef] bg-white shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
+          <div className="flex items-center justify-between gap-2 border-b border-[#e7eaf1] p-4">
+            <h2 className="text-base font-bold text-[#17233d]">Notifications</h2>
+            <span className="text-xs font-semibold text-[#68758c]">{count} unread</span>
+          </div>
+          {error && <div role="status" className="p-4 text-sm text-[#68758c]">Unable to load or update notifications. <button type="button" onClick={refresh} className="font-bold text-[#26469b] underline">Retry</button></div>}
+          {!data && !error && <p role="status" className="p-4 text-sm text-[#68758c]">Loading notifications…</p>}
+          {data && !data.notifications.length && <p className="p-5 text-sm text-[#68758c]">You're all caught up. New updates will appear here.</p>}
+          {data?.notifications.map((item) => {
+            const message = content[item.event_type];
+            if (!message) return null;
+            return <article key={item.id} className={`border-b border-[#e7eaf1] p-4 last:border-b-0 ${item.read_at ? "" : "bg-[#f0f4fc]"}`}>
+              <p className="text-sm font-bold text-[#17233d]">{message.title}{!item.read_at && <span className="ml-2 text-xs text-[#26469b]">New</span>}</p>
+              <p className="mt-1 text-sm text-[#68758c]">{message.message}</p>
+              <p className="mt-2 text-xs text-[#68758c]">{new Date(item.created_at).toLocaleString()}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold">
+                <Link href="/dashboard/tutor" onClick={() => setOpen(false)} className="text-[#26469b] underline">View dashboard</Link>
+                {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => markRead(item.id)} className="text-[#26469b] underline disabled:opacity-50">{reading === item.id ? "Updating…" : "Mark as read"}</button>}
+              </div>
+            </article>;
+          })}
+        </section>
+      )}
+    </div>
+  );
+}

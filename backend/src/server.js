@@ -127,6 +127,7 @@ app.use("/api/auth", authRoutes);
 
 // Register protected administrator endpoints.
 app.use("/api/admin", require("./routes/adminRoutes"));
+app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.use("/api/tutors", tutorRoutes);
 app.use("/api/tutor-verifications", tutorVerificationRoutes);
 app.use("/api/profile", profileRoutes);

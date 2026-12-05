@@ -17,6 +17,8 @@ const {
 
 const { enqueueTutorApprovalEmail } = require("./bookingEmailQueueService");
 
+const { enqueueTutorApprovalNotification } = require("./inAppNotificationService");
+
 const approvalStatuses = [
   "pending",
   "approved",
@@ -249,6 +251,7 @@ async function updateTutorApproval(input, database) {
       // Commit the decision, audit record and email outbox entry together.
       // The existing worker delivers the email outside this transaction.
       await enqueueTutorApprovalEmail(client, userId, row.approval_status);
+      await enqueueTutorApprovalNotification(client, userId, row.approval_status);
 
       return {
         profileId: decision.profileId,
