@@ -26,6 +26,7 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
   const [message, setMessage] = useState(initialMessage);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [requested, setRequested] = useState(Boolean(initialEmail));
   const [remaining, setRemaining] = useState(initialEmail ? 60 : 0);
 
   useEffect(() => {
@@ -71,7 +72,10 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
         return;
       }
       setMessage(data.message);
-      if (action === "resend-verification") setRemaining(60);
+      if (action === "resend-verification") {
+        setRequested(true);
+        setRemaining(60);
+      }
       if (action === "verify-email" || action === "reset-password") {
         setDone(true);
         setToken("");
@@ -130,6 +134,11 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                   ? "Choose a new password using your recovery link."
                   : "Enter your account email to request a secure link. For Google or GitHub accounts, recover access through that provider."}
             </p>
+            {useAccountEmail && !token && !requested && (
+              <p className="text-sm leading-6 text-[#68758c]">
+                If you need a code or link, select Send verification email.
+              </p>
+            )}
             {verify && masked && (
               <p className="break-all text-sm font-bold text-[#173472]">{masked}</p>
             )}
@@ -177,7 +186,11 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" className="btn-secondary" disabled={busy || coolingDown || (!useAccountEmail && !email)}
                   onClick={() => void send("resend-verification", { email: useAccountEmail ? undefined : email })}>
-                  {coolingDown ? `Resend in ${remaining}s` : "Resend verification email"}
+                  {coolingDown
+                    ? `Resend in ${remaining}s`
+                    : useAccountEmail && !requested
+                      ? "Send verification email"
+                      : "Resend verification email"}
                 </button>
                 {token && (
                   <button type="button" className="text-sm font-bold text-[#26469b]" onClick={() => setToken("")}>
@@ -191,7 +204,7 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {message && <p role="status" className="text-sm text-green-800">{message}</p>}
         <div className="flex flex-wrap gap-4 text-sm font-semibold text-[#26469b]">
-          <Link href="/login">Back to login</Link>
+          <Link href="/login">{verify && done ? "Sign in" : "Back to login"}</Link>
           {mode !== "forgot-password" && <Link href="/forgot-password">Account recovery</Link>}
           {user && <button type="button" onClick={logout}>Log out</button>}
         </div>

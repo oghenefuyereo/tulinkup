@@ -73,7 +73,7 @@ function SoonLabel() {
 
 export default function StudentProfileView({
   fullName,
-  email,
+  emailSettings,
   children,
   view = "profile",
 }) {
@@ -217,7 +217,7 @@ export default function StudentProfileView({
   if (view === "settings") {
     return (
       <StudentAccountSettings
-        email={email}
+        emailSettings={emailSettings}
         onBack={() => router.replace("/profile")}
       >
         {children}

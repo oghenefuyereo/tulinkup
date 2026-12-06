@@ -34,17 +34,12 @@ function SoonLabel() {
 }
 
 export default function StudentAccountSettings({
-  email,
+  emailSettings,
   onBack,
   role = "student",
   children,
 }) {
   const router = useRouter();
-
-  const accountEmail =
-    typeof email === "string" && email.trim()
-      ? email.trim()
-      : null;
 
   return (
     <main className="min-w-0 space-y-5 text-[#17233d]">
@@ -103,41 +98,7 @@ export default function StudentAccountSettings({
         </p>
       </section>
 
-      {/* Display the current account email without
-          allowing unsupported email changes. */}
-      <section className="panel min-w-0 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-extrabold">
-            Email address
-          </h2>
-
-          <span className="rounded-full bg-[#edf1fa] px-3 py-1 text-xs font-semibold text-[#52617b]">
-            Read-only
-          </span>
-        </div>
-
-        <p className="mt-2 text-sm leading-6 text-[#68758c]">
-          Your registered account email address.
-        </p>
-
-        <div className="mt-4 rounded-xl border border-[#dce3ee] bg-[#f7f9fd] p-4">
-          <p className="text-xs font-semibold text-[#68758c]">
-            Current email address
-          </p>
-
-          <p className="mt-1 break-all text-sm font-semibold">
-            {accountEmail || "Email address unavailable."}
-          </p>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-[#68758c]">
-            Email changes and verification
-          </p>
-
-          <SoonLabel />
-        </div>
-      </section>
+      {emailSettings}
 
       {/* Describe current privacy without introducing
           unsupported visibility controls. */}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AccountEmailSettings from "@/components/AccountEmailSettings";
 import StudentProfileView from "@/components/StudentProfileView";
 import StudentAccountSettings from "@/components/StudentAccountSettings";
 import TutorProfileContent, {
@@ -58,15 +59,19 @@ export default async function ProfilePage({
   // Get the user's full name or use a default name if unavailable.
   const fullName = user.fullName || user.full_name || "User";
 
+  const emailSettings = (
+    <AccountEmailSettings
+      email={user.email}
+      verified={Boolean(user.email_verified_at)}
+    />
+  );
+
   if (user.role === "admin") {
     return (
       <section className="min-w-0 space-y-5 text-[#17233d]">
         <h1 className="text-3xl font-extrabold tracking-tight">My profile</h1>
 
-        <div className="panel min-w-0 p-5 sm:p-6">
-          <h2 className="text-lg font-extrabold">Email address</h2>
-          <p className="mt-2 break-all text-sm text-[#68758c]">{user.email}</p>
-        </div>
+        {emailSettings}
 
         <section aria-labelledby="personal-information-heading" className="space-y-3">
           <h2 id="personal-information-heading" className="text-xl font-extrabold">
@@ -138,7 +143,7 @@ export default async function ProfilePage({
       <DashboardShell role={user.role} name={fullName}>
         <StudentProfileView
           fullName={fullName}
-          email={normalizedUser.email}
+          emailSettings={emailSettings}
           view={
             view === "edit" || view === "settings"
               ? view
@@ -201,7 +206,7 @@ export default async function ProfilePage({
     return (
       <DashboardShell role={user.role} name={fullName}>
         <StudentAccountSettings
-          email={normalizedUser.email}
+          emailSettings={emailSettings}
           role="tutor"
         >
           <ProfileForm

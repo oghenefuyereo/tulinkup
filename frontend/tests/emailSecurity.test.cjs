@@ -29,8 +29,68 @@ test("verification page renders a masked address and a pasteable one-time-code f
   assert.match(html, /S•••@school\.example/);
   assert.match(html, /autocomplete="one-time-code"/i);
   assert.match(html, /inputMode="numeric"/i);
-  assert.match(html, /Resend verification email/);
+  assert.match(html, />Send verification email<\/button>/);
+  assert.doesNotMatch(html, /type="email"/);
   assert.match(html, /Log out/);
+});
+
+test("signed-in code verification uses the session email and clears the invalidated session", async () => {
+  const calls = [];
+  const states = [];
+  let cursor = 0;
+  let cleared = 0;
+  const { default: Form } = compile("components/AccountEmailForm.js", {
+    fetch: async (url, options) => {
+      calls.push([url, JSON.parse(options.body)]);
+      return Response.json({ message: "Request accepted." });
+    },
+  }, {
+    react: {
+      useState(initial) {
+        const index = cursor++;
+        if (!(index in states)) states[index] = initial;
+        return [states[index], value => { states[index] = value; }];
+      },
+      useEffect() {},
+    },
+    "next/link": "a",
+    "@/context/AuthContext": {
+      useAuth: () => ({
+        user: cleared ? null : { maskedEmail: "S•••@school.example" },
+        clearUser: () => { cleared++; },
+      }),
+    },
+  });
+
+  function render() {
+    cursor = 0;
+    return Form({ mode: "verify-email" });
+  }
+
+  function find(element, predicate) {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children)
+      .map(child => find(child, predicate)).find(Boolean);
+  }
+
+  const send = find(render(), element => element.props.children === "Send verification email");
+  send.props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(renderToStaticMarkup(render()), /Resend in 60s/);
+
+  find(render(), element => element.props.autoComplete === "one-time-code")
+    .props.onChange({ target: { value: "012345" } });
+  await find(render(), element => element.type === "form")
+    .props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(calls, [
+    ["/api/auth/resend-verification", {}],
+    ["/api/auth/verify-email", { code: "012345" }],
+  ]);
+  assert.equal(cleared, 1);
+  const html = renderToStaticMarkup(render());
+  assert.match(html, /href="\/login">Sign in<\/a>/);
+  assert.doesNotMatch(html, /one-time-code/);
 });
 
 test("opening a verification fragment does not redeem it before user confirmation", () => {
