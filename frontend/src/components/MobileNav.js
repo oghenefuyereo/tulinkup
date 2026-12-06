@@ -8,27 +8,27 @@ import Link from "next/link";
 // Import usePathname to identify the current page.
 import { usePathname } from "next/navigation";
 import { isPlatformRoute } from "@/lib/platformRoutes";
+import { useAuth } from "@/context/AuthContext";
 
 // Import the reusable icons used in the navigation.
 import { Icon } from "./Icons";
+
+const columns = {
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+  6: "grid-cols-6",
+};
 
 // Create the bottom navigation bar for mobile users.
 export function MobileNav({ role }) {
   // Get the current page path.
   const pathname = usePathname();
+  const { user } = useAuth();
+  const accountRole = role ?? user?.role;
 
-  // Determine whether the current user is a tutor.
-  const isTutor = role === "tutor";
-
-  // Choose the appropriate dashboard based on the user's role.
-  const dashboard = isTutor
-    ? "/dashboard/tutor"
-    : "/dashboard/student";
-
-  // Choose the appropriate group classes dashboard.
-  const groupClassesDashboard = isTutor
-    ? "/dashboard/tutor/group-classes"
-    : "/dashboard/student/group-classes";
+  const isAdmin = accountRole === "admin";
+  const isTutor = accountRole === "tutor";
+  const canManageSessions = isTutor || accountRole === "student";
 
   // Define the navigation items displayed on mobile devices.
   const dashboardItems = [
@@ -53,19 +53,19 @@ export function MobileNav({ role }) {
       icon: "calendar",
     },
 
-    // Link to the appropriate dashboard for managing sessions.
-    {
-      href: dashboard,
-      label: "Sessions",
-      icon: "calendar",
-    },
-
-    // Allow students and tutors to manage their group classes.
-    {
-      href: groupClassesDashboard,
-      label: isTutor ? "Manage" : "My Classes",
-      icon: "book",
-    },
+    // Allow students and tutors to manage sessions and group classes.
+    ...(canManageSessions ? [
+      {
+        href: `/dashboard/${accountRole}`,
+        label: "Sessions",
+        icon: "calendar",
+      },
+      {
+        href: `/dashboard/${accountRole}/group-classes`,
+        label: isTutor ? "Manage" : "My Classes",
+        icon: "book",
+      },
+    ] : []),
 
     // Link to the user's profile page.
     {
@@ -85,9 +85,12 @@ export function MobileNav({ role }) {
 
   const isFeedPage = isPlatformRoute(pathname);
 
-  const items = isFeedPage
+  const baseItems = isFeedPage
     ? feedItems
     : dashboardItems;
+  const items = isAdmin
+    ? [...baseItems, { href: "/dashboard/admin", label: "Dashboard", icon: "dashboard" }]
+    : baseItems;
 
   // Find the most specific navigation item matching the current page.
   // This prevents multiple navigation items from being highlighted.
@@ -109,8 +112,7 @@ export function MobileNav({ role }) {
       // Keep the navigation fixed at the bottom of smaller screens.
       className="mobile-safe fixed inset-x-0 bottom-0 z-50 border-t-4 border-[#f5c518] bg-[#26469b] lg:hidden"
     >
-      {/* Arrange the navigation items into six equal columns. */}
-      <div className={`grid h-[68px] ${isFeedPage ? "grid-cols-5" : "grid-cols-6"}`}>
+      <div className={`grid h-[68px] ${columns[items.length]}`}>
         {/* Create a navigation link for each item. */}
         {items.map((item) => {
           // Check whether this item matches the current page.

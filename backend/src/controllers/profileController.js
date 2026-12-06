@@ -38,14 +38,13 @@ function validateHourlyRate(hourlyRate, pricing) {
   return hourlyRateCents;
 }
 
-// Allow logged-in students and tutors to update their profile information.
+// Allow authenticated users to update their own profile information.
 async function updateProfile(req, res) {
   // Get the user's ID and role from their authentication details.
   const userId = req.user?.userId;
   const role = req.user?.role;
 
-  // Only students and tutors are allowed to update their profiles.
-  if (!userId || !["student", "tutor"].includes(role)) {
+  if (!userId || !["student", "tutor", "admin"].includes(role)) {
     return res.status(403).json({
       error: "Access denied.",
     });
@@ -68,8 +67,14 @@ async function updateProfile(req, res) {
     });
   }
 
+  if (role === "admin" && !accountOnly) {
+    return res.status(403).json({
+      error: "Access denied.",
+    });
+  }
+
   if (accountOnly) {
-    if (role !== "tutor") {
+    if (role === "student") {
       return res.status(403).json({
         error: "Access denied.",
       });
@@ -309,7 +314,7 @@ async function updateProfile(req, res) {
     // Let the frontend know the profile was updated successfully.
     return res.json({
       success: true,
-      user: updatedUser.rows[0],
+      ...(role !== "admin" ? { user: updatedUser.rows[0] } : {}),
       message: "Profile updated successfully.",
     });
   } catch (error) {

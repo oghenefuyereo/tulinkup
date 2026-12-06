@@ -5,6 +5,7 @@ import { ProfileImageUpload } from "./ProfileImageUpload";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 
 // Define the platform pricing rules.
 const MAX_HOURLY_RATE_CENTS = 2500;
@@ -79,7 +80,7 @@ function calculateRevenue(hourlyRateCents) {
   };
 }
 
-// Create a form for students and tutors to update their profiles.
+// Create a form for updating personal and tutor profile information.
 export function ProfileForm({
   user,
   profile,
@@ -89,6 +90,7 @@ export function ProfileForm({
 }) {
   // Initialize the router for refreshing profile information.
   const router = useRouter();
+  const { refreshUser } = useAuth();
 
   // Track form submission progress, success messages, and errors.
   const [state, setState] = useState({
@@ -240,6 +242,8 @@ export function ProfileForm({
       });
 
       // Refresh the page to display the updated profile information.
+      if (user.role === "admin") void refreshUser();
+
       if (returnToProfile) {
         // Reload the authenticated profile with fresh
         // database information after a successful save.

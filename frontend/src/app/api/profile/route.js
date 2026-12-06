@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 // Import cookies to access the user's authentication token.
 import { cookies } from "next/headers";
+import { fetchSessionUser } from "@/lib/session";
 
 // Set the Express backend URL for profile requests.
 const API_URL = process.env.API_URL || "http://localhost:5001";
@@ -261,14 +262,7 @@ export async function POST(request) {
     }
 
     // Verify the user's login through the Express backend.
-    const userResponse = await fetch(`${API_URL}/api/auth/me`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-    });
+    const userResponse = await fetchSessionUser(token);
 
     // Ask the user to sign in again if their session has expired.
     if (userResponse.status === 401) {
@@ -303,8 +297,7 @@ export async function POST(request) {
     // Get the authenticated user's account information.
     const { user } = await userResponse.json();
 
-    // Allow only valid student and tutor accounts to update profiles.
-    if (!user || !["student", "tutor"].includes(user.role)) {
+    if (!user || !["student", "tutor", "admin"].includes(user.role)) {
       return profileJson(
         { error: "Invalid account." },
         { status: 403 }
@@ -324,8 +317,15 @@ export async function POST(request) {
       );
     }
 
+    if (user.role === "admin" && !accountOnly) {
+      return profileJson(
+        { error: "Access denied." },
+        { status: 403 }
+      );
+    }
+
     if (accountOnly) {
-      if (user.role !== "tutor") {
+      if (user.role === "student") {
         return profileJson(
           { error: "Access denied." },
           { status: 403 }

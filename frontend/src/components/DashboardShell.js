@@ -1,4 +1,5 @@
 import { UserAvatar } from "@/components/UserAvatar";
+import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
 
 // Import Link to navigate between dashboard pages.
@@ -16,6 +17,10 @@ export function DashboardShell({
   name,
   children,
 }) {
+  if (role === "admin") {
+    return <AdminDashboardShell name={name}>{children}</AdminDashboardShell>;
+  }
+
   // Choose the navigation links based on the user's role.
   const items =
     role === "student"

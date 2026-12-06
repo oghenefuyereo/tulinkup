@@ -7,6 +7,7 @@ import TutorProfileContent, {
 
 // Import cookies to access the user's authentication token.
 import { cookies } from "next/headers";
+import { fetchSessionUser } from "@/lib/session";
 
 // Import the components used to display and manage user profiles.
 import { DashboardShell } from "@/components/DashboardShell";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 // Set the Express backend URL for authentication and profile requests.
 const API_URL = process.env.API_URL || "http://localhost:5001";
 
-// Create the profile management page for students and tutors.
+// Create the authenticated profile management page.
 export default async function ProfilePage({
   searchParams,
 }) {
@@ -35,12 +36,7 @@ export default async function ProfilePage({
   }
 
   // Verify the user's account through the Express backend.
-  const userResponse = await fetch(`${API_URL}/api/auth/me`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    cache: "no-store",
-  });
+  const userResponse = await fetchSessionUser(token);
 
   // Show the login message if authentication fails.
   if (!userResponse.ok) {
@@ -53,8 +49,7 @@ export default async function ProfilePage({
   const userData = await userResponse.json();
   const user = userData.user;
 
-  // Allow only student and tutor accounts to manage their profiles.
-  if (!user || !["student", "tutor"].includes(user.role)) {
+  if (!user || !["student", "tutor", "admin"].includes(user.role)) {
     return (
       <SignedOutState title="Log in to manage your profile" />
     );
@@ -62,6 +57,29 @@ export default async function ProfilePage({
 
   // Get the user's full name or use a default name if unavailable.
   const fullName = user.fullName || user.full_name || "User";
+
+  if (user.role === "admin") {
+    return (
+      <section className="min-w-0 space-y-5 text-[#17233d]">
+        <h1 className="text-3xl font-extrabold tracking-tight">My profile</h1>
+
+        <div className="panel min-w-0 p-5 sm:p-6">
+          <h2 className="text-lg font-extrabold">Email address</h2>
+          <p className="mt-2 break-all text-sm text-[#68758c]">{user.email}</p>
+        </div>
+
+        <section aria-labelledby="personal-information-heading" className="space-y-3">
+          <h2 id="personal-information-heading" className="text-xl font-extrabold">
+            Personal information
+          </h2>
+          <ProfileForm
+            user={{ role: "admin", fullName, phone: user.phone }}
+            accountOnly
+          />
+        </section>
+      </section>
+    );
+  }
 
   // Prepare variables for the tutor profile and subject options.
   let profile = null;

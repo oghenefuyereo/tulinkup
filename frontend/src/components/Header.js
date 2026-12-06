@@ -27,8 +27,9 @@ export function Header() {
   const [open, setOpen] = useState(false);
 
   // Store information about the currently logged-in user.
-  const { user, clearUser } = useAuth();
+  const { user, loading, clearUser } = useAuth();
   const { unreadCount } = useUnreadMessages();
+  const showMessages = user ? user.role !== "admin" : !loading;
 
   // Get the current page path.
   const pathname = usePathname();
@@ -152,23 +153,25 @@ export function Header() {
             )}
 
             {/* Private messaging with live unread counts. */}
-            <Link
-              href="/messages"
-              title="Messages"
-              aria-label={
-                unreadCount > 0
-                  ? `Messages, ${unreadCount} unread`
-                  : "Messages"
-              }
-              className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#26469b] transition hover:bg-[#edf1fa]"
-            >
-              <Icon name="message" className="h-5 w-5" />
+            {showMessages && (
+              <Link
+                href="/messages"
+                title="Messages"
+                aria-label={
+                  unreadCount > 0
+                    ? `Messages, ${unreadCount} unread`
+                    : "Messages"
+                }
+                className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#26469b] transition hover:bg-[#edf1fa]"
+              >
+                <Icon name="message" className="h-5 w-5" />
 
-              <UnreadMessageBadge
-                count={unreadCount}
-                variant="overlay"
-              />
-            </Link>
+                <UnreadMessageBadge
+                  count={unreadCount}
+                  variant="overlay"
+                />
+              </Link>
+            )}
 
             <Link
               href={user ? "/profile" : "/login"}

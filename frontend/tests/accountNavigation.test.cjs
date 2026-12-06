@@ -1,0 +1,144 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const ts = require("typescript");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+
+const files = [
+  "components/Header", "components/feed/FeedSidebar", "components/MobileNav",
+  "components/DashboardShell", "components/AdminDashboardShell",
+  "components/messaging/MessagingWorkspace", "app/(platform)/messages/page",
+  "app/api/messages/[...path]/route", "lib/adminNavigation", "lib/platformRoutes",
+];
+const sources = new Map(files.map(file => [
+  file,
+  ts.transpileModule(readFileSync(path.join(__dirname, "../src", file + ".js"), "utf8"), {
+    fileName: file + ".jsx",
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText,
+]));
+
+function setup({ role, pathname = "/", loading = false } = {}) {
+  const user = role ? { role, id: "1", fullName: "Example User" } : null;
+  const modules = new Map();
+  const calls = [];
+
+  function load(file) {
+    if (modules.has(file)) return modules.get(file);
+    const exports = {};
+    modules.set(file, exports);
+    vm.runInNewContext(sources.get(file), {
+      exports, URL, AbortSignal, Buffer, Response, console,
+      process: { env: { API_URL: "https://backend.example" } },
+      fetch: async (url, options) => {
+        calls.push({ url: String(url), options });
+        return Response.json({ success: false }, { status: 403 });
+      },
+      require(id) {
+        if (id === "react/jsx-runtime") return require(id);
+        if (id === "react") {
+          return file === "components/Header" ? { ...React, useState: () => [true, () => {}] } : React;
+        }
+        if (id === "next/link") return ({ href, children }) => React.createElement("a", { href }, children);
+        if (id === "next/navigation") return { usePathname: () => pathname };
+        if (id === "next/headers") return { cookies: async () => ({ get: () => ({ value: "admin-session" }) }) };
+        if (id === "next/server") return { NextResponse: { json: (...args) => Response.json(...args) } };
+        if (id === "@/context/AuthContext") return { useAuth: () => ({ user, loading }) };
+        if (id === "@/context/UnreadMessagesContext") return { useUnreadMessages: () => ({ unreadCount: 0 }) };
+        if (id === "@/context/RealtimeContext") return { useRealtime: () => ({}), useRealtimeEvent() {} };
+        if (id === "@/lib/realtimeClient") return { MESSAGING_EVENTS: {} };
+        if (id === "@/lib/messagingApi") return {};
+        const target = id.startsWith("@/")
+          ? id.slice(2)
+          : path.posix.normalize(path.posix.join(path.posix.dirname(file), id));
+        if (sources.has(target)) return load(target);
+        if (target.endsWith("/ConversationInbox")) return ({ role }) => "Inbox for " + role;
+        const placeholder = () => null;
+        return { __esModule: true, default: placeholder, Icon: placeholder, Logo: placeholder, UserAvatar: placeholder };
+      },
+    });
+    return exports;
+  }
+
+  function render(file, name, props = {}) {
+    return renderToStaticMarkup(React.createElement(load(file)[name], props));
+  }
+
+  return { load, render, calls };
+}
+
+test("shared navigation displays the correct account dashboard and participant Messages links", () => {
+  for (const role of ["admin", "student", "tutor"]) {
+    for (const pathname of ["/profile", "/dashboard/" + role, "/about"]) {
+      const { render } = setup({ role, pathname });
+      const header = render("components/Header", "Header");
+      assert.ok(header.includes('href="/dashboard/' + role + '"'));
+      for (const other of ["admin", "student", "tutor"].filter(other => other !== role)) {
+        assert.equal(header.includes('href="/dashboard/' + other), false);
+      }
+      if (pathname !== "/about") {
+        assert.equal(header.includes('href="/messages"'), role !== "admin");
+        assert.ok(header.includes('href="/profile"'));
+      }
+    }
+
+    const { render } = setup({ role });
+    const sidebar = render("components/feed/FeedSidebar", "default");
+    assert.equal(sidebar.includes('href="/messages"'), role !== "admin");
+  }
+});
+
+test("administrator dashboard and mobile navigation never select participant links", () => {
+  for (const pathname of ["/profile", "/dashboard/admin", "/tutors/example/book"]) {
+    const { render } = setup({ role: "admin", pathname });
+    for (const html of [
+      render("components/DashboardShell", "DashboardShell", { role: "admin", name: "Example User" }),
+      render("components/MobileNav", "MobileNav"),
+      render("components/MobileNav", "MobileNav", { role: "admin" }),
+    ]) {
+      assert.match(html, /href="\/dashboard\/admin"/);
+      assert.doesNotMatch(html, /href="\/dashboard\/(student|tutor)/);
+    }
+  }
+
+  for (const role of ["student", "tutor"]) {
+    const { render } = setup({ role, pathname: "/dashboard/" + role });
+    assert.ok(render("components/MobileNav", "MobileNav").includes('href="/dashboard/' + role + '/group-classes"'));
+  }
+
+  const { render } = setup({ loading: true, pathname: "/tutors/example/book" });
+  assert.doesNotMatch(render("components/MobileNav", "MobileNav"), /href="\/dashboard\/(student|tutor)/);
+  assert.doesNotMatch(render("components/feed/FeedSidebar", "default"), /href="\/messages"/);
+});
+
+test("direct messaging page mounts the private inbox only for students and tutors", async () => {
+  for (const role of ["admin", "student", "tutor", undefined]) {
+    const { load } = setup({ role, pathname: "/messages" });
+    const page = load("app/(platform)/messages/page").default;
+    const html = renderToStaticMarkup(await page({ searchParams: { conversation: "42" } }));
+    const expected = { admin: "Messaging unavailable", student: "Inbox for student", tutor: "Inbox for tutor" };
+    assert.ok(html.includes(expected[role] ?? "Log in to your messages"));
+    if (role === "admin") assert.doesNotMatch(html, /Inbox for |Your messages/);
+  }
+});
+
+test("the messaging API proxy preserves the Express authorization denial", async () => {
+  const { load, calls } = setup({ role: "admin" });
+  const { GET } = load("app/api/messages/[...path]/route");
+  const response = await GET(new Request("https://tulinkup.example/api/messages/conversations"), {
+    params: Promise.resolve({ path: ["conversations"] }),
+  });
+  assert.equal(response.status, 403);
+  assert.equal(calls[0].url, "https://backend.example/api/messages/conversations");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer admin-session");
+});

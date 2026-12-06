@@ -6,6 +6,7 @@ import { isPlatformLinkActive } from "@/lib/platformRoutes";
 import Link from "next/link";
 import { Icon } from "../Icons";
 import { useUnreadMessages } from "@/context/UnreadMessagesContext";
+import { useAuth } from "@/context/AuthContext";
 import UnreadMessageBadge from "@/components/messaging/UnreadMessageBadge";
 
 // Navigation for the TuLinkUp learning feed.
@@ -62,7 +63,12 @@ const navigation = [
 
 export default function FeedSidebar() {
   const pathname = usePathname();
+  const { user, loading } = useAuth();
   const { unreadCount } = useUnreadMessages();
+  const showMessages = user ? user.role !== "admin" : !loading;
+  const visibleNavigation = showMessages
+    ? navigation
+    : navigation.filter(item => item.href !== "/messages");
   return (
     <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
       <div className="space-y-4">
@@ -75,7 +81,7 @@ export default function FeedSidebar() {
             aria-label="Learning feed navigation"
             className="space-y-1"
           >
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const active = isPlatformLinkActive(
                 pathname,
                 item.href
