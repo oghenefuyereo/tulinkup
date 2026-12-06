@@ -106,6 +106,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
         user.account_status !== "active" ||
         emailVerificationRequired(user) ||
         user.role !== identity.role ||
+        user.session_version !== identity.sessionVersion ||
         !["student", "tutor"].includes(user.role) ||
         identity.expiresAt <= Math.floor(Date.now() / 1000)
       ) {

@@ -43,10 +43,15 @@ function createSocketTicket(user) {
     user.role
   );
 
+  if (!Number.isInteger(user.sessionVersion) || user.sessionVersion < 0) {
+    throw new Error("Invalid session version.");
+  }
+
   const ticket = jwt.sign(
     {
       ...identity,
-      purpose: "realtime"
+      purpose: "realtime",
+      sessionVersion: user.sessionVersion
     },
     getTicketSecret(),
     {
@@ -89,7 +94,9 @@ function verifySocketTicket(ticket) {
     !decoded ||
     decoded.purpose !== "realtime" ||
     typeof decoded.jti !== "string" ||
-    !Number.isInteger(decoded.exp)
+    !Number.isInteger(decoded.exp) ||
+    !Number.isInteger(decoded.sessionVersion) ||
+    decoded.sessionVersion < 0
   ) {
     throw new Error("Invalid socket ticket.");
   }
@@ -99,6 +106,7 @@ function verifySocketTicket(ticket) {
       decoded.userId,
       decoded.role
     ),
+    sessionVersion: decoded.sessionVersion,
     ticketId: decoded.jti,
     expiresAt: decoded.exp
   };

@@ -17,11 +17,12 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
   const { user, clearUser } = useAuth();
   const [token, setToken] = useState("");
   const [email, setEmail] = useState(initialEmail);
+  const [validEmail, setValidEmail] = useState(Boolean(initialEmail));
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [recoveryProof, setRecoveryProof] = useState("");
-  const [choosePassword, setChoosePassword] = useState(Boolean(initialEmail));
+  const [choosePassword, setChoosePassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(initialMessage);
   const [error, setError] = useState("");
@@ -31,12 +32,27 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
 
   useEffect(() => {
     if (mode === "forgot-password") return;
-    const task = window.setTimeout(() => {
-      const value = new URLSearchParams(window.location.hash.slice(1)).get("token");
-      if (value && /^[a-f0-9]{64}$/.test(value)) setToken(value);
-      if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
-    }, 0);
-    return () => window.clearTimeout(task);
+    function readLink() {
+      const { hash, pathname, search } = window.location;
+      if (!hash) return;
+      const value = new URLSearchParams(hash.slice(1)).get("token");
+      if (value && /^[a-f0-9]{64}$/.test(value)) {
+        setToken(value);
+        setCode("");
+        setChoosePassword(false);
+        setPassword("");
+        setConfirm("");
+        setError("");
+      }
+      window.history.replaceState(window.history.state, "", pathname + search);
+    }
+
+    const task = window.setTimeout(readLink, 0);
+    window.addEventListener("hashchange", readLink);
+    return () => {
+      window.clearTimeout(task);
+      window.removeEventListener("hashchange", readLink);
+    };
   }, [mode]);
 
   const coolingDown = remaining > 0;
@@ -51,6 +67,11 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
   const useAccountEmail = verify && !initialEmail && Boolean(user?.maskedEmail);
   const masked = useAccountEmail ? user.maskedEmail : maskEmail(initialEmail);
   const showPassword = reset || (verify && choosePassword);
+  const passwordMismatch = Boolean(confirm) && password !== confirm;
+  const passwordTooLong = showPassword && new TextEncoder().encode(password).length > 72;
+  const verificationReady =
+    (Boolean(token) || ((useAccountEmail || validEmail) && /^[0-9]{6}$/.test(code))) &&
+    (!showPassword || (password.length >= 8 && password === confirm && !passwordTooLong));
   const heading = reset ? "Reset your password" : verify ? "Verify your email" : "Forgot your password?";
 
   async function send(action, payload) {
@@ -92,9 +113,26 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
     }
   }
 
+  function updateCode(input) {
+    const value = digits(input.value);
+    if (value !== input.value) {
+      const caret = digits(input.value.slice(0, input.selectionStart)).length;
+      input.value = value;
+      input.setSelectionRange(caret, caret);
+    }
+    setCode(value);
+    if (choosePassword) {
+      setChoosePassword(false);
+      setPassword("");
+      setConfirm("");
+    }
+    setError("");
+  }
+
   async function submit(event) {
     event.preventDefault();
-    if (showPassword && (password !== confirm || new TextEncoder().encode(password).length > 72)) {
+    if (verify && !verificationReady) return;
+    if (showPassword && (password !== confirm || passwordTooLong)) {
       setError(password !== confirm ? "Passwords do not match." : "Use at most 72 UTF-8 bytes.");
       return;
     }
@@ -147,16 +185,32 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                 <label className="block">
                   <span className="form-label">Email address</span>
                   <input className="form-input" type="email" autoComplete="email" required maxLength={254}
-                    value={email} onChange={event => setEmail(event.target.value)} />
+                    value={email} onChange={event => {
+                      setEmail(event.target.value);
+                      setValidEmail(event.target.validity.valid);
+                      if (choosePassword) {
+                        setChoosePassword(false);
+                        setPassword("");
+                        setConfirm("");
+                        setError("");
+                      }
+                    }} />
                 </label>
               )}
               {verify && !token && (
                 <label className="block">
                   <span className="form-label">Verification code</span>
                   <input className="form-input max-w-xs tracking-widest" type="text" inputMode="numeric"
-                    autoComplete="one-time-code" pattern="[0-9]{6}" required value={code}
-                    onChange={event => setCode(digits(event.target.value))}
-                    onPaste={event => { event.preventDefault(); setCode(digits(event.clipboardData.getData("text"))); }} />
+                    name="code" autoComplete="one-time-code" pattern="[0-9]{6}" required
+                    onInput={event => updateCode(event.currentTarget)}
+                    onPaste={event => {
+                      const value = digits(event.clipboardData.getData("text"));
+                      if (value.length === 6) {
+                        event.preventDefault();
+                        event.currentTarget.value = value;
+                        updateCode(event.currentTarget);
+                      }
+                    }} />
                 </label>
               )}
               {showPassword && <>
@@ -178,7 +232,13 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                     value={recoveryProof} onChange={event => setRecoveryProof(event.target.value)} />
                 </label>
               )}
-              <button type="submit" disabled={busy || (reset && !token)} className="btn-primary w-full sm:w-auto">
+              {verify && showPassword && (passwordMismatch || passwordTooLong) && (
+                <p role="status" className="text-sm text-red-700">
+                  {passwordTooLong ? "Use at most 72 UTF-8 bytes." : "Passwords do not match."}
+                </p>
+              )}
+              <button type="submit" disabled={busy || (reset && !token) || (verify && !verificationReady)}
+                className="btn-primary w-full disabled:opacity-50 sm:w-auto">
                 {busy ? "Please wait…" : verify ? "Verify email" : reset ? "Reset password" : "Send email"}
               </button>
             </form>
@@ -193,7 +253,13 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                       : "Resend verification email"}
                 </button>
                 {token && (
-                  <button type="button" className="text-sm font-bold text-[#26469b]" onClick={() => setToken("")}>
+                  <button type="button" disabled={busy} className="text-sm font-bold text-[#26469b]" onClick={() => {
+                    setToken("");
+                    setChoosePassword(false);
+                    setPassword("");
+                    setConfirm("");
+                    setError("");
+                  }}>
                     Use a verification code
                   </button>
                 )}

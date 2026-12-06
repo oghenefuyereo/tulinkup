@@ -240,6 +240,10 @@ async function cleanAccountEmailQueue() {
   await pool.query("DELETE FROM public.account_email_limits WHERE window_start < now() - interval '2 hours'");
 }
 
+// This reserved value cannot be used as a bcrypt credential. It is written
+// only on a new email registration and replaced after proof of mailbox ownership.
+const PENDING_PASSWORD_HASH = "pending-email-registration";
+
 async function consumeVerification({ token, code, email, password }, source) {
   return consume({ purpose: "verify", token, code, email, password }, source);
 }
@@ -301,7 +305,9 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
       return invalidLink;
     }
 
-    const mustSetPassword = purpose === "reset" || (!user.social && user.role !== "admin");
+    const needsInitialPassword = !user.social && user.role !== "admin" &&
+      user.password_hash === PENDING_PASSWORD_HASH;
+    const mustSetPassword = purpose === "reset" || needsInitialPassword;
     if (mustSetPassword && !validPassword(password)) {
       return fault("Choose a password with at least 8 characters and no more than 72 UTF-8 bytes.", 400, "PASSWORD_REQUIRED");
     }
@@ -326,8 +332,8 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
       `UPDATE public.users SET password_hash = COALESCE($2, password_hash),
         email_verified_at = COALESCE(email_verified_at, now()),
         session_version = session_version + 1,
-        password_reset_at = clock_timestamp()
-       WHERE id = $1`, [user.id, passwordHash]
+        password_reset_at = CASE WHEN $3 THEN clock_timestamp() ELSE password_reset_at END
+       WHERE id = $1`, [user.id, passwordHash, purpose === "reset"]
     );
     await client.query(
       `UPDATE public.account_email_tokens SET consumed_at = now(), delivery_cipher = NULL,
@@ -353,6 +359,6 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
 }
 
 module.exports = {
-  genericMessage, enabled, admitRegistration, queueEmail, requestAccountEmail,
+  PENDING_PASSWORD_HASH, genericMessage, enabled, admitRegistration, queueEmail, requestAccountEmail,
   consumeVerification, consumeReset, runAccountEmailCycle, cleanAccountEmailQueue
 };

@@ -79,8 +79,13 @@ test("signed-in code verification uses the session email and clears the invalida
   await new Promise(resolve => setImmediate(resolve));
   assert.match(renderToStaticMarkup(render()), /Resend in 60s/);
 
-  find(render(), element => element.props.autoComplete === "one-time-code")
-    .props.onChange({ target: { value: "012345" } });
+  const enterCode = find(render(), element => element.props.autoComplete === "one-time-code").props.onInput;
+  const submitButton = () => find(render(), element => element.props.type === "submit");
+  assert.equal(submitButton().props.disabled, true);
+  enterCode({ currentTarget: { value: "01234" } });
+  assert.equal(submitButton().props.disabled, true);
+  enterCode({ currentTarget: { value: "012345" } });
+  assert.equal(submitButton().props.disabled, false);
   await find(render(), element => element.type === "form")
     .props.onSubmit({ preventDefault() {} });
   assert.deepEqual(calls, [
@@ -96,11 +101,20 @@ test("signed-in code verification uses the session email and clears the invalida
 test("opening a verification fragment does not redeem it before user confirmation", () => {
   const value = "a".repeat(64);
   const updates = [];
-  let replaced;
+  const replaced = [];
+  let hashChange;
+  const historyState = { navigation: true };
   const window = {
-    location: { hash: "#token=" + value, pathname: "/verify-email" },
-    history: { replaceState: (_state, _title, pathname) => { replaced = pathname; } },
+    location: { hash: "#token=" + value, pathname: "/verify-email", search: "?source=email" },
+    history: {
+      state: historyState,
+      replaceState: (state, _title, pathname) => replaced.push([state, pathname]),
+    },
     setTimeout: fn => fn(),
+    addEventListener: (name, handler) => {
+      assert.equal(name, "hashchange");
+      hashChange = handler;
+    },
   };
   const { default: Form } = compile("components/AccountEmailForm.js", {
     window, URLSearchParams, fetch: () => assert.fail("Opening the link must not make a request"),
@@ -110,8 +124,14 @@ test("opening a verification fragment does not redeem it before user confirmatio
     "@/context/AuthContext": { useAuth: () => ({ user: null }) },
   });
   Form({ mode: "verify-email" });
-  assert.deepEqual(updates, [value]);
-  assert.equal(replaced, "/verify-email");
+  assert.deepEqual(updates, [value, "", false, "", "", ""]);
+  assert.deepEqual(replaced, [[historyState, "/verify-email?source=email"]]);
+
+  const second = "b".repeat(64);
+  window.location.hash = "#token=" + second;
+  hashChange();
+  assert.deepEqual(updates.slice(6), [second, "", false, "", "", ""]);
+  assert.deepEqual(replaced[1], [historyState, "/verify-email?source=email"]);
 });
 
 test("registration returns a generic acceptance without attempting auto-login", async () => {

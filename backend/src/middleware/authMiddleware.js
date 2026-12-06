@@ -96,7 +96,7 @@ async function authenticate(req, res, next) {
       });
     }
 
-    // Legacy tokens remain valid only until the first password reset.
+    // Legacy tokens remain valid only until the session version changes.
     if (!Number.isInteger(decoded.sessionVersion ?? 0) ||
         (decoded.sessionVersion ?? 0) !== user.session_version) {
       return res.status(401).json({
@@ -107,6 +107,7 @@ async function authenticate(req, res, next) {
     req.user = {
       userId: user.id,
       role: user.role,
+      sessionVersion: user.session_version,
       verificationRequired: emailVerificationRequired(user)
     };
   } catch {

@@ -202,6 +202,76 @@ function run() {
     await assert.rejects(service.consumeVerification({ email, code: codeIn(message), password: finalPassword }, "fixture"), /Invalid/);
   });
 
+  test("incomplete tutor registration requires mailbox proof and initial password by code", async () => {
+    const email = "pending-tutor@example.test";
+    assert.equal((await call(register, { ...registration(email), role: "tutor" })).status, 202);
+    await runCycle();
+    const code = codeIn(latest());
+    const invalid = code === "000000" ? "000001" : "000000";
+    await assert.rejects(service.consumeVerification({ email, code: invalid, password: finalPassword }, "fixture"),
+      /Invalid verification code/);
+    await assert.rejects(service.consumeVerification({ email, code }, "fixture"), { code: "PASSWORD_REQUIRED" });
+    await service.consumeVerification({ email, code, password: finalPassword }, "fixture");
+    assert.equal((await call(login, { email, password: finalPassword })).status, 200);
+    const { rows: [account] } = await db.query("SELECT password_reset_at FROM users WHERE email = $1", [email]);
+    assert.equal(account.password_reset_at, null);
+  });
+
+  for (const role of ["student", "tutor", "admin", "oauth"]) {
+    for (const method of ["code", "link"]) {
+      test(`${role} retains existing credentials after email verification by ${method}`, async () => {
+        const email = `${role}-${method}@example.test`;
+        const oauth = role === "oauth";
+        const account = await user(email, oauth ? "student" : role);
+        const previousReset = new Date("2025-01-01T00:00:00Z");
+        await db.query("UPDATE users SET password_reset_at = $1 WHERE id = $2", [previousReset, account.id]);
+        const provider = {
+          provider: "google", providerUserId: `fixture-oauth-${method}`, email,
+          fullName: "Fixture User", emailOwnershipConfirmed: false,
+        };
+        if (oauth) {
+          await db.query(
+            "INSERT INTO oauth_accounts (user_id, provider, provider_user_id, provider_email) VALUES ($1, $2, $3, $4)",
+            [account.id, provider.provider, provider.providerUserId, email]
+          );
+        }
+
+        const oldToken = oauth
+          ? (await authenticateSocialUser(provider)).token
+          : (await call(login, { email, password: originalPassword })).data.token;
+        const oldSession = await call(authenticate, {}, oldToken);
+        assert.equal(oldSession.status, 200);
+        const { createSocketTicket, verifySocketTicket } = require("../src/realtime/socketTicketService");
+        const oldTicket = role === "admin" ? null : verifySocketTicket(createSocketTicket(oldSession.data).ticket);
+        await request(email);
+        const message = latest();
+        const code = { email, code: codeIn(message) };
+        const link = { token: tokenIn(message) };
+        const proof = method === "code" ? code : link;
+        await service.consumeVerification(proof, "fixture");
+        await assert.rejects(service.consumeVerification(method === "code" ? link : code, "fixture"), /Invalid/);
+
+        const { rows: [verified] } = await db.query("SELECT * FROM users WHERE id = $1", [account.id]);
+        assert.ok(verified.email_verified_at);
+        assert.equal(verified.password_hash, account.password_hash);
+        assert.deepEqual(verified.password_reset_at, previousReset);
+        assert.equal(verified.session_version, account.session_version + 1);
+        assert.equal((await call(authenticate, {}, oldToken)).status, 401);
+
+        const newToken = oauth
+          ? (await authenticateSocialUser(provider)).token
+          : (await call(login, { email, password: originalPassword })).data.token;
+        const newSession = await call(protect, {}, newToken);
+        assert.equal(newSession.status, 200);
+        if (oldTicket) {
+          assert.notEqual(oldTicket.sessionVersion, verified.session_version);
+          assert.equal(verifySocketTicket(createSocketTicket(newSession.data).ticket).sessionVersion, verified.session_version);
+        }
+        if (!oauth) assert.equal((await call(login, { email, password: finalPassword })).status, 401);
+      });
+    }
+  }
+
   test("hosted uniqueness reserves case variants without routing recovery to a different mailbox", async () => {
     const insert = await user("Original+tag@example.test", "student", true);
     const duplicate = await call(register, registration("original+tag@EXAMPLE.test"));
@@ -235,7 +305,7 @@ function run() {
 
   test("codes count exactly five failed attempts and both methods are atomically single use", async () => {
     const email = "code@example.test";
-    await user(email);
+    const account = await user(email);
     await request(email);
     const message = latest();
     const code = codeIn(message);
@@ -244,6 +314,8 @@ function run() {
     }
     await assert.rejects(service.consumeVerification({ code, email, password: finalPassword }, "fixture"), { status: 429 });
     await service.consumeVerification({ token: tokenIn(message), password: finalPassword }, "fixture");
+    const { rows: [verified] } = await db.query("SELECT password_hash FROM users WHERE id = $1", [account.id]);
+    assert.equal(verified.password_hash, account.password_hash, "Ignore supplied passwords for established accounts");
 
     const second = "race@example.test";
     await user(second);

@@ -1,12 +1,11 @@
 
 // Import bcrypt to securely hash and verify user passwords.
 const bcrypt = require("bcryptjs");
-const { randomBytes } = require("node:crypto");
 
 // Import the database connection to access user information.
 const pool = require("../config/db");
 const { normalizeEmail, validateSignupEmail } = require("../utils/accountEmailAddress");
-const { genericMessage, admitRegistration, queueEmail } = require("../services/accountEmailService");
+const { PENDING_PASSWORD_HASH, genericMessage, admitRegistration, queueEmail } = require("../services/accountEmailService");
 const { emailVerificationRequired } = require("../middleware/authMiddleware");
 const dummyPasswordHash = '$2b$12$tyYurLJT2UkwWGYNE5rl/.3E9hbB6fiC9.q.mskwMtNjfPl8Rvz5e';
 
@@ -62,8 +61,6 @@ const register = async (req, res) => {
       return res.status(202).json({ success: true, message: genericMessage });
     }
     const normalizedEmail = await validateSignupEmail(address);
-    // The mailbox owner chooses the usable password while redeeming the challenge.
-    const passwordHash = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
 
     // Save the account and legal acceptance atomically.
     client = await pool.connect();
@@ -76,7 +73,7 @@ const register = async (req, res) => {
        VALUES ($1, $2, $3, $4)
        ON CONFLICT DO NOTHING
        RETURNING id`,
-      [full_name.trim(), normalizedEmail, passwordHash, role]
+      [full_name.trim(), normalizedEmail, PENDING_PASSWORD_HASH, role]
     );
 
     if (result.rowCount) {
@@ -161,13 +158,15 @@ const login = async (req, res) => {
     const user = result.rows[0];
 
     // Compare the submitted password with the stored password hash.
+    const passwordHash = user?.password_hash;
+    const hasPassword = Boolean(passwordHash) && passwordHash !== PENDING_PASSWORD_HASH;
     const isPasswordValid = await bcrypt.compare(
       password,
-      user?.password_hash || dummyPasswordHash
+      hasPassword ? passwordHash : dummyPasswordHash
     );
 
     // Reject the login if the password is incorrect.
-    if (!user || !isPasswordValid) {
+    if (!hasPassword || !isPasswordValid) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
