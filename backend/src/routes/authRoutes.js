@@ -10,7 +10,7 @@ const {
 } = require("../controllers/authController");
 
 // Import the middleware that checks whether a user is logged in.
-const { protect } = require("../middleware/authMiddleware");
+const { authenticate } = require("../middleware/authMiddleware");
 
 // Create a router to handle authentication requests.
 const router = express.Router();
@@ -24,7 +24,7 @@ router.post("/login", login);
 
 // Protected current-user route
 // Return the logged-in user's information after verifying their token.
-router.get("/me", protect, getMe);
+router.get("/me", authenticate, getMe);
 
 // Export the router so it can be used in the main server.
 

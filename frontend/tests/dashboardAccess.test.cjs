@@ -39,7 +39,7 @@ test("matches dashboard routes and guest pages while preserving authentication f
   const matches = url => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
   for (const url of ["/dashboard/admin", verification, "/dashboard/admin/future/nested",
     "/dashboard/student/group-classes", "/dashboard/tutor/group-classes/42/edit",
-    "/dashboard/group-classes/create", ...guestPages]) {
+    "/dashboard/group-classes/create", "/profile", "/messages", "/classroom/booking/42", ...guestPages]) {
     assert.equal(matches(url), true, url);
   }
   for (const url of [
@@ -50,6 +50,19 @@ test("matches dashboard routes and guest pages while preserving authentication f
     "/api/auth/me", "/api/admin/background-verifications", "/dashboard/administrator",
   ]) {
     assert.equal(matches(url), false, url);
+  }
+});
+
+test("restricted sessions redirect to verification while recovery and logout remain reachable", async () => {
+  for (const role of ["student", "tutor", "admin"]) {
+    const { proxy } = setup(async () => Response.json({ user: { role, verificationRequired: true } }));
+    for (const page of ["/dashboard/" + role, verification, "/login", "/register", "/profile",
+      "/messages?conversation=42", "/classroom/booking/42"]) {
+      const response = await proxy(request(page, "opaque-session"));
+      assert.equal(response.headers.get("location"), origin + "/verify-email");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+    }
+    assert.equal((await proxy(request("/forgot-password", "opaque-session"))).headers.get("x-middleware-next"), "1");
   }
 });
 

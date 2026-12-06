@@ -50,12 +50,15 @@ export async function GET() {
       return authJson({ user: null });
     }
 
+    const [local, domain] = typeof user.email === "string" ? user.email.split("@") : [];
     // Send the verified user's ID, name, and role to the frontend.
     return authJson({
       user: {
         id: user.id,
         fullName: user.full_name,
         emailVerified: Boolean(user.email_verified_at),
+        verificationRequired: user.verificationRequired === true,
+        maskedEmail: local && domain ? `${local[0]}•••@${domain}` : null,
         role: user.role,
         hasProfileImage:
           user.role === "student" &&

@@ -226,7 +226,7 @@ function bookingCancellationEmail({
 }
 
 // Email address verification.
-function emailVerificationEmail({ name, token }) {
+function emailVerificationEmail({ name, token, code }) {
   return createTemplate({
     subject: "Verify your TuLinkUp email address",
     name,
@@ -234,6 +234,7 @@ function emailVerificationEmail({ name, token }) {
     paragraphs: [
       "Welcome to TuLinkUp!",
       "Please verify your email address using the link below.",
+      `You can also enter code ${code} on the TuLinkUp verification page. The code expires after 10 minutes.`,
       "This verification link expires after 24 hours.",
       "If you did not request this email, you can ignore it."
     ],
@@ -243,7 +244,7 @@ function emailVerificationEmail({ name, token }) {
 }
 
 // Password recovery email.
-function passwordResetEmail({ name, token }) {
+function passwordResetEmail({ name, token, administrator = false }) {
   return createTemplate({
     subject: "Reset your TuLinkUp password",
     name,
@@ -252,6 +253,7 @@ function passwordResetEmail({ name, token }) {
       "We received a request to reset your TuLinkUp password.",
       "Use the link below to create a new password.",
       "This password reset link expires after 30 minutes.",
+      ...(administrator ? ["Enter the separate recovery proof provided by your authorized TuLinkUp operator."] : []),
       "If you did not request a password reset, ignore this email."
     ],
     actionLabel: "Reset password",

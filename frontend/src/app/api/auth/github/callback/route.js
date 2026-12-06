@@ -127,9 +127,7 @@ export async function GET(request) {
 
     if (!backend.ok || !data.success) {
       const errors = {
-        403: "account_inactive",
-        404: "account_not_found",
-        409: "account_exists"
+        403: "account_inactive"
       };
 
       const reason =
@@ -148,8 +146,9 @@ export async function GET(request) {
       throw new Error("Invalid authentication response.");
     }
 
-    const destination =
-      data.user.role === "tutor"
+    const destination = data.user.verificationRequired === true
+      ? "/verify-email"
+      : data.user.role === "tutor"
         ? "/dashboard/tutor"
         : "/dashboard/student";
 

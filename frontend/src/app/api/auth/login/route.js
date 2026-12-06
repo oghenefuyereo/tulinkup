@@ -2,19 +2,16 @@
 // Import NextResponse to send responses from the Next.js API.
 import { NextResponse } from "next/server";
 
-// Define a pattern to check whether an email address is valid.
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 // Handle login requests sent from the frontend.
 export async function POST(request) {
   try {
     // Read the login information submitted by the user.
     const body = await request.json();
 
-    // Clean up the email address and convert it to lowercase.
+    // The authentication backend applies the account address policy.
     const email =
       typeof body.email === "string"
-        ? body.email.trim().toLowerCase()
+        ? body.email
         : "";
 
     // Get the password if it was provided as a string.
@@ -25,7 +22,7 @@ export async function POST(request) {
 
     // Validate login details
     // Make sure the user provides a valid email and password.
-    if (!emailPattern.test(email) || !password) {
+    if (!email.trim() || !password) {
       return NextResponse.json(
         { error: "Enter a valid email and password." },
         { status: 400 }
@@ -73,7 +70,8 @@ export async function POST(request) {
     const result = NextResponse.json({
       user: {
         fullName: data.user.full_name,
-        role: data.user.role
+        role: data.user.role,
+        verificationRequired: data.user.verificationRequired === true
       }
     });
 

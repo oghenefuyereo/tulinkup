@@ -17,6 +17,7 @@ const {
 const { createSessionReminderWorker } = require("./workers/sessionReminderWorker");
 const { createLiveKitWebhookRouter } = require("./routes/liveKitWebhookRoutes");
 const { createBookingEmailWorker } = require("./workers/bookingEmailWorker");
+const { createAccountEmailWorker } = require("./workers/accountEmailWorker");
 
 const { handleStripeWebhook } = require("./controllers/stripeWebhookController");
 
@@ -227,6 +228,7 @@ const bookingEmailWorker = process.env.EMAIL_ENABLED === "true"
   : null;
 
 const sessionReminderWorker = createSessionReminderWorker();
+const accountEmailWorker = createAccountEmailWorker();
 
 // Start the TuLinkUp backend.
 const server = http.createServer(app);
@@ -279,6 +281,7 @@ async function shutdown(signal, exitCode = 0) {
     await Promise.all([
       workerStopped,
       bookingEmailWorker?.stop(),
+      accountEmailWorker.stop(),
       sessionReminderWorker.stop(),
       serverClosed,
     ]);
@@ -326,6 +329,7 @@ server.listen(PORT, () => {
   console.log(`Frontend: ${FRONTEND_URL}`);
 
   sessionReminderWorker.start();
+  accountEmailWorker.start();
 
   if (bookingEmailWorker) {
     bookingEmailWorker.start();

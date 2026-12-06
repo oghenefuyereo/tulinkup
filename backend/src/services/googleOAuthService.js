@@ -3,6 +3,7 @@
 
 const { OAuth2Client } = require("google-auth-library");
 const crypto = require("node:crypto");
+const { normalizeEmail } = require("../utils/accountEmailAddress");
 
 // Initialize Google OAuth using server-side credentials.
 function createGoogleClient() {
@@ -80,21 +81,26 @@ async function verifyGoogleIdentity(code, codeVerifier) {
   });
 
   const profile = ticket.getPayload();
+  const email = normalizeEmail(profile?.email);
 
   if (
     !profile ||
     !profile.sub ||
-    !profile.email ||
+    !email ||
     profile.email_verified !== true
   ) {
     throw new Error("Google identity could not be verified.");
   }
 
+  const domain = email.split("@")[1];
+  const authoritative = domain === "gmail.com" ||
+    (typeof profile.hd === "string" && profile.hd.toLowerCase() === domain);
   return {
     provider: "google",
     providerUserId: profile.sub,
-    email: profile.email.trim().toLowerCase(),
-    fullName: (profile.name || profile.email).trim().slice(0, 150)
+    email,
+    fullName: (profile.name || email).trim().slice(0, 150),
+    ...(authoritative ? { emailOwnershipConfirmed: true } : {})
   };
 }
 

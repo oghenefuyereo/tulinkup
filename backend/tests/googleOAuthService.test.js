@@ -238,9 +238,22 @@ test("Returns only normalized verified identity fields", async () => {
   assert.deepEqual(result, {
     provider: "google",
     providerUserId: "synthetic-google-user",
-    email: "student@example.com",
+    email: "Student@example.com",
     fullName: "Synthetic Student"
   });
+});
+
+test("Credits only verified Google-authoritative addresses", async () => {
+  for (const [email, hd, confirmed] of [
+    ["fixture@gmail.com", undefined, true],
+    ["Fixture@School.Example", "school.example", true],
+    ["fixture@school.example", undefined, false],
+    ["fixture@school.example", "different.example", false],
+  ]) {
+    mockGoogle({ ...validProfile, email, hd });
+    const identity = await verifyGoogleIdentity("synthetic-code", verifier);
+    assert.equal(identity.emailOwnershipConfirmed === true, confirmed);
+  }
 });
 
 for (const [name, profile] of [

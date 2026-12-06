@@ -8,6 +8,7 @@ const dashboardByRole = new Map([
 ]);
 
 const guestOnlyPages = new Set(["/login", "/register", "/forgot-password"]);
+const accountPages = new Set(["/profile", "/messages"]);
 
 async function getVerifiedDashboard(request) {
   const token = request.cookies.get("tulinkup_token")?.value;
@@ -18,17 +19,25 @@ async function getVerifiedDashboard(request) {
     if (!response.ok) return;
 
     const { user } = await response.json();
-    return dashboardByRole.get(user?.role);
+    const dashboard = dashboardByRole.get(user?.role);
+    if (dashboard) return { dashboard, verificationRequired: user.verificationRequired === true };
   } catch {
     // Fail closed when session validation cannot complete.
   }
 }
 
 export async function proxy(request) {
-  const pathname = request.nextUrl.pathname;
-  const dashboard = await getVerifiedDashboard(request);
+  const pathname = request.nextUrl.pathname.replace(/\/$/, "");
+  const { dashboard, verificationRequired } = await getVerifiedDashboard(request) ?? {};
   const isTutorCreateAlias = pathname === "/dashboard/group-classes/create";
-  const isGuestOnlyPage = guestOnlyPages.has(pathname.replace(/\/$/, ""));
+  const isGuestOnlyPage = guestOnlyPages.has(pathname);
+  const isRestrictedAccountPage = accountPages.has(pathname) || pathname.startsWith("/classroom/");
+
+  if (verificationRequired && pathname !== "/forgot-password") {
+    return NextResponse.redirect(new URL("/verify-email", request.url), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
 
   const canAccessDashboard = dashboard && (
     pathname === dashboard ||
@@ -36,7 +45,9 @@ export async function proxy(request) {
     (isTutorCreateAlias && dashboard === "/dashboard/tutor")
   );
 
-  if (isGuestOnlyPage ? !dashboard : canAccessDashboard) {
+  if (isRestrictedAccountPage || (isGuestOnlyPage
+    ? !dashboard || (verificationRequired && pathname === "/forgot-password")
+    : canAccessDashboard)) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");
     return response;
@@ -52,6 +63,9 @@ export const config = {
     "/login",
     "/register",
     "/forgot-password",
+    "/profile",
+    "/messages",
+    "/classroom/:path*",
     "/dashboard/admin/:path*",
     "/dashboard/student/:path*",
     "/dashboard/tutor/:path*",

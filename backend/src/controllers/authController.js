@@ -1,11 +1,14 @@
 
 // Import bcrypt to securely hash and verify user passwords.
 const bcrypt = require("bcryptjs");
+const { randomBytes } = require("node:crypto");
 
 // Import the database connection to access user information.
 const pool = require("../config/db");
-const { normalizeEmail, validPassword, scheduleRegistrationVerification } =
-  require("../services/accountEmailService");
+const { normalizeEmail, validateSignupEmail } = require("../utils/accountEmailAddress");
+const { genericMessage, admitRegistration, queueEmail } = require("../services/accountEmailService");
+const { emailVerificationRequired } = require("../middleware/authMiddleware");
+const dummyPasswordHash = '$2b$12$tyYurLJT2UkwWGYNE5rl/.3E9hbB6fiC9.q.mskwMtNjfPl8Rvz5e';
 
 const {
   validateLegalAcceptance,
@@ -21,7 +24,6 @@ const register = async (req, res) => {
     const {
       full_name,
       email,
-      password,
       role,
       termsAccepted,
       termsVersion,
@@ -35,7 +37,7 @@ const register = async (req, res) => {
     });
 
     // Make sure the user has filled in all required fields.
-    if (!full_name || !email || !password || !role) {
+    if (!full_name || !email || !role) {
       return res.status(400).json({
         success: false,
         message: "All fields are required"
@@ -50,36 +52,18 @@ const register = async (req, res) => {
       });
     }
 
-    // Require a password with at least eight characters.
-    if (!validPassword(password)) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters and at most 72 UTF-8 bytes"
-      });
-    }
-
-    // Remove extra spaces and convert the email to lowercase.
-    const normalizedEmail = normalizeEmail(email);
-    if (!normalizedEmail || typeof full_name !== "string" || !full_name.trim()) {
+    if (typeof full_name !== "string" || full_name.trim().length < 2 || full_name.trim().length > 150) {
       return res.status(400).json({ success: false, message: "Enter a valid name and email." });
     }
 
-    // Check the database to see if the email is already registered.
-    const existingUser = await pool.query(
-      "SELECT id FROM public.users WHERE email = $1",
-      [normalizedEmail]
-    );
-
-    // Prevent users from creating multiple accounts with the same email.
-    if (existingUser.rows.length > 0) {
-      return res.status(409).json({
-        success: false,
-        message: "Email already registered"
-      });
+    const address = normalizeEmail(email);
+    if (!address) return res.status(400).json({ success: false, message: "Enter a valid email address." });
+    if (!await admitRegistration(req.ip, address)) {
+      return res.status(202).json({ success: true, message: genericMessage });
     }
-
-    // Hash the password before saving it to the database.
-    const passwordHash = await bcrypt.hash(password, 12);
+    const normalizedEmail = await validateSignupEmail(address);
+    // The mailbox owner chooses the usable password while redeeming the challenge.
+    const passwordHash = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
 
     // Save the account and legal acceptance atomically.
     client = await pool.connect();
@@ -90,50 +74,39 @@ const register = async (req, res) => {
       `INSERT INTO public.users
        (full_name, email, password_hash, role)
        VALUES ($1, $2, $3, $4)
-       RETURNING id, full_name, email, role, created_at`,
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
       [full_name.trim(), normalizedEmail, passwordHash, role]
     );
 
-    await recordLegalAcceptance(client, {
-      userId: result.rows[0].id,
-      registrationMethod: "email",
-      termsAccepted,
-      termsVersion,
-      privacyVersion
-    });
+    if (result.rowCount) {
+      await recordLegalAcceptance(client, {
+        userId: result.rows[0].id,
+        registrationMethod: "email",
+        termsAccepted,
+        termsVersion,
+        privacyVersion
+      });
+    }
 
+    await queueEmail(client, normalizedEmail, "verify");
     await client.query("COMMIT");
-    scheduleRegistrationVerification(normalizedEmail);
-
-    // Confirm that the account was created successfully.
-    return res.status(201).json({
-      success: true,
-      message: "Account created successfully",
-      user: result.rows[0]
-    });
+    return res.status(202).json({ success: true, message: genericMessage });
 
   } catch (error) {
     if (client) {
       await client.query("ROLLBACK").catch(() => {});
     }
 
-    if (error.status === 400) {
-      return res.status(400).json({
+    if ([400, 429, 503].includes(error.status)) {
+      return res.status(error.status).json({
         success: false,
         message: error.message
       });
     }
 
     // Log any unexpected registration errors.
-    console.error("Registration error:", error.message);
-
-    // Handle duplicate email errors returned by PostgreSQL.
-    if (error.code === "23505") {
-      return res.status(409).json({
-        success: false,
-        message: "Email already registered"
-      });
-    }
+    console.error("Account registration failed.");
 
     // Return a general error if registration fails.
     return res.status(500).json({
@@ -171,23 +144,18 @@ const login = async (req, res) => {
     }
 
     // Convert the email to lowercase for a consistent database lookup.
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail || Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(401).json({ success: false, message: "Invalid email or password" });
+    }
 
     // Search for the account using the submitted email.
     const result = await pool.query(
       `SELECT id, full_name, email, password_hash, role, account_status, session_version, email_verified_at
        FROM public.users
-       WHERE email = $1`,
+       WHERE public.account_email_key(email) = $1`,
       [normalizedEmail]
     );
-
-    // Reject the login if no account matches the email.
-    if (result.rows.length === 0) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid email or password"
-      });
-    }
 
     // Get the user's information from the database result.
     const user = result.rows[0];
@@ -195,11 +163,11 @@ const login = async (req, res) => {
     // Compare the submitted password with the stored password hash.
     const isPasswordValid = await bcrypt.compare(
       password,
-      user.password_hash
+      user?.password_hash || dummyPasswordHash
     );
 
     // Reject the login if the password is incorrect.
-    if (!isPasswordValid) {
+    if (!user || !isPasswordValid) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
@@ -247,7 +215,8 @@ const login = async (req, res) => {
         full_name: user.full_name,
         email: user.email,
         role: user.role,
-        email_verified_at: user.email_verified_at
+        email_verified_at: user.email_verified_at,
+        verificationRequired: emailVerificationRequired(user)
       }
     });
 
@@ -303,7 +272,10 @@ const getMe = async (req, res) => {
     // Return the current user's account information.
     return res.json({
       success: true,
-      user: result.rows[0],
+      user: {
+        ...result.rows[0],
+        verificationRequired: emailVerificationRequired(result.rows[0])
+      },
     });
   } catch (error) {
     // Log any errors while retrieving the user's information.

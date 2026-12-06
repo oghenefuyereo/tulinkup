@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { fetchSessionUser } from "@/lib/session";
+
 const actions = new Set(["resend-verification", "verify-email", "forgot-password", "reset-password"]);
+
 export async function forwardAccountEmail(request, action) {
   const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
   function reply(body, status) { return NextResponse.json(body, { status, headers }); }
@@ -8,9 +11,20 @@ export async function forwardAccountEmail(request, action) {
   }
   try {
     const body = await request.json();
-    const payload = action === "verify-email" || action === "reset-password"
-      ? { token: body.token, ...(action === "reset-password" ? { password: body.password } : {}) }
-      : { email: body.email };
+    let email = body.email;
+    if (!email && (action === "resend-verification" || (action === "verify-email" && !body.token))) {
+      const cookie = request.cookies.get("tulinkup_token")?.value;
+      if (cookie) {
+        const response = await fetchSessionUser(cookie);
+        if (response.ok) email = (await response.json()).user?.email;
+      }
+    }
+
+    const payload = action === "verify-email"
+      ? { token: body.token, code: body.code, email, password: body.password }
+      : action === "reset-password"
+        ? { token: body.token, password: body.password, recoveryProof: body.recoveryProof }
+        : { email };
     const result = await fetch(
       (process.env.API_URL || "http://localhost:5001") + "/api/auth/" + action,
       { method: "POST", headers: { "Content-Type": "application/json" },
@@ -20,8 +34,13 @@ export async function forwardAccountEmail(request, action) {
     const data = await result.json();
     const response = reply(result.ok
       ? { success: true, message: data.message }
-      : { error: data.message || "Unable to complete the request." }, result.status);
-    if (result.ok && action === "reset-password") response.cookies.delete("tulinkup_token");
+      : {
+        error: data.message || "Unable to complete the request.",
+        ...(data.code === "PASSWORD_REQUIRED" ? { code: data.code } : {}),
+      }, result.status);
+    if (result.ok && ["reset-password", "verify-email"].includes(action)) {
+      response.cookies.delete("tulinkup_token");
+    }
     return response;
   } catch {
     return reply({ error: "Service temporarily unavailable." }, 503);

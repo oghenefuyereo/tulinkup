@@ -3,8 +3,12 @@
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
 
+function emailVerificationRequired(user) {
+  return process.env.EMAIL_VERIFICATION_REQUIRED === "true" && !user.email_verified_at;
+}
+
 // Authenticate users and verify their current database permissions.
-async function protect(req, res, next) {
+async function authenticate(req, res, next) {
   res.set("Cache-Control", "no-store");
 
   const authorization = req.headers.authorization;
@@ -60,7 +64,7 @@ async function protect(req, res, next) {
 
   try {
     const result = await pool.query(
-      `SELECT id, role, account_status, session_version
+      `SELECT id, role, account_status, session_version, email_verified_at
        FROM public.users
        WHERE id = $1`,
       [String(decoded.userId)]
@@ -102,7 +106,8 @@ async function protect(req, res, next) {
 
     req.user = {
       userId: user.id,
-      role: user.role
+      role: user.role,
+      verificationRequired: emailVerificationRequired(user)
     };
   } catch {
     console.error("Authentication database verification failed.");
@@ -116,4 +121,17 @@ async function protect(req, res, next) {
   return next();
 }
 
-module.exports = { protect };
+function protect(req, res, next) {
+  return authenticate(req, res, () => {
+    if (req.user.verificationRequired) {
+      return res.status(403).json({
+        success: false,
+        code: "EMAIL_VERIFICATION_REQUIRED",
+        message: "Verify your email address to continue."
+      });
+    }
+    return next();
+  });
+}
+
+module.exports = { protect, authenticate, emailVerificationRequired };

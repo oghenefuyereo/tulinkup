@@ -8,6 +8,7 @@ const {
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
+const { emailVerificationRequired } = require("../middleware/authMiddleware");
 const {
   verifySocketTicket
 } = require("./socketTicketService");
@@ -92,7 +93,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
       );
 
       const result = await pool.query(
-        `SELECT id, role, account_status, session_version, password_reset_at
+        `SELECT id, role, account_status, session_version, password_reset_at, email_verified_at
          FROM public.users
          WHERE id = $1`,
         [identity.userId]
@@ -103,6 +104,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
       if (
         !user ||
         user.account_status !== "active" ||
+        emailVerificationRequired(user) ||
         user.role !== identity.role ||
         !["student", "tutor"].includes(user.role) ||
         identity.expiresAt <= Math.floor(Date.now() / 1000)
@@ -188,7 +190,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
 
       try {
         const result = await pool.query(
-          `SELECT id, role, account_status, session_version, password_reset_at
+          `SELECT id, role, account_status, session_version, password_reset_at, email_verified_at
            FROM public.users
            WHERE id = $1`,
           [userId]
@@ -199,6 +201,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
         if (
           !user ||
           user.account_status !== "active" ||
+          emailVerificationRequired(user) ||
           user.role !== role ||
           user.session_version !== socket.data.user.sessionVersion
         ) {

@@ -4,6 +4,7 @@
 
 // Import Link for navigation between login and registration pages.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { termsOfService } from "@/content/termsOfService";
 import { privacyPolicy } from "@/content/privacyPolicy";
 
@@ -12,6 +13,7 @@ import { useState, useEffect } from "react";
 
 // Import the TuLinkUp logo.
 import { Logo } from "./Logo";
+import AccountEmailForm from "./AccountEmailForm";
 
 // Create a reusable form for both login and registration.
 export function AuthForm({
@@ -21,13 +23,13 @@ export function AuthForm({
 }) {
   // Check whether the user is registering or logging in.
   const register = mode === "register";
+  const router = useRouter();
 
   // Store the information entered into the form.
   const [form, setForm] = useState({
     fullName: "",
     email: "",
     password: "",
-    confirmPassword: "",
     role: initialRole,
     terms: false,
     remember: true,
@@ -38,6 +40,7 @@ export function AuthForm({
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [githubLoading, setGithubLoading] = useState(false);
+  const [registrationMessage, setRegistrationMessage] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -201,12 +204,6 @@ export function AuthForm({
     // Clear any previous error messages.
     setError("");
 
-    // Make sure both passwords match during registration.
-    if (register && form.password !== form.confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
     // Require users to accept the terms before registering.
     if (register && !form.terms) {
       setError("Accept the Terms of Service and acknowledge the Privacy Policy to create your account.");
@@ -241,6 +238,15 @@ export function AuthForm({
       // Display an error message if authentication fails.
       if (!response.ok) {
         setError(data.error || "Something went wrong.");
+        return;
+      }
+
+      if (register) {
+        setRegistrationMessage(data.message);
+        return;
+      }
+      if (data.user?.verificationRequired) {
+        router.replace("/verify-email");
         return;
       }
 
@@ -308,6 +314,10 @@ export function AuthForm({
       // Stop the loading state when the request finishes.
       setLoading(false);
     }
+  }
+
+  if (registrationMessage) {
+    return <AccountEmailForm mode="verify-email" initialEmail={form.email} initialMessage={registrationMessage} />;
   }
 
   // Display the login or registration form.
@@ -422,8 +432,7 @@ export function AuthForm({
               />
             </label>
 
-            {/* Collect the user's password. */}
-            <label className="block">
+            {!register && <label className="block">
               <span className="form-label">Password</span>
               <input
                 required
@@ -434,24 +443,9 @@ export function AuthForm({
                 onChange={(e) => set("password", e.target.value)}
                 placeholder="At least 8 characters"
               />
-            </label>
+            </label>}
 
-            {/* Ask new users to confirm their password. */}
-            {register && (
-              <label className="block">
-                <span className="form-label">Confirm password</span>
-                <input
-                  required
-                  type="password"
-                  className="form-input"
-                  value={form.confirmPassword}
-                  onChange={(e) =>
-                    set("confirmPassword", e.target.value)
-                  }
-                  placeholder="Enter your password again"
-                />
-              </label>
-            )}
+            {register && <p className="text-sm text-[#68758c]">You’ll choose a password after verifying your email.</p>}
 
             {/* Show the terms checkbox for registration or remember me for login. */}
             {register ? (

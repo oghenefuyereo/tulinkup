@@ -1,5 +1,7 @@
 "use strict";
 
+const { normalizeEmail } = require("../utils/accountEmailAddress");
+
 const crypto = require("node:crypto");
 
 function getConfig() {
@@ -127,9 +129,9 @@ async function verifyGitHubIdentity(code, codeVerifier) {
     throw new Error("GitHub account requires a verified primary email.");
   }
 
-  const email = verifiedEmail.email.trim().toLowerCase();
+  const email = normalizeEmail(verifiedEmail.email);
 
-  if (!email || email.length > 255) {
+  if (!email || email.endsWith("@users.noreply.github.com") || email.endsWith("@noreply.github.com")) {
     throw new Error("Invalid GitHub email address.");
   }
 
@@ -145,6 +147,7 @@ async function verifyGitHubIdentity(code, codeVerifier) {
     provider: "github",
     providerUserId: String(profile.id),
     email,
+    emailOwnershipConfirmed: true,
     fullName
   };
 }

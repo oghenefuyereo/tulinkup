@@ -5,6 +5,9 @@ const crypto = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
+const { normalizeEmail, validateSignupEmail } = require("../utils/accountEmailAddress");
+const { enabled, queueEmail } = require("./accountEmailService");
+const { emailVerificationRequired } = require("../middleware/authMiddleware");
 
 const {
   validateLegalAcceptance,
@@ -19,15 +22,14 @@ function authError(message, status = 400) {
 
 // Validate the identity supplied by a trusted OAuth service.
 function validateIdentity(identity) {
+  const email = normalizeEmail(identity?.email);
   if (
     !identity ||
     !["google", "github"].includes(identity.provider) ||
     typeof identity.providerUserId !== "string" ||
     !identity.providerUserId.trim() ||
     identity.providerUserId.length > 255 ||
-    typeof identity.email !== "string" ||
-    identity.email.length > 255 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity.email) ||
+    !email ||
     typeof identity.fullName !== "string" ||
     !identity.fullName.trim()
   ) {
@@ -37,7 +39,8 @@ function validateIdentity(identity) {
   return {
     provider: identity.provider,
     providerUserId: identity.providerUserId.trim(),
-    email: identity.email.trim().toLowerCase(),
+    email,
+    emailOwnershipConfirmed: identity.emailOwnershipConfirmed === true,
     fullName: identity.fullName.trim().slice(0, 150)
   };
 }
@@ -86,7 +89,7 @@ async function authenticateSocialUser(
 
     const existing = await client.query(
       `SELECT u.id, u.full_name, u.email,
-              u.role, u.account_status, u.session_version
+              u.role, u.account_status, u.session_version, u.email_verified_at
        FROM public.oauth_accounts o
        JOIN public.users u ON u.id = o.user_id
        WHERE o.provider = $1
@@ -101,7 +104,7 @@ async function authenticateSocialUser(
     if (!user) {
       const emailMatch = await client.query(
         `SELECT id FROM public.users
-         WHERE LOWER(TRIM(email)) = $1`,
+         WHERE lower(TRIM(BOTH FROM email)) = lower($1)`,
         [profile.email]
       );
 
@@ -119,6 +122,11 @@ async function authenticateSocialUser(
         );
       }
 
+      await validateSignupEmail(profile.email);
+      if (!profile.emailOwnershipConfirmed && !enabled()) {
+        throw authError("Email verification is temporarily unavailable.", 503);
+      }
+
       // Social accounts receive an unknown random password.
       const passwordHash = await bcrypt.hash(
         crypto.randomBytes(32).toString("hex"),
@@ -127,15 +135,16 @@ async function authenticateSocialUser(
 
       const result = await client.query(
         `INSERT INTO public.users
-          (full_name, email, password_hash, role)
-         VALUES ($1, $2, $3, $4)
+          (full_name, email, password_hash, role, email_verified_at)
+         VALUES ($1, $2, $3, $4, CASE WHEN $5::boolean THEN now() END)
          RETURNING id, full_name, email,
-                   role, account_status, session_version`,
+                   role, account_status, session_version, email_verified_at`,
         [
           profile.fullName,
           profile.email,
           passwordHash,
-          role
+          role,
+          profile.emailOwnershipConfirmed
         ]
       );
 
@@ -160,6 +169,8 @@ async function authenticateSocialUser(
         termsVersion,
         privacyVersion
       });
+
+      if (!user.email_verified_at) await queueEmail(client, user.email, "verify");
 
       created = true;
     }
@@ -197,7 +208,8 @@ async function authenticateSocialUser(
         id: user.id,
         full_name: user.full_name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        verificationRequired: emailVerificationRequired(user)
       }
     };
 
