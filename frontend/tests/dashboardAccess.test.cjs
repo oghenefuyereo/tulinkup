@@ -19,6 +19,7 @@ function loadSource(file) {
 const source = loadSource("lib/session.js") + loadSource("proxy.js");
 const origin = "https://tulinkup.example";
 const verification = "/dashboard/admin/background-verifications";
+const guestPages = ["/login", "/register", "/forgot-password"];
 
 function setup(fetch) {
   return vm.runInNewContext(source + "\n({ proxy, config });", {
@@ -33,15 +34,21 @@ function request(url, token, headers) {
   return req;
 }
 
-test("matches dashboard roots, nested routes and the legacy tutor alias", () => {
+test("matches dashboard routes and guest pages while preserving authentication flows", () => {
   const { config } = setup();
   const matches = url => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
   for (const url of ["/dashboard/admin", verification, "/dashboard/admin/future/nested",
     "/dashboard/student/group-classes", "/dashboard/tutor/group-classes/42/edit",
-    "/dashboard/group-classes/create"]) {
+    "/dashboard/group-classes/create", ...guestPages]) {
     assert.equal(matches(url), true, url);
   }
-  for (const url of ["/login", "/api/auth/me", "/api/admin/background-verifications", "/dashboard/administrator"]) {
+  for (const url of [
+    "/reset-password?token=reset", "/verify-email?token=verify",
+    "/api/auth/reset-password", "/api/auth/verify-email", "/api/auth/logout",
+    "/api/auth/login", "/api/auth/register", "/api/auth/forgot-password",
+    "/api/auth/google/callback?code=oauth", "/api/auth/github/callback?code=oauth",
+    "/api/auth/me", "/api/admin/background-verifications", "/dashboard/administrator",
+  ]) {
     assert.equal(matches(url), false, url);
   }
 });
@@ -95,6 +102,49 @@ test("missing, expired and invalid sessions and validation failures fail closed"
     assert.equal(response.status, 307, token);
     assert.equal(response.headers.get("location"), origin + "/login", token);
     assert.equal(response.headers.get("x-middleware-next"), null, token);
+  }
+  assert.equal(callsWithoutCookie, 0);
+});
+
+test("guest pages redirect each verified role to its dashboard", async () => {
+  for (const role of ["admin", "tutor", "student"]) {
+    const { proxy } = setup(async () => Response.json({ user: { role } }));
+
+    for (const page of guestPages) {
+      const response = await proxy(request(page + "?next=https://other.example", "opaque-session"));
+      assert.equal(response.status, 307, page);
+      assert.equal(response.headers.get("location"), origin + "/dashboard/" + role);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+    }
+
+    const dashboard = await proxy(request("/dashboard/" + role, "opaque-session"));
+    assert.equal(dashboard.headers.get("x-middleware-next"), "1");
+  }
+});
+
+test("guest pages stay accessible without a verified session, including after a dashboard redirect", async () => {
+  let callsWithoutCookie = 0;
+  const cases = [
+    [undefined, () => { callsWithoutCookie++; }],
+    ["invalid", () => Response.json({ user: null }, { status: 401 })],
+    ["expired", () => Response.json({ message: "Invalid or expired token." }, { status: 401 })],
+    ["revoked", () => Response.json({ message: "Session expired." }, { status: 401 })],
+    ["changed-role", () => Response.json({ message: "Account permissions changed." }, { status: 403 })],
+    ["backend-error", () => new Response(null, { status: 503 })],
+    ["network-error", () => { throw new Error("Connection failed"); }],
+  ];
+
+  for (const [token, fetch] of cases) {
+    const { proxy } = setup(fetch);
+    const dashboard = await proxy(request(verification, token));
+    assert.equal(dashboard.headers.get("location"), origin + "/login");
+
+    for (const page of guestPages) {
+      const response = await proxy(request(page, token));
+      assert.equal(response.headers.get("x-middleware-next"), "1", page + " " + token);
+      assert.equal(response.headers.get("location"), null);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+    }
   }
   assert.equal(callsWithoutCookie, 0);
 });

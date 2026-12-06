@@ -7,6 +7,8 @@ const dashboardByRole = new Map([
   ["tutor", "/dashboard/tutor"],
 ]);
 
+const guestOnlyPages = new Set(["/login", "/register", "/forgot-password"]);
+
 async function getVerifiedDashboard(request) {
   const token = request.cookies.get("tulinkup_token")?.value;
   if (!token) return;
@@ -26,12 +28,15 @@ export async function proxy(request) {
   const pathname = request.nextUrl.pathname;
   const dashboard = await getVerifiedDashboard(request);
   const isTutorCreateAlias = pathname === "/dashboard/group-classes/create";
+  const isGuestOnlyPage = guestOnlyPages.has(pathname.replace(/\/$/, ""));
 
-  if (dashboard && (
+  const canAccessDashboard = dashboard && (
     pathname === dashboard ||
     pathname.startsWith(dashboard + "/") ||
     (isTutorCreateAlias && dashboard === "/dashboard/tutor")
-  )) {
+  );
+
+  if (isGuestOnlyPage ? !dashboard : canAccessDashboard) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");
     return response;
@@ -44,6 +49,9 @@ export async function proxy(request) {
 
 export const config = {
   matcher: [
+    "/login",
+    "/register",
+    "/forgot-password",
     "/dashboard/admin/:path*",
     "/dashboard/student/:path*",
     "/dashboard/tutor/:path*",
