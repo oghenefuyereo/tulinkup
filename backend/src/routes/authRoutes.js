@@ -69,6 +69,7 @@ const accountEmail = require("../controllers/accountEmailController");
 router.post("/resend-verification", accountEmail.requestVerification);
 router.post("/verify-email", accountEmail.verifyEmail);
 router.post("/forgot-password", accountEmail.forgotPassword);
+router.post("/reset-password/requirements", accountEmail.resetRequirements);
 router.post("/reset-password", accountEmail.resetPassword);
 
 module.exports = router;

@@ -22,7 +22,7 @@ function compile(file, globals = {}, imports = {}) {
 
 test("verification page renders a masked address and a pasteable one-time-code field", () => {
   const { default: Form } = compile("components/AccountEmailForm.js", {}, {
-    "next/link": ({ children }) => React.createElement("a", null, children),
+    "next/link": ({ href, children }) => React.createElement("a", { href }, children),
     "@/context/AuthContext": { useAuth: () => ({ user: { maskedEmail: "S•••@school.example" } }) },
   });
   const html = renderToStaticMarkup(React.createElement(Form, { mode: "verify-email" }));
@@ -32,6 +32,8 @@ test("verification page renders a masked address and a pasteable one-time-code f
   assert.match(html, />Send verification email<\/button>/);
   assert.doesNotMatch(html, /type="email"/);
   assert.match(html, /Log out/);
+  assert.match(html, /href="\/forgot-password">Account recovery<\/a>/);
+  assert.doesNotMatch(html, /Request a new reset link/);
 });
 
 test("signed-in code verification uses the session email and clears the invalidated session", async () => {
@@ -153,4 +155,116 @@ test("registration returns a generic acceptance without attempting auto-login", 
   assert.deepEqual(calls, [["https://api.example/api/auth/register", {
     full_name: "Fixture", email: "User+tag@Example.test", role: "student",
   }]]);
+});
+
+test("reset form waits for token inspection and only renders proof for a valid administrator link", async () => {
+  for (const scenario of [
+    { status: 200, data: { success: true, requiresRecoveryProof: false } },
+    { status: 200, data: { success: true, requiresRecoveryProof: true } },
+    { status: 400, data: { error: "Invalid or expired link.", requiresRecoveryProof: true } },
+    { status: 429, data: { error: "Too many requests." } },
+  ]) {
+    const token = "c".repeat(64);
+    const requests = [];
+    const states = [];
+    let cursor = 0;
+    let effects = [];
+    let resolveInspection;
+    const body = new Promise(resolve => { resolveInspection = resolve; });
+    const { default: Form } = compile("components/AccountEmailForm.js", {
+      URLSearchParams, AbortController, TextEncoder,
+      window: {
+        location: { hash: "#token=" + token, pathname: "/reset-password", search: "?role=admin" },
+        history: { replaceState() {} },
+        setTimeout: fn => fn(),
+        addEventListener() {},
+      },
+      fetch: async (url, options) => {
+        requests.push([url, JSON.parse(options.body)]);
+        return body;
+      },
+    }, {
+      react: {
+        useState(initial) {
+          const index = cursor++;
+          if (!(index in states)) states[index] = initial;
+          return [states[index], value => { states[index] = value; }];
+        },
+        useEffect: effect => effects.push(effect),
+      },
+      "next/link": "a",
+      "@/context/AuthContext": { useAuth: () => ({ user: { role: "admin" } }) },
+    });
+
+    function render() {
+      cursor = 0;
+      effects = [];
+      return renderToStaticMarkup(Form({ mode: "reset-password" }));
+    }
+
+    assert.match(render(), /Checking reset link/);
+    effects[0]();
+    assert.match(render(), /Checking reset link/);
+    effects[1]();
+    assert.doesNotMatch(render(), /New password|Administrator recovery proof/);
+    assert.deepEqual(requests, [["/api/auth/reset-password/requirements", { token }]]);
+    resolveInspection(Response.json(scenario.data, { status: scenario.status }));
+    await new Promise(resolve => setImmediate(resolve));
+
+    const html = render();
+    assert.match(html, /href="\/forgot-password">Request a new reset link<\/a>/);
+    assert.doesNotMatch(html, />Account recovery<\/a>/);
+    if (scenario.status === 200) {
+      assert.match(html, /New password/);
+      assert.match(html, /Confirm password/);
+      assert.match(html, />Reset password<\/button>/);
+      assert.equal(html.includes("Administrator recovery proof"), scenario.data.requiresRecoveryProof);
+      assert.equal(html.includes("separately from the reset email"), scenario.data.requiresRecoveryProof);
+      if (scenario.data.requiresRecoveryProof) assert.match(html, /required="" pattern="\[a-f0-9\]\{64\}"/);
+    } else {
+      assert.doesNotMatch(html, /New password|Administrator recovery proof/);
+      assert.match(html, scenario.status === 400 ? /invalid, expired, or already used/ : /Try again/);
+    }
+  }
+});
+
+test("forgot password explains the additional administrator step without exposing account information", () => {
+  const { default: Form } = compile("components/AccountEmailForm.js", {}, {
+    "next/link": "a",
+    "@/context/AuthContext": { useAuth: () => ({ user: null }) },
+  });
+  const html = renderToStaticMarkup(React.createElement(Form, { mode: "forgot-password" }));
+  assert.match(html, /password reset link/);
+  assert.match(html, /authorized TuLinkUp operator for separate recovery proof before requesting a reset link/);
+  assert.match(html, />Send reset link<\/button>/);
+  assert.doesNotMatch(html, /type="password"/);
+});
+
+test("requirements proxy forwards only the token and strips identity fields", async () => {
+  const calls = [];
+  const { forwardAccountEmail } = compile("app/api/auth/accountEmailProxy.js", {
+    process: { env: { API_URL: "https://backend.example" } }, AbortSignal,
+    fetch: async (url, options) => {
+      calls.push([url, JSON.parse(options.body)]);
+      return Response.json({ success: true, requiresRecoveryProof: false, role: "student", email: "private@example.test" });
+    },
+  }, {
+    "next/server": { NextResponse: { json: (...args) => Response.json(...args) } },
+    "@/lib/session": { fetchSessionUser: () => assert.fail("Preflight should use the reset token only") },
+  });
+  const origin = "https://frontend.example";
+  const token = "d".repeat(64);
+  const request = {
+    headers: new Headers({ origin }), nextUrl: new URL(origin),
+    json: async () => ({ token, role: "admin", requiresRecoveryProof: true }),
+  };
+  const response = await forwardAccountEmail(request, "reset-password/requirements");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal(response.headers.get("Set-Cookie"), null);
+  assert.deepEqual(await response.json(), { success: true, requiresRecoveryProof: false });
+  assert.deepEqual(calls, [["https://backend.example/api/auth/reset-password/requirements", { token }]]);
+
+  request.headers.set("Origin", "https://outside.example");
+  assert.equal((await forwardAccountEmail(request, "reset-password/requirements")).status, 403);
+  assert.equal(calls.length, 1);
 });

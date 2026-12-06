@@ -15,7 +15,10 @@ function digits(value) {
 
 export default function AccountEmailForm({ mode, initialEmail = "", initialMessage = "" }) {
   const { user, clearUser } = useAuth();
+  const reset = mode === "reset-password";
   const [token, setToken] = useState("");
+  const [recovery, setRecovery] = useState(null);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [email, setEmail] = useState(initialEmail);
   const [validEmail, setValidEmail] = useState(Boolean(initialEmail));
   const [code, setCode] = useState("");
@@ -34,7 +37,10 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
     if (mode === "forgot-password") return;
     function readLink() {
       const { hash, pathname, search } = window.location;
-      if (!hash) return;
+      if (!hash) {
+        if (reset) setToken(null);
+        return;
+      }
       const value = new URLSearchParams(hash.slice(1)).get("token");
       if (value && /^[a-f0-9]{64}$/.test(value)) {
         setToken(value);
@@ -43,6 +49,13 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
         setPassword("");
         setConfirm("");
         setError("");
+        if (reset) {
+          setRecoveryProof("");
+          setDone(false);
+          setMessage("");
+        }
+      } else if (reset) {
+        setToken(null);
       }
       window.history.replaceState(window.history.state, "", pathname + search);
     }
@@ -53,7 +66,36 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
       window.clearTimeout(task);
       window.removeEventListener("hashchange", readLink);
     };
-  }, [mode]);
+  }, [mode, reset]);
+
+  useEffect(() => {
+    if (!reset || !token) return;
+    const controller = new AbortController();
+
+    async function checkRecoveryLink() {
+      try {
+        const response = await fetch("/api/auth/reset-password/requirements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (response.ok && data.success === true && typeof data.requiresRecoveryProof === "boolean") {
+          setRecovery({ token, requiresRecoveryProof: data.requiresRecoveryProof });
+        } else {
+          setRecovery({ token, invalid: response.status === 400 });
+        }
+      } catch {
+        if (!controller.signal.aborted) setRecovery({ token });
+      }
+    }
+
+    void checkRecoveryLink();
+    return () => controller.abort();
+  }, [reset, token, recoveryAttempt]);
 
   const coolingDown = remaining > 0;
   useEffect(() => {
@@ -62,7 +104,9 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
     return () => window.clearInterval(timer);
   }, [coolingDown]);
 
-  const reset = mode === "reset-password";
+  const recoveryResult = token && recovery?.token === token ? recovery : null;
+  const recoveryReady = typeof recoveryResult?.requiresRecoveryProof === "boolean";
+  const requiresRecoveryProof = recoveryResult?.requiresRecoveryProof === true;
   const verify = mode === "verify-email";
   const useAccountEmail = verify && !initialEmail && Boolean(user?.maskedEmail);
   const masked = useAccountEmail ? user.maskedEmail : maskEmail(initialEmail);
@@ -131,12 +175,14 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
 
   async function submit(event) {
     event.preventDefault();
-    if (verify && !verificationReady) return;
+    if ((reset && !recoveryReady) || (verify && !verificationReady)) return;
     if (showPassword && (password !== confirm || passwordTooLong)) {
       setError(password !== confirm ? "Passwords do not match." : "Use at most 72 UTF-8 bytes.");
       return;
     }
-    if (reset) return send(mode, { token, password, recoveryProof });
+    if (reset) {
+      return send(mode, { token, password, ...(requiresRecoveryProof ? { recoveryProof } : {}) });
+    }
     const address = useAccountEmail ? undefined : email;
     if (!verify) return send(mode, { email: address });
     return send(mode, {
@@ -161,7 +207,28 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
     <main className="mx-auto w-full max-w-lg px-4 py-8 sm:px-6 sm:py-14">
       <section className="panel space-y-5 p-5 sm:p-8">
         <h1 className="text-2xl font-extrabold sm:text-3xl">{heading}</h1>
-        {!done && (
+        {reset && !done && !recoveryReady && (
+          token === null || recoveryResult?.invalid ? (
+            <p role="alert" className="text-sm text-red-700">
+              This reset link is invalid, expired, or already used. Request a new reset link below.
+            </p>
+          ) : recoveryResult ? (
+            <>
+              <p role="alert" className="text-sm text-red-700">
+                Unable to check the reset link. Please try again shortly.
+              </p>
+              <button type="button" className="btn-secondary" onClick={() => {
+                setRecovery(null);
+                setRecoveryAttempt(attempt => attempt + 1);
+              }}>
+                Try again
+              </button>
+            </>
+          ) : (
+            <p role="status" className="text-sm text-[#68758c]">Checking reset link…</p>
+          )
+        )}
+        {!done && (!reset || recoveryReady) && (
           <>
             <p className="text-sm leading-6 text-[#68758c]">
               {verify
@@ -169,9 +236,14 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                   ? "Confirm below to use the verification link from your email."
                   : "Enter the six-digit code from your email, or open the verification link in the same message."
                 : reset
-                  ? "Choose a new password using your recovery link."
-                  : "Enter your account email to request a secure link. For Google or GitHub accounts, recover access through that provider."}
+                  ? "Choose a new password for your TuLinkUp account."
+                  : "Enter your account email to request a password reset link. If you sign in with Google or GitHub, recover access through that provider."}
             </p>
+            {mode === "forgot-password" && (
+              <p className="text-sm leading-6 text-[#68758c]">
+                If you’re an administrator, contact your authorized TuLinkUp operator for separate recovery proof before requesting a reset link.
+              </p>
+            )}
             {useAccountEmail && !token && !requested && (
               <p className="text-sm leading-6 text-[#68758c]">
                 If you need a code or link, select Send verification email.
@@ -225,21 +297,27 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                     maxLength={72} value={confirm} onChange={event => setConfirm(event.target.value)} />
                 </label>
               </>}
-              {reset && (
-                <label className="block">
-                  <span className="form-label">Administrator recovery proof (administrator accounts only)</span>
-                  <input className="form-input" type="password" autoComplete="off" maxLength={64}
-                    value={recoveryProof} onChange={event => setRecoveryProof(event.target.value)} />
-                </label>
+              {reset && requiresRecoveryProof && (
+                <div>
+                  <label className="block">
+                    <span className="form-label">Administrator recovery proof</span>
+                    <input className="form-input" type="password" autoComplete="off" required pattern="[a-f0-9]{64}" maxLength={64}
+                      aria-describedby="administrator-recovery-help"
+                      value={recoveryProof} onChange={event => setRecoveryProof(event.target.value)} />
+                  </label>
+                  <p id="administrator-recovery-help" className="mt-1 text-sm text-[#68758c]">
+                    Enter the proof your authorized TuLinkUp operator gave you separately from the reset email.
+                  </p>
+                </div>
               )}
               {verify && showPassword && (passwordMismatch || passwordTooLong) && (
                 <p role="status" className="text-sm text-red-700">
                   {passwordTooLong ? "Use at most 72 UTF-8 bytes." : "Passwords do not match."}
                 </p>
               )}
-              <button type="submit" disabled={busy || (reset && !token) || (verify && !verificationReady)}
+              <button type="submit" disabled={busy || (verify && !verificationReady)}
                 className="btn-primary w-full disabled:opacity-50 sm:w-auto">
-                {busy ? "Please wait…" : verify ? "Verify email" : reset ? "Reset password" : "Send email"}
+                {busy ? "Please wait…" : verify ? "Verify email" : reset ? "Reset password" : "Send reset link"}
               </button>
             </form>
             {verify && (
@@ -271,7 +349,9 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
         {message && <p role="status" className="text-sm text-green-800">{message}</p>}
         <div className="flex flex-wrap gap-4 text-sm font-semibold text-[#26469b]">
           <Link href="/login">{verify && done ? "Sign in" : "Back to login"}</Link>
-          {mode !== "forgot-password" && <Link href="/forgot-password">Account recovery</Link>}
+          {mode !== "forgot-password" && (
+            <Link href="/forgot-password">{reset ? "Request a new reset link" : "Account recovery"}</Link>
+          )}
           {user && <button type="button" onClick={logout}>Log out</button>}
         </div>
       </section>

@@ -61,6 +61,7 @@ function run() {
   require.cache[poolPath] = { id: poolPath, filename: poolPath, loaded: true, exports: database };
   const service = require("../src/services/accountEmailService");
   const { register, login } = require("../src/controllers/authController");
+  const { forgotPassword, resetRequirements, resetPassword } = require("../src/controllers/accountEmailController");
   const { protect, authenticate } = require("../src/middleware/authMiddleware");
   const { authenticateSocialUser } = require("../src/services/socialAuthService");
   const { TERMS_VERSION, PRIVACY_VERSION } = require("../src/config/legal");
@@ -384,8 +385,15 @@ function run() {
     assert.equal((await call(protect, {}, data.token)).status, 200);
 
     const count = deliveries.length;
-    await request(admin.email, "reset");
+    const generic = await call(forgotPassword, { email: "unknown-recovery@example.test" });
+    assert.deepEqual(generic, { status: 200, data: { success: true, message: service.genericMessage } });
+    await runCycle();
+    assert.deepEqual(await call(forgotPassword, { email: admin.email }), generic);
+    await runCycle();
     assert.equal(deliveries.length, count);
+    assert.equal((await db.query(
+      "SELECT 1 FROM account_email_tokens WHERE user_id = $1 AND purpose = 'reset'", [admin.id]
+    )).rowCount, 0);
     const proof = randomBytes(32).toString("hex");
     await assert.rejects(database.query(
       "INSERT INTO admin_email_recovery_grants (user_id, email, scope, proof_hash, expires_at) VALUES ($1,$2,$3,$4,now()+interval '15 minutes')",
@@ -395,17 +403,80 @@ function run() {
       "INSERT INTO admin_email_recovery_grants (user_id, email, scope, proof_hash, expires_at) VALUES ($1,$2,$3,$4,now()+interval '15 minutes')",
       [admin.id, admin.email, scope, digest(proof)]
     );
-    await request(admin.email, "reset");
-    const token = tokenIn(latest());
-    await assert.rejects(service.consumeReset({ token, password: finalPassword }, "fixture"), /Invalid/);
+    assert.deepEqual(await call(forgotPassword, { email: admin.email }), generic);
+    await runCycle();
+    assert.equal(deliveries.length, count + 1);
+    const recoveryEmail = latest();
+    assert.equal(recoveryEmail.to, admin.email);
+    assert.ok(recoveryEmail.text.includes("separate recovery proof"));
+    assert.ok(!recoveryEmail.text.includes(proof) && !recoveryEmail.html.includes(proof));
+    const token = tokenIn(recoveryEmail);
+    assert.match(token, /^[a-f0-9]{64}$/);
+    assert.deepEqual(await call(resetRequirements, { token, role: "student" }), {
+      status: 200,
+      data: { success: true, requiresRecoveryProof: true },
+    });
+    await db.query("UPDATE admin_email_recovery_grants SET expires_at = now() WHERE user_id = $1", [admin.id]);
+    const invalid = { status: 400, data: { success: false, message: "Invalid or expired link." } };
+    assert.deepEqual(await call(resetRequirements, { token }), invalid);
+    assert.deepEqual(await call(resetPassword, { token, password: finalPassword, recoveryProof: proof }), invalid);
+    await db.query("UPDATE admin_email_recovery_grants SET expires_at = now() + interval '15 minutes' WHERE user_id = $1", [admin.id]);
+    assert.deepEqual(await call(resetPassword, { token, password: finalPassword, role: "student", requiresRecoveryProof: false }), invalid);
     await assert.rejects(service.consumeReset({ token, password: finalPassword, recoveryProof: "f".repeat(64) }, "fixture"), /Invalid/);
     await service.consumeReset({ token, password: finalPassword, recoveryProof: proof }, "fixture");
     await assert.rejects(service.consumeReset({ token, password: finalPassword, recoveryProof: proof }, "fixture"), /Invalid/);
     assert.equal((await call(protect, {}, data.token)).status, 401);
+    assert.deepEqual(await call(resetRequirements, { token }), invalid);
     const recovered = await call(login, { email: admin.email, password: finalPassword });
     assert.equal(recovered.status, 200);
     assert.equal(recovered.data.user.role, "admin");
     assert.equal((await call(protect, {}, recovered.data.token)).status, 200);
+
+    const replacementProof = randomBytes(32).toString("hex");
+    await db.query(
+      `UPDATE admin_email_recovery_grants
+       SET proof_hash = $2, expires_at = now() + interval '15 minutes', consumed_at = NULL
+       WHERE user_id = $1 AND consumed_at IS NOT NULL`,
+      [admin.id, digest(replacementProof)]
+    );
+    await db.query(
+      `UPDATE account_email_tokens SET requested_at = now() - interval '2 minutes'
+       WHERE user_id = $1 AND purpose = 'reset'`, [admin.id]
+    );
+    await request(admin.email, "reset");
+    const replacementToken = tokenIn(latest());
+    assert.notEqual(replacementToken, token);
+    assert.deepEqual(await call(resetRequirements, { token: replacementToken }), {
+      status: 200, data: { success: true, requiresRecoveryProof: true },
+    });
+    assert.deepEqual(await call(resetPassword, {
+      token: replacementToken, password: originalPassword, recoveryProof: proof,
+    }), invalid);
+    assert.equal((await call(resetPassword, {
+      token: replacementToken, password: originalPassword, recoveryProof: replacementProof,
+    })).status, 200);
+  });
+
+  test("recovery requirements expose only a boolean for a valid student reset link", async () => {
+    const account = await user("recovery-student@example.test");
+    await request(account.email, "reset");
+    const token = tokenIn(latest());
+    const invalid = { status: 400, data: { success: false, message: "Invalid or expired link." } };
+    for (const invalidToken of [undefined, "bad", randomBytes(32).toString("hex")]) {
+      assert.deepEqual(await call(resetRequirements, { token: invalidToken, role: "admin" }), invalid);
+    }
+    const valid = { status: 200, data: { success: true, requiresRecoveryProof: false } };
+    assert.deepEqual(await call(resetRequirements, { token, role: "admin" }), valid);
+    assert.deepEqual(await call(resetRequirements, { token }), valid);
+    await db.query("UPDATE account_email_tokens SET requested_at = now() - interval '1 hour', expires_at = now() WHERE user_id = $1", [account.id]);
+    assert.deepEqual(await call(resetRequirements, { token }), invalid);
+    await request(account.email, "reset");
+    const replacement = tokenIn(latest());
+    assert.notEqual(replacement, token);
+    assert.deepEqual(await call(resetRequirements, { token: replacement }), valid);
+    assert.equal((await call(resetPassword, { token: replacement, password: finalPassword })).status, 200);
+    assert.deepEqual(await call(resetRequirements, { token: replacement }), invalid);
+    assert.equal((await call(login, { email: account.email, password: finalPassword })).status, 200);
   });
 
   test("password recovery proves possession and invalidates verification grants and sessions", async () => {
@@ -414,6 +485,12 @@ function run() {
     const oldVerification = tokenIn(latest());
     await request(account.email, "reset");
     const resetToken = tokenIn(latest());
+    assert.deepEqual(await call(resetRequirements, { token: oldVerification }), {
+      status: 400, data: { success: false, message: "Invalid or expired link." },
+    });
+    assert.deepEqual(await call(resetRequirements, { token: resetToken }), {
+      status: 200, data: { success: true, requiresRecoveryProof: false },
+    });
     await assert.rejects(service.consumeReset({ token: resetToken, password: originalPassword }, "fixture"), /different/);
     await service.consumeReset({ token: resetToken, password: finalPassword }, "fixture");
     await assert.rejects(service.consumeVerification({ token: oldVerification }, "fixture"), /Invalid/);

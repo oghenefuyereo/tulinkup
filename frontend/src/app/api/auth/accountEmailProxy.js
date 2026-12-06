@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchSessionUser } from "@/lib/session";
 
-const actions = new Set(["resend-verification", "verify-email", "forgot-password", "reset-password"]);
+const actions = new Set(["resend-verification", "verify-email", "forgot-password", "reset-password", "reset-password/requirements"]);
 
 export async function forwardAccountEmail(request, action) {
   const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
@@ -20,7 +20,10 @@ export async function forwardAccountEmail(request, action) {
       }
     }
 
-    const payload = action === "verify-email"
+    const checkingReset = action === "reset-password/requirements";
+    const payload = checkingReset
+      ? { token: body.token }
+      : action === "verify-email"
       ? { token: body.token, code: body.code, email, password: body.password }
       : action === "reset-password"
         ? { token: body.token, password: body.password, recoveryProof: body.recoveryProof }
@@ -32,6 +35,12 @@ export async function forwardAccountEmail(request, action) {
         signal: AbortSignal.timeout(15000) }
     );
     const data = await result.json();
+    if (checkingReset && result.ok) {
+      if (data.success !== true || typeof data.requiresRecoveryProof !== "boolean") {
+        return reply({ error: "Service temporarily unavailable." }, 502);
+      }
+      return reply({ success: true, requiresRecoveryProof: data.requiresRecoveryProof }, result.status);
+    }
     const response = reply(result.ok
       ? { success: true, message: data.message }
       : {

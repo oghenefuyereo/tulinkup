@@ -4,8 +4,8 @@ function endpoint(handler) {
   return async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
-      const message = await handler(req.body || {}, req.ip);
-      return res.json({ success: true, message });
+      const result = await handler(req.body || {}, req.ip);
+      return res.json({ success: true, ...(typeof result === "string" ? { message: result } : result) });
     } catch (error) {
       const status = [400, 429, 503].includes(error.status) ? error.status : 500;
       if (status === 500) console.error("Account email request failed.");
@@ -30,6 +30,7 @@ module.exports = {
     await service.consumeVerification(body, source);
     return "Your email address has been verified. Please sign in.";
   }),
+  resetRequirements: endpoint((body, source) => service.getResetRequirements(body.token, source)),
   resetPassword: endpoint(async (body, source) => {
     await service.consumeReset(body, source);
     return "Password changed. Please sign in again.";

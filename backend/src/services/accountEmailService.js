@@ -248,6 +248,31 @@ async function consumeVerification({ token, code, email, password }, source) {
   return consume({ purpose: "verify", token, code, email, password }, source);
 }
 
+// Inspect link requirements without consuming the token or granting a reset.
+async function getResetRequirements(token, source) {
+  const invalidLink = fault("Invalid or expired link.");
+  if (typeof token !== "string" || !tokenPattern.test(token)) throw invalidLink;
+  await limit("inspect-reset", source, 180);
+
+  const { rows: [requirements] } = await pool.query(
+    `SELECT (u.role = 'admin') AS "requiresRecoveryProof"
+     FROM public.account_email_tokens t
+     JOIN public.users u ON u.id = t.user_id AND u.email = t.email
+     WHERE t.token_hash = $1 AND t.purpose = 'reset' AND t.scope = $2
+       AND t.consumed_at IS NULL AND t.expires_at > clock_timestamp()
+       AND u.account_status = 'active' AND u.role IN ('student', 'tutor', 'admin')
+       AND NOT EXISTS (SELECT 1 FROM public.oauth_accounts o WHERE o.user_id = u.id)
+       AND (u.role <> 'admin' OR EXISTS (
+         SELECT 1 FROM public.admin_email_recovery_grants g
+         WHERE g.user_id = u.id AND g.email = u.email AND g.scope = t.scope
+           AND g.consumed_at IS NULL AND g.expires_at > clock_timestamp()
+       ))`,
+    [hashToken(token), scope()]
+  );
+  if (!requirements) throw invalidLink;
+  return requirements;
+}
+
 async function consumeReset({ token, password, recoveryProof }, source) {
   return consume({ purpose: "reset", token, password, recoveryProof }, source);
 }
@@ -360,5 +385,5 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
 
 module.exports = {
   PENDING_PASSWORD_HASH, genericMessage, enabled, admitRegistration, queueEmail, requestAccountEmail,
-  consumeVerification, consumeReset, runAccountEmailCycle, cleanAccountEmailQueue
+  consumeVerification, getResetRequirements, consumeReset, runAccountEmailCycle, cleanAccountEmailQueue
 };
