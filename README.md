@@ -36,11 +36,16 @@ I used JavaScript (ES6+), Node.js, Express.js, Next.js, React, and Tailwind CSS.
 - [Google OAuth Documentation](https://developers.google.com/identity/protocols/oauth2)
 - [GitHub OAuth Documentation](https://docs.github.com/en/apps/oauth-apps)
 
+# Session notifications
+
+For Step 18, apply `015_session_reminders.sql` followed by `016_session_notifications_upgrade.sql`. Hosted Supabase already has both migrations, and the delivery owner is `https://tulinkup-staging.vercel.app`. Keep `SESSION_REMINDER_SCHEDULER_ENABLED` and `LIVEKIT_ATTENDANCE_ENABLED` off pending rollout approval.
+
+See the [Step 18 session notification guide](docs/session-notifications.md) for configuration, local validation, and rollout.
+
 # Future Work
 
 - Complete the secure online payment system.
 - Implement tutor identity and background verification.
-- Add email notifications and booking reminders.
 - Develop a tutor rating and review system.
 - Improve application security, performance, and mobile responsiveness.
 - Prepare TuLinkUp for public use.

@@ -1,5 +1,3 @@
-const pool = require("../config/db");
-
 // Convert and validate the database configuration.
 function normalizePlatformSettings(row) {
   if (!row) {
@@ -183,7 +181,7 @@ function validatePlatformSettings(settings) {
 }
 
 // Retrieve the current platform settings from PostgreSQL.
-async function getPlatformSettings(db = pool) {
+async function getPlatformSettings(db = require("../config/db")) {
   const result = await db.query(
     `
       SELECT *

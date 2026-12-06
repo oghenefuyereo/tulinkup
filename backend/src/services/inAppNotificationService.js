@@ -20,6 +20,15 @@ function validNotificationId(id) {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 }
 
+async function enqueueSessionNotification(client, userId, eventType) {
+  await client.query(
+    `INSERT INTO public.in_app_notifications
+       (id, recipient_user_id, scope, event_type)
+     VALUES ($1, $2, $3, $4)`,
+    [randomUUID(), assertUserId(userId), notificationScope(), eventType]
+  );
+}
+
 // Called in the same transaction as the approved/rejected tutor profile.
 async function enqueueTutorApprovalNotification(client, userId, status) {
   if (!["approved", "rejected"].includes(status)) throw new Error("Invalid decision.");
@@ -79,4 +88,4 @@ async function enqueueBookingNotification(client, booking, event) {
   }
 }
 
-module.exports = { enqueueBookingNotification, enqueueTutorApprovalNotification, listNotifications, markNotificationRead, validNotificationId };
+module.exports = { enqueueSessionNotification, enqueueBookingNotification, enqueueTutorApprovalNotification, listNotifications, markNotificationRead, validNotificationId };

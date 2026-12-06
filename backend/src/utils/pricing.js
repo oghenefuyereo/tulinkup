@@ -1,9 +1,5 @@
 // TuLinkUp pricing rules. All amounts are in Canadian cents.
 
-const {
-  getPlatformSettings,
-} = require("../services/platformSettingsService");
-
 const PRICING = Object.freeze({
   CURRENCY: "CAD",
 
@@ -31,6 +27,7 @@ const PRICING = Object.freeze({
 
 // Retrieve the current pricing configuration from the database.
 async function getPricingConfig(db) {
+  const { getPlatformSettings } = require("../services/platformSettingsService");
   const settings = await getPlatformSettings(db);
 
   return Object.freeze({

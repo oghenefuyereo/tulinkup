@@ -8,6 +8,7 @@ const {
   bookingRequestEmail,
   bookingDeclinedEmail,
   tutorApprovalDecisionEmail,
+  sessionReminderEmail,
 } = require("./emailTemplateService");
 
 function emailEnabled() {
@@ -129,7 +130,17 @@ async function enqueueTutorApprovalEmail(client, userId, status) {
   );
 }
 
+async function enqueueSessionReminderEmail(client, reminderId, user, details) {
+  const payload = { to: user.email, ...sessionReminderEmail({ ...details, role: user.role }) };
+  await client.query(
+    `INSERT INTO public.booking_email_queue (id, scope, recipient_user_id, payload, reminder_id)
+     VALUES ($1, $2, $3, $4::jsonb, $1)`,
+    [reminderId, emailScope(), user.id, JSON.stringify(payload)]
+  );
+}
+
 module.exports = {
+  enqueueSessionReminderEmail,
   enqueueTutorApprovalEmail,
   emailEnabled, emailScope, enqueuePrivateBookingEmail,
   enqueueGroupEnrollmentEmail, enqueueGroupCancellationEmail,

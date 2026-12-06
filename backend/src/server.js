@@ -14,6 +14,8 @@ const {
 const {
   createDiditWebhookWorker,
 } = require("./workers/diditWebhookWorker");
+const { createSessionReminderWorker } = require("./workers/sessionReminderWorker");
+const { createLiveKitWebhookRouter } = require("./routes/liveKitWebhookRoutes");
 const { createBookingEmailWorker } = require("./workers/bookingEmailWorker");
 
 const { handleStripeWebhook } = require("./controllers/stripeWebhookController");
@@ -68,6 +70,9 @@ app.use(
   "/api/verifications/didit",
   require("./routes/diditWebhookRoutes")
 );
+
+// LiveKit signatures cover the raw request body.
+app.use("/api/live-sessions/webhook", createLiveKitWebhookRouter());
 
 // Allow Express to read JSON sent from the frontend.
 app.use(express.json({ limit: "1mb" }));
@@ -221,6 +226,8 @@ const bookingEmailWorker = process.env.EMAIL_ENABLED === "true"
   ? createBookingEmailWorker()
   : null;
 
+const sessionReminderWorker = createSessionReminderWorker();
+
 // Start the TuLinkUp backend.
 const server = http.createServer(app);
 
@@ -272,6 +279,7 @@ async function shutdown(signal, exitCode = 0) {
     await Promise.all([
       workerStopped,
       bookingEmailWorker?.stop(),
+      sessionReminderWorker.stop(),
       serverClosed,
     ]);
 
@@ -316,6 +324,8 @@ server.listen(PORT, () => {
 
   console.log(`TuLinkUp API listening on port ${PORT}`);
   console.log(`Frontend: ${FRONTEND_URL}`);
+
+  sessionReminderWorker.start();
 
   if (bookingEmailWorker) {
     bookingEmailWorker.start();

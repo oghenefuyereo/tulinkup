@@ -13,9 +13,6 @@ const {
   releaseBookingTransaction,
 } = require("../services/bookingTransactionService");
 
-// Import the database connection.
-const pool = require("../config/db");
-
 // Import the Node.js UUID generator.
 const { randomUUID } = require("node:crypto");
 
@@ -26,16 +23,18 @@ const {
   generateLiveKitToken,
 } = require("../config/livekit");
 
-// Use the original pricing rules to validate existing bookings and enrolments.
+const { lockClassroom } = require("../services/sessionNotificationEligibilityService");
+const { registerClassroomStart } = require("../services/sessionAttendanceService");
+const { CLASSROOM_GRACE_MINUTES } = require("../utils/sessionReminderTiming");
+
 const {
-  PRICING: ORIGINAL_PRICING,
-  calculatePrivateSessionPrice,
-  validateGroupPricing,
-} = require("../utils/pricing");
+  hasValidPrivatePayment,
+  hasValidGroupPricing,
+  hasValidGroupPayment,
+} = require("../utils/sessionPaymentEligibility");
 
 // Configure the classroom access window.
 const EARLY_ACCESS_MINUTES = 15;
-const GRACE_PERIOD_MINUTES = 15;
 
 // Create a consistent error response.
 function fail(res, status, message) {
@@ -51,177 +50,6 @@ function validSession(type, id) {
     ["one_on_one", "group"].includes(type) &&
     /^[1-9]\d*$/.test(String(id))
   );
-}
-
-// Check whether a stored monetary amount is valid.
-function validAmount(value) {
-  return (
-    Number.isSafeInteger(value) &&
-    value >= 0
-  );
-}
-
-// Verify the pricing and payment of a private booking.
-function hasValidPrivatePayment(booking) {
-  const {
-    hourly_rate_cents,
-    total_price_cents,
-    platform_commission_cents,
-    tutor_earnings_cents,
-    duration_minutes,
-    currency,
-    payment_status,
-  } = booking;
-
-  // Reject bookings without valid stored pricing.
-  if (
-    !validAmount(hourly_rate_cents) ||
-    !validAmount(total_price_cents) ||
-    !validAmount(platform_commission_cents) ||
-    !validAmount(tutor_earnings_cents) ||
-    currency !== ORIGINAL_PRICING.CURRENCY
-  ) {
-    return false;
-  }
-
-  // Verify the original session price.
-  try {
-    const expectedPrice =
-      calculatePrivateSessionPrice(
-        hourly_rate_cents,
-        duration_minutes,
-        ORIGINAL_PRICING
-      );
-
-    if (expectedPrice !== total_price_cents) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-
-  // Verify the stored revenue breakdown.
-  if (
-    platform_commission_cents +
-      tutor_earnings_cents !==
-    total_price_cents
-  ) {
-    return false;
-  }
-
-  // Free sessions do not require payment.
-  if (total_price_cents === 0) {
-    return payment_status === "not_required";
-  }
-
-  // Paid sessions require a verified payment status.
-  return payment_status === "paid";
-}
-
-// Verify the original group class pricing and capacity.
-function hasValidGroupPricing(classroom) {
-  if (
-    !validAmount(classroom.price_cents) ||
-    classroom.currency !== ORIGINAL_PRICING.CURRENCY
-  ) {
-    return false;
-  }
-
-  try {
-    validateGroupPricing(
-      classroom.price_cents,
-      classroom.minimum_students,
-      classroom.maximum_students,
-      ORIGINAL_PRICING
-    );
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// Verify a student's group class payment.
-function hasValidGroupPayment(
-  enrollment,
-  classroom
-) {
-  if (
-    !enrollment ||
-    enrollment.enrollment_status !== "confirmed" ||
-    enrollment.currency !== ORIGINAL_PRICING.CURRENCY ||
-    !validAmount(enrollment.amount_paid_cents)
-  ) {
-    return false;
-  }
-
-  // Use the price stored when the student enrolled.
-  let priceCents = enrollment.price_cents;
-
-  // Preserve older confirmed free enrolments.
-  if (
-    priceCents === null &&
-    classroom.price_cents === 0 &&
-    enrollment.payment_status === "not_required" &&
-    enrollment.amount_paid_cents === 0
-  ) {
-    priceCents = 0;
-  }
-
-  // Reject missing or invalid enrolment prices.
-  if (
-    !validAmount(priceCents) ||
-    priceCents > ORIGINAL_PRICING.MAX_GROUP_PRICE_CENTS
-  ) {
-    return false;
-  }
-
-  // Free enrolments must not contain a payment.
-  if (priceCents === 0) {
-    return (
-      enrollment.payment_status === "not_required" &&
-      enrollment.amount_paid_cents === 0
-    );
-  }
-
-  // Paid enrolments require payment of the stored price.
-  return (
-    enrollment.payment_status === "paid" &&
-    enrollment.amount_paid_cents >= priceCents
-  );
-}
-
-// Retrieve the booking or group class.
-async function getClassroom(client, type, id) {
-  if (type === "one_on_one") {
-    const result = await client.query(
-      `
-      SELECT *,
-        (
-          (booking_date + booking_time)
-          AT TIME ZONE 'America/Toronto'
-        ) AS scheduled_at
-      FROM public.bookings
-      WHERE id = $1
-      FOR UPDATE
-      `,
-      [id]
-    );
-
-    return result.rows[0];
-  }
-
-  const result = await client.query(
-    `
-    SELECT *
-    FROM public.group_classes
-    WHERE id = $1
-    FOR UPDATE
-    `,
-    [id]
-  );
-
-  return result.rows[0];
 }
 
 // Retrieve the associated live session.
@@ -373,7 +201,7 @@ function withinAccessWindow(classroom) {
   const latest =
     scheduled +
     duration +
-    GRACE_PERIOD_MINUTES * 60 * 1000;
+    CLASSROOM_GRACE_MINUTES * 60 * 1000;
 
   const now = Date.now();
 
@@ -484,7 +312,7 @@ async function handleSession(req, res, action) {
     }
 
     // Retrieve the requested classroom.
-    const classroom = await getClassroom(
+    const classroom = await lockClassroom(
       client,
       type,
       id
@@ -661,6 +489,7 @@ async function handleSession(req, res, action) {
 
       // Start the LiveKit room.
       if (session.status === "scheduled") {
+        await registerClassroomStart(client, type, classroom, session);
         await roomService.createRoom({
           name: session.room_name,
           emptyTimeout: 300,

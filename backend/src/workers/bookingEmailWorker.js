@@ -56,6 +56,13 @@ async function runBookingEmailCycle(db = pool, deliver = sendEmail) {
       await finish("skipped", "EMAIL_RECIPIENT_CHANGED");
       return;
     }
+    if (job.reminder_id) {
+      const { canDeliverSessionReminder } = require("../services/sessionReminderDeliveryService");
+      if (!await canDeliverSessionReminder(db, job)) {
+        await finish("skipped", "SESSION_REMINDER_INELIGIBLE");
+        return;
+      }
+    }
     const result = await deliver({ ...job.payload, idempotencyKey: job.id });
     if (!result.sent) {
       await finish("skipped", "EMAIL_DISABLED");

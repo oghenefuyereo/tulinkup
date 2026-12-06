@@ -324,7 +324,27 @@ function bookingDeclinedEmail({ name, studentName, tutorName, sessionTitle, sess
   });
 }
 
+function sessionReminderEmail({ role, sessionType, scheduledAt }) {
+  const dateTime = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    dateStyle: "long",
+    timeStyle: "short",
+  }).format(new Date(scheduledAt));
+  return createTemplate({
+    subject: "Upcoming TuLinkUp session",
+    heading: "Session reminder",
+    paragraphs: ["You have an upcoming tutoring session."],
+    details: [
+      ["Session", sessionType === "group" ? "Group class" : "One-on-one tutoring"],
+      ["Starts", dateTime + " Eastern time"],
+    ],
+    actionLabel: "View dashboard",
+    actionUrl: createActionUrl(bookingDashboardPath(role)),
+  });
+}
+
 module.exports = {
+  sessionReminderEmail,
   bookingRequestEmail,
   bookingDeclinedEmail,
   tutorApprovalDecisionEmail,

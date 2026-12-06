@@ -6,8 +6,11 @@ const { Pool } = require("pg");
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
 
+const socket = process.env.DIDIT_TEST_SOCKET;
+if (socket && !path.isAbsolute(socket)) throw new Error("Expected a local PostgreSQL socket directory.");
+
 const admin = new Pool({
-  host: path.join(
+  host: socket || path.join(
     process.env.HOME,
     "Developer/tulinkup-messaging-test"
   ),

@@ -17,6 +17,14 @@ const content = {
   booking_cancelled_tutor: { title: "Booking cancelled", message: "A student's tutoring booking was cancelled.", href: "/dashboard/tutor" },
   booking_completed_student: { title: "Session completed", message: "Your tutoring session was marked as completed.", href: "/dashboard/student" },
   booking_completed_tutor: { title: "Session completed", message: "You marked the tutoring session as completed.", href: "/dashboard/tutor" },
+  session_reminder_60_student: { title: "Session in about an hour", message: "Check your dashboard for the start time and classroom details.", href: "/dashboard/student" },
+  session_reminder_60_tutor: { title: "Session in about an hour", message: "Check your dashboard for the start time and classroom details.", href: "/dashboard/tutor" },
+  session_reminder_15_student: { title: "Session starting soon", message: "Open your dashboard to get ready to join.", href: "/dashboard/student" },
+  session_reminder_15_tutor: { title: "Session starting soon", message: "Open your dashboard to get ready to start the classroom.", href: "/dashboard/tutor" },
+  classroom_started_student: { title: "Your classroom is open", message: "Your tutor started a classroom. Visit your dashboard to join.", href: "/dashboard/student" },
+  classroom_student_joined_tutor: { title: "A student joined your classroom", message: "A student connected to your tutoring session.", href: "/dashboard/tutor" },
+  session_missed_student: { title: "Attendance update", message: "We recorded classroom activity but have no record that you joined. Check your dashboard for session details.", href: "/dashboard/student" },
+  session_missed_tutor: { title: "Attendance update", message: "A student joined your classroom, but we have no record that you joined. Check your dashboard for session details.", href: "/dashboard/tutor" },
 };
 
 export default function NotificationBell() {
@@ -122,36 +130,28 @@ export default function NotificationBell() {
               <p className="mt-2 text-xs text-[#68758c]">{new Date(item.created_at).toLocaleString()}</p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold">
                 <Link
-  href={message.href || "/dashboard/tutor"}
-  onClick={async (event) => {
-    if (
-      event.metaKey || event.ctrlKey ||
-      event.shiftKey || event.altKey
-    ) return;
+                  href={message.href || "/dashboard/tutor"}
+                  onClick={async (event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    event.preventDefault();
+                    event.preventDefault();
+                    if (!item.read_at) {
+                      try {
+                        await fetch(
+                          `/api/notifications/${encodeURIComponent(item.id)}/read`,
+                          { method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(5000) }
+                        );
+                      } catch {
+                        // Continue to the dashboard if marking as read fails.
+                      }
+                    }
 
-    if (!item.read_at) {
-      try {
-        await fetch(
-          `/api/notifications/${encodeURIComponent(item.id)}/read`,
-          {
-            method: "POST",
-            credentials: "same-origin",
-            signal: AbortSignal.timeout(5000)
-          }
-        );
-      } catch {
-        // Preserve dashboard navigation if marking as read fails.
-      }
-    }
-
-    window.location.assign("/dashboard/tutor");
-  }}
-  className="text-[#26469b] underline"
->
-  View dashboard
-</Link>
+                    window.location.assign(message.href || "/dashboard/tutor");
+                  }}
+                  className="text-[#26469b] underline"
+                >
+                  View dashboard
+                </Link>
                 {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => markRead(item.id)} className="text-[#26469b] underline disabled:opacity-50">{reading === item.id ? "Updating…" : "Mark as read"}</button>}
               </div>
             </article>;
