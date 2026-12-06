@@ -1,6 +1,7 @@
 
 // Import NextResponse to send responses from the Next.js API.
 import { NextResponse } from "next/server";
+import { fetchSessionUser } from "@/lib/session";
 
 function authJson(body, options = {}) {
   return NextResponse.json(body, {
@@ -30,16 +31,7 @@ export async function GET() {
     }
 
     // Send the token to the Express backend to verify the user's login.
-    const response = await fetch(
-      `${process.env.API_URL || "http://localhost:5001"}/api/auth/me`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        cache: "no-store",
-      }
-    );
+    const response = await fetchSessionUser(token);
 
     // Return an error if the backend cannot verify the user.
     if (!response.ok) {
