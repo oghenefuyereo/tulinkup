@@ -76,12 +76,6 @@ export const adminNavigation = [
         permission: "reports.read",
       },
       {
-        id: "background-verifications",
-        label: "Background verification",
-        href: "/dashboard/admin/background-verifications",
-        permission: "verification.read",
-      },
-      {
         id: "audit-logs",
         label: "Audit logs",
         href: "/dashboard/admin/audit-logs",

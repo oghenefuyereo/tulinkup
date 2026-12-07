@@ -1,7 +1,7 @@
-import BackgroundReviewPanel from "@/components/verification/BackgroundReviewPanel";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Background verification | TuLinkUp Administration" };
+
 export default function Page() {
-  return <BackgroundReviewPanel />;
+  redirect("/dashboard/admin/tutor-approvals");
 }
