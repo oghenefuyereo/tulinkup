@@ -31,7 +31,20 @@ export default function AdminTutorScreeningPreview({ tutor, onClose, canRequestI
       </div>
       <p className="mt-3 text-sm text-slate-600">Review the tutor&apos;s professional profile, submitted interview and independent verification records.</p>
       <div className="mt-5 grid gap-3">
-        {sections.map(section => <section key={section} className="rounded-xl border border-slate-200 p-4"><h3 className="font-bold">{section}</h3>{section==="Didit identity verification" ? <AdminTutorIdentityReview tutorId={tutor.id}/> : section==="Historical background verification" ? <AdminTutorBackgroundReview tutorId={tutor.id}/> : section==="Private review notes and history" ? <AdminTutorPrivateNotes key={current?.application?.id||tutor.id} application={current?.application}/> : section==="Professional profile" ? <AdminTutorProfessionalProfile tutorId={tutor.id}/> : section!=="Brief tutor interview" ? <p className="mt-1 text-sm text-slate-500">Not connected yet</p> : !current ? <p role="status">Loading interview...</p> : current.status===200 && current.application ? <div className="mt-3 space-y-3"><p>Revision {current.application.revision} · {current.application.status}</p><p>Submitted: {new Date(current.application.submitted_at).toLocaleString()}</p>{Object.entries(questions).map(([key,label])=><div key={key}><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap break-words">{current.application.answers[key]}</p></div>)}<p>Applicant declaration: Accepted</p></div> : <p role="status">{current.status===404?"No submitted interview found.":[401,403].includes(current.status)?"Review access denied. Sign in again if required.":"Interview review unavailable."}</p>}</section>)}
+        {sections.map(section => <details key={section}
+          className="group overflow-hidden rounded-xl border border-slate-200">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-bold text-[#173472] hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+            <span>{section}</span>
+            <svg aria-hidden="true" width="20" height="20"
+              viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round"
+              className="shrink-0 transition-transform group-open:rotate-180">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+
+          <div className="space-y-3 border-t border-slate-200 p-4">{section==="Didit identity verification" ? <AdminTutorIdentityReview tutorId={tutor.id}/> : section==="Historical background verification" ? <AdminTutorBackgroundReview tutorId={tutor.id}/> : section==="Private review notes and history" ? <AdminTutorPrivateNotes key={current?.application?.id||tutor.id} application={current?.application}/> : section==="Professional profile" ? <AdminTutorProfessionalProfile tutorId={tutor.id}/> : section!=="Brief tutor interview" ? <p className="mt-1 text-sm text-slate-500">Not connected yet</p> : !current ? <p role="status">Loading interview...</p> : current.status===200 && current.application ? <div className="mt-3 space-y-3"><p>Revision {current.application.revision} · {current.application.status}</p><p>Submitted: {new Date(current.application.submitted_at).toLocaleString()}</p>{Object.entries(questions).map(([key,label])=><div key={key}><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap break-words">{current.application.answers[key]}</p></div>)}<p>Applicant declaration: Accepted</p></div> : <p role="status">{current.status===404?"No submitted interview found.":[401,403].includes(current.status)?"Review access denied. Sign in again if required.":"Interview review unavailable."}</p>}</div></details>)}
       </div>
       <p className="mt-5 text-sm text-slate-600">Application submission does not automatically grant tutor approval. Final tutor approval is managed separately.</p>
       <div className="mt-3 flex flex-wrap gap-2">
