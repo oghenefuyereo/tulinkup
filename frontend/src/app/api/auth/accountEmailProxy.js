@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { fetchSessionUser } from "@/lib/session";
+import { isJsonAuthRequest } from "@/lib/authMutationSecurity";
 
-const actions = new Set(["resend-verification", "verify-email", "forgot-password", "reset-password", "reset-password/requirements"]);
+const actions = new Set(["resend-verification", "verify-email", "forgot-password", "reset-password", "reset-password/requirements", "administrator-invitations/accept"]);
 
 export async function forwardAccountEmail(request, action) {
   const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
   function reply(body, status) { return NextResponse.json(body, { status, headers }); }
   if (!actions.has(action) || request.headers.get("origin") !== request.nextUrl.origin) {
     return reply({ error: "Request not allowed." }, 403);
+  }
+  if (action === "administrator-invitations/accept" && !isJsonAuthRequest(request)) {
+    return reply({ error: "JSON request required." }, 415);
   }
   try {
     const body = await request.json();
@@ -21,7 +25,10 @@ export async function forwardAccountEmail(request, action) {
     }
 
     const checkingReset = action === "reset-password/requirements";
-    const payload = checkingReset
+    const acceptingInvitation = action === "administrator-invitations/accept";
+    const payload = acceptingInvitation
+      ? { token: body.token, fullName: body.fullName, password: body.password }
+      : checkingReset
       ? { token: body.token }
       : action === "verify-email"
       ? { token: body.token, code: body.code, email, password: body.password }
@@ -47,7 +54,7 @@ export async function forwardAccountEmail(request, action) {
         error: data.message || "Unable to complete the request.",
         ...(data.code === "PASSWORD_REQUIRED" ? { code: data.code } : {}),
       }, result.status);
-    if (result.ok && ["reset-password", "verify-email"].includes(action)) {
+    if (result.ok && ["reset-password", "verify-email", "administrator-invitations/accept"].includes(action)) {
       response.cookies.delete("tulinkup_token");
     }
     return response;

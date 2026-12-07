@@ -3,7 +3,7 @@
 
 const crypto = require("node:crypto");
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
+const { issueSession } = require("./authSessionService");
 const pool = require("../config/db");
 const { normalizeEmail, validateSignupEmail } = require("../utils/accountEmailAddress");
 const { enabled, queueEmail } = require("./accountEmailService");
@@ -186,18 +186,7 @@ async function authenticateSocialUser(
       );
     }
 
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        role: user.role,
-        sessionVersion: user.session_version
-      },
-      process.env.JWT_SECRET,
-      {
-        algorithm: "HS256",
-        expiresIn: "1h"
-      }
-    );
+    const token = issueSession(user);
 
     await client.query("COMMIT");
 

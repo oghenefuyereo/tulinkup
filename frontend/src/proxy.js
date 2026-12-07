@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchSessionUser } from "@/lib/session";
+import { canVisitAdminPage } from "@/lib/adminNavigation";
 
 const dashboardByRole = new Map([
   ["admin", "/dashboard/admin"],
@@ -20,7 +21,7 @@ async function getVerifiedDashboard(request) {
 
     const { user } = await response.json();
     const dashboard = dashboardByRole.get(user?.role);
-    if (dashboard) return { dashboard, verificationRequired: user.verificationRequired === true };
+    if (dashboard) return { dashboard, verificationRequired: user.verificationRequired === true, adminAccess: user.adminAccess };
   } catch {
     // Fail closed when session validation cannot complete.
   }
@@ -28,7 +29,7 @@ async function getVerifiedDashboard(request) {
 
 export async function proxy(request) {
   const pathname = request.nextUrl.pathname.replace(/\/$/, "");
-  const { dashboard, verificationRequired } = await getVerifiedDashboard(request) ?? {};
+  const { dashboard, verificationRequired, adminAccess } = await getVerifiedDashboard(request) ?? {};
   const isTutorCreateAlias = pathname === "/dashboard/group-classes/create";
   const isGuestOnlyPage = guestOnlyPages.has(pathname);
   const isRestrictedAccountPage = accountPages.has(pathname) || pathname.startsWith("/classroom/");
@@ -41,7 +42,8 @@ export async function proxy(request) {
 
   const canAccessDashboard = dashboard && (
     pathname === dashboard ||
-    pathname.startsWith(dashboard + "/") ||
+    (pathname.startsWith(dashboard + "/") &&
+      (dashboard !== "/dashboard/admin" || canVisitAdminPage(adminAccess, pathname))) ||
     (isTutorCreateAlias && dashboard === "/dashboard/tutor")
   );
 

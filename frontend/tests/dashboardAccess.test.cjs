@@ -16,7 +16,7 @@ function loadSource(file) {
     .replace(/^export /gm, "");
 }
 
-const source = loadSource("lib/session.js") + loadSource("proxy.js");
+const source = loadSource("lib/adminNavigation.js") + loadSource("lib/session.js") + loadSource("proxy.js");
 const origin = "https://tulinkup.example";
 const verification = "/dashboard/admin/background-verifications";
 const guestPages = ["/login", "/register", "/forgot-password"];
@@ -73,7 +73,7 @@ test("direct dashboard requests use the verified role and fixed same-origin dest
       assert.equal(options.headers.Authorization, "Bearer opaque-session");
       assert.equal(options.cache, "no-store");
       assert.equal(options.redirect, "error");
-      return Response.json({ success: true, user: { id: 1, role } });
+      return Response.json({ success: true, user: { id: 1, role, adminAccess: { tier: "super_admin" } } });
     });
 
     const response = await proxy(request(verification + "?next=https://other.example", "opaque-session"));
@@ -160,4 +160,16 @@ test("guest pages stay accessible without a verified session, including after a 
     }
   }
   assert.equal(callsWithoutCookie, 0);
+});
+
+test("administrator dashboard paths require the assigned permission or Super Admin tier", async () => {
+  const { proxy } = setup(async () => Response.json({
+    user: { role: "admin", adminAccess: { tier: "admin", permissions: ["bookings.read"] } },
+  }));
+  const allowed = await proxy(request("/dashboard/admin/bookings", "session"));
+  assert.equal(allowed.headers.get("x-middleware-next"), "1");
+  for (const page of ["/dashboard/admin/administrators", "/dashboard/admin/audit-logs", verification]) {
+    const denied = await proxy(request(page, "session"));
+    assert.equal(denied.headers.get("location"), origin + "/dashboard/admin");
+  }
 });

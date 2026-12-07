@@ -1,3 +1,6 @@
+const { transaction } = require("../services/accountEmailService");
+const { verifyAdminActor, recordAdminSecurityEvent } = require("../services/adminPermissions");
+
 
 // Import the database connection to manage tutor reviews.
 const pool = require("../config/db");
@@ -157,19 +160,14 @@ const updateReview = async (req, res) => {
 // Allow an administrator to remove a review.
 const deleteReview = async (req, res) => {
   try {
-    // Make sure the logged-in user has administrator access.
-    if (req.user.role !== "admin") {
-      return res.status(403).json({
-        success: false,
-        message: "Only administrators can delete reviews",
-      });
-    }
-
-    // Delete the selected review from the database.
-    const result = await pool.query(
-      "DELETE FROM reviews WHERE id = $1 RETURNING id",
-      [req.params.id]
-    );
+    const result = await transaction(async client => {
+      await verifyAdminActor(client, req.user, "reviews.delete");
+      const deleted = await client.query(
+        "DELETE FROM reviews WHERE id = $1 RETURNING id", [req.params.id]
+      );
+      if (deleted.rowCount) await recordAdminSecurityEvent(client, "review_deleted", req.user.userId, null, null, deleted.rows[0].id);
+      return deleted;
+    });
 
     // Return an error if the review cannot be found.
     if (!result.rows.length) {
@@ -185,6 +183,9 @@ const deleteReview = async (req, res) => {
       message: "Review deleted successfully",
     });
   } catch (error) {
+    if (error.statusCode === 403) {
+      return res.status(403).json({ success: false, message: "Administrator permission required." });
+    }
     // Log any errors that happen while deleting a review.
     console.error("Delete review error:", error.message);
 

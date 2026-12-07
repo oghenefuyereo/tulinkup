@@ -245,6 +245,10 @@ export function AuthForm({
         setRegistrationMessage(data.message);
         return;
       }
+      if (data.mfaRequired === true) {
+        router.replace("/admin-mfa");
+        return;
+      }
       if (data.user?.verificationRequired) {
         router.replace("/verify-email");
         return;

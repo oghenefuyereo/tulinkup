@@ -1,5 +1,7 @@
 "use strict";
 
+const { verifyAdminActor } = require("./adminPermissions");
+
 const pool = require("../config/db");
 
 const {
@@ -306,7 +308,8 @@ async function listReports(user, options = {}) {
 async function getReportDetails(
   adminId,
   reportId,
-  database
+  database,
+  authorization
 ) {
   const {
     withAdminTransaction,
@@ -325,6 +328,7 @@ async function getReportDetails(
   return withAdminTransaction(
     adminId,
     async (client, verifiedAdminId) => {
+      await verifyAdminActor(client, authorization, "reports.read");
       const result = await client.query(
         `SELECT
            r.id::text AS id,
@@ -567,6 +571,7 @@ async function updateReportStatus(input, database) {
   return withAdminTransaction(
     adminId,
     async (client, verifiedAdminId) => {
+      await verifyAdminActor(client, input.authorization, "reports.moderate");
       // Prevent concurrent decisions on the same report.
       const existing = await client.query(
         `SELECT id::text AS id, status

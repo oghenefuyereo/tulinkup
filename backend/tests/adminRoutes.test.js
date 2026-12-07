@@ -2,6 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { createHmac, randomUUID } = require("node:crypto");
 const jwt = require("jsonwebtoken");
 
 const secret = "local-admin-route-test";
@@ -13,14 +14,15 @@ function mockModule(path, exports) {
 }
 
 const accounts = new Map([
-  ["1", { id: "1", role: "admin", account_status: "active", session_version: 1 }],
+  ["1", { id: "1", role: "admin", admin_tier: "super_admin", email_verified_at: "2026-01-01", account_status: "active", session_version: 1 }],
   ["2", { id: "2", role: "tutor", account_status: "active", session_version: 1 }],
   ["3", { id: "3", role: "student", account_status: "active", session_version: 1 }],
-  ["4", { id: "4", role: "admin", account_status: "suspended", session_version: 1 }],
+  ["4", { id: "4", role: "admin", admin_tier: "super_admin", email_verified_at: "2026-01-01", account_status: "suspended", session_version: 1 }],
 ]);
 
 mockModule("../src/config/db", {
   async query(_sql, [id]) {
+    if (_sql.trimStart().startsWith("UPDATE public.admin_mfa_sessions")) return { rowCount: 1 };
     const account = accounts.get(id);
     return { rows: account ? [account] : [] };
   },
@@ -35,7 +37,14 @@ for (const name of [
   "adminController", "adminAuditController", "adminTutorApprovalController",
   "adminAccountStatusController", "adminMonitoringController",
   "adminPlatformSettingsController", "adminMessageReportController",
-  "backgroundVerificationController",
+  "backgroundVerificationController", "adminManagementController",
+  "adminTutorApplicationController",
+  "adminTutorProfileReviewController",
+  "adminTutorIdentityReviewController",
+  "adminTutorBackgroundReviewController",
+  "adminTutorPrivateNotesController",
+  "adminTutorReviewHistoryController",
+  "adminTutorInformationRequestController",
 ]) {
   mockModule("../src/controllers/" + name, new Proxy({}, { get: () => controller }));
 }
@@ -44,7 +53,10 @@ const router = require("../src/routes/adminRoutes");
 
 function sign(userId, options = {}) {
   const { role, sessionVersion = 1, expiresIn = "1h" } = options;
-  return jwt.sign({ userId, role: role ?? accounts.get(userId).role, sessionVersion }, secret, { expiresIn });
+  const signedRole = role ?? accounts.get(userId).role;
+  const key = signedRole === "admin"
+    ? createHmac("sha256", secret).update("tulinkup:admin-mfa-session:v2").digest() : secret;
+  return jwt.sign({ userId, role: signedRole, sessionVersion }, key, { expiresIn, jwtid: randomUUID() });
 }
 
 function request(method, url, token) {
@@ -90,4 +102,21 @@ test("every registered admin endpoint independently rejects unauthorized request
     const result = await request(method, path, sign("1"));
     assert.deepEqual(result, { status: 200, body: { reachedController: true, role: "admin" } });
   }
+});
+
+test("assigned permissions grant only the corresponding administrator routes", async () => {
+  const account = { id: "5", role: "admin", account_status: "active", session_version: 1,
+    email_verified_at: "2026-01-01", admin_tier: "admin", admin_permissions: ["bookings.read"] };
+  accounts.set("5", account);
+  assert.equal((await request("GET", "/bookings", sign("5"))).status, 200);
+  for (const [method, path] of [
+    ["GET", "/dashboard"], ["GET", "/audit-logs"], ["GET", "/security-events"],
+    ["GET", "/administrators"], ["POST", "/administrator-invitations"],
+    ["PATCH", "/administrators/1"], ["PATCH", "/users/2/status"],
+    ["POST", "/background-verifications/1/approve"], ["PATCH", "/message-reports/1/status"],
+  ]) assert.equal((await request(method, path, sign("5"))).status, 403, path);
+  account.session_version++;
+  account.admin_permissions = [];
+  assert.equal((await request("GET", "/bookings", sign("5"))).status, 401);
+  assert.equal((await request("GET", "/bookings", sign("5", { sessionVersion: 2 }))).status, 403);
 });

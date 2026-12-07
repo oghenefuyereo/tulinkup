@@ -1,4 +1,6 @@
 "use strict";
+
+const { verifyAdminActor } = require("./adminPermissions");
 const pool = require("../config/db");
 const {
   withTutorVerificationTransaction
@@ -10,6 +12,12 @@ const { prepareBackgroundEvidence } = require("./backgroundVerificationProvider"
 
 const ENVIRONMENT = "test";
 const COLUMNS = "id, verification_type, provider, environment, provider_status, status, submitted_at, reviewed_at, verified_at, expires_at";
+
+function sandboxDisabled() {
+  return Object.assign(verificationError("Background verification sandbox is disabled.", 503), {
+    code: "BACKGROUND_SANDBOX_DISABLED",
+  });
+}
 function requireSandbox() {
   const allowed = new Set([
     "https://tulinkup-staging.vercel.app",
@@ -18,9 +26,9 @@ function requireSandbox() {
   ]);
   let origin;
   try { origin = new URL(process.env.FRONTEND_URL || "http://localhost:3000").origin; }
-  catch { throw verificationError("Background verification sandbox is disabled.", 503); }
+  catch { throw sandboxDisabled(); }
   if (process.env.BACKGROUND_VERIFICATION_SANDBOX_ENABLED !== "true" || !allowed.has(origin)) {
-    throw verificationError("Background verification sandbox is disabled.", 503);
+    throw sandboxDisabled();
   }
 }
 async function audit(client, verificationId, actor, event, previous, next, reason = null) {
@@ -32,13 +40,59 @@ async function audit(client, verificationId, actor, event, previous, next, reaso
   );
 }
 
-async function startBackgroundVerification(tutorUserId, method) {
+// The existing tutor transaction holds the user row for share. Check the
+// session again after acquiring that lock so writes cannot race logout/reset.
+function withBackgroundTutor(actor, operation) {
   requireSandbox();
-  if (!["manual", "certn"].includes(method)) {
+  if (actor?.role !== "tutor" || !Number.isInteger(actor.sessionVersion) ||
+      !/^[a-f0-9]{64}$/.test(actor.sessionDigest ?? "")) {
+    throw verificationError("Tutor access required.", 403);
+  }
+  return withTutorVerificationTransaction(actor.userId, async (client, id) => {
+    const session = await client.query(`
+      SELECT 1 FROM public.users WHERE id = $1 AND session_version = $2
+        AND NOT EXISTS (SELECT FROM public.revoked_auth_sessions WHERE session_digest = $3)
+    `, [id, actor.sessionVersion, actor.sessionDigest]);
+    if (session.rowCount !== 1) throw verificationError("Tutor session is no longer authorized.", 403);
+    return operation(client, id);
+  });
+}
+
+async function listTutorBackground(actor) {
+  return withBackgroundTutor(actor, async (client, id) => {
+    const { rows } = await client.query(`
+      WITH recent AS (
+        SELECT id, verification_type, provider, environment, status, submitted_at, reviewed_at, verified_at, expires_at,
+               status IN ('pending','under_review','verified') AS is_current
+        FROM public.tutor_verifications
+        WHERE tutor_user_id = $1 AND verification_type = 'background' AND environment = $2
+          AND provider = 'manual'
+        ORDER BY is_current DESC, submitted_at DESC, id DESC
+        LIMIT 100
+      )
+      SELECT recent.*, decision.reason_code
+      FROM recent
+      LEFT JOIN LATERAL (
+        SELECT reason_code FROM public.tutor_verification_events
+        WHERE verification_id = recent.id AND new_status = recent.status
+          AND event_type IN ('rejected','resubmission_requested')
+        ORDER BY created_at DESC, id DESC LIMIT 1
+      ) decision ON true
+      ORDER BY recent.submitted_at DESC, recent.id DESC
+    `, [id, ENVIRONMENT]);
+    const current = rows.findIndex(row => row.is_current);
+    const verifications = rows.map(({ is_current, ...record }) => record);
+    return { verification: verifications[current === -1 ? 0 : current] ?? null, verifications };
+  });
+}
+
+async function startBackgroundVerification(actor, method) {
+  requireSandbox();
+  if (method !== "manual") {
     throw verificationError("Unsupported background method.", 400);
   }
   const evidence = prepareBackgroundEvidence(method);
-  return withTutorVerificationTransaction(tutorUserId, async (client, id) => {
+  return withBackgroundTutor(actor, async (client, id) => {
     // Both methods share one current background submission per tutor and environment.
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -80,9 +134,9 @@ async function startBackgroundVerification(tutorUserId, method) {
 }
 
 // Recheck the administrator inside each transaction, not merely at request entry.
-async function withAdminTransaction(adminUserId, action) {
+async function withAdminTransaction(authorization, permission, action) {
   requireSandbox();
-  const id = validateVerificationId(adminUserId);
+  const id = validateVerificationId(authorization?.userId);
   const client = await pool.connect();
   let began = false, committing = false, discard;
   try {
@@ -91,11 +145,7 @@ async function withAdminTransaction(adminUserId, action) {
     await client.query("SET LOCAL lock_timeout = '5s'");
     await client.query("SET LOCAL statement_timeout = '15s'");
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '30s'");
-    const result = await client.query(
-      "SELECT id FROM public.users WHERE id = $1 AND role = 'admin' AND account_status = 'active' FOR SHARE",
-      [id]
-    );
-    if (result.rowCount !== 1) throw verificationError("Administrator access required.", 403);
+    await verifyAdminActor(client, authorization, permission);
     const value = await action(client, id);
     committing = true;
     const commit = await client.query("COMMIT");
@@ -104,7 +154,9 @@ async function withAdminTransaction(adminUserId, action) {
   } catch (error) {
     if (committing) {
       discard = error;
-      throw verificationError("Review outcome requires confirmation. Refresh before retrying.", 503);
+      throw Object.assign(verificationError("Review outcome requires confirmation. Refresh before retrying.", 503), {
+        code: "VERIFICATION_COMMIT_UNCERTAIN",
+      });
     }
     if (began) {
       try { await client.query("ROLLBACK"); }
@@ -114,8 +166,8 @@ async function withAdminTransaction(adminUserId, action) {
   } finally { client.release(discard); }
 }
 
-async function listBackgroundReviews(adminUserId) {
-  return withAdminTransaction(adminUserId, async client => {
+async function listBackgroundReviews(authorization) {
+  return withAdminTransaction(authorization, "verification.read", async client => {
     const { rows } = await client.query(
       `SELECT v.id, v.tutor_user_id, u.full_name AS tutor_name,
               v.provider, v.environment, v.status, v.submitted_at,
@@ -125,18 +177,19 @@ async function listBackgroundReviews(adminUserId) {
        JOIN public.tutor_verifications v ON v.id = s.verification_id
        JOIN public.users u ON u.id = v.tutor_user_id
        LEFT JOIN LATERAL (
-         SELECT jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC, e.id DESC) AS events
+         SELECT jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC, e.id::bigint DESC) AS events
          FROM (
            SELECT id::text, event_type, previous_status, new_status, reason_code, created_at
-           FROM public.tutor_verification_events
-           WHERE verification_id = v.id ORDER BY created_at DESC, id DESC LIMIT 20
+           FROM public.tutor_verification_events event
+           WHERE event.verification_id = v.id
+           ORDER BY event.created_at DESC, event.id DESC LIMIT 20
          ) e
        ) history ON true
        WHERE v.verification_type = 'background' AND v.environment = 'test'
          AND v.provider = s.method
        ORDER BY CASE WHEN v.status IN ('pending','under_review') THEN 0 ELSE 1 END,
          CASE WHEN v.status IN ('pending','under_review') THEN v.submitted_at END ASC,
-         v.submitted_at DESC
+         v.submitted_at DESC, v.id DESC
        LIMIT 100`
     );
     return rows;
@@ -152,11 +205,11 @@ const ACTIONS = Object.freeze({
   expire: { old: "verified", next: "expired", event: "expired", reason: "verification_expired" },
 });
 
-async function reviewBackgroundVerification(adminUserId, verificationId, decision) {
+async function reviewBackgroundVerification(authorization, verificationId, decision) {
   const id = validateVerificationId(verificationId);
   if (!Object.hasOwn(ACTIONS, decision)) throw verificationError("Invalid review action.", 400);
   const action = ACTIONS[decision];
-  return withAdminTransaction(adminUserId, async (client, actor) => {
+  return withAdminTransaction(authorization, "verification.review", async (client, actor) => {
     const result = await client.query(
       `SELECT v.id, v.status, v.tutor_user_id, v.expires_at,
               (v.expires_at <= now()) AS has_expired
@@ -182,9 +235,9 @@ async function reviewBackgroundVerification(adminUserId, verificationId, decisio
     }
     const updated = await client.query(
       `UPDATE public.tutor_verifications
-       SET status = $2, reviewed_at = now(), reviewed_by = $3, updated_at = now(),
-           verified_at = CASE WHEN $2 = 'verified' THEN now() ELSE verified_at END,
-           expires_at = CASE WHEN $2 = 'verified' THEN now() + interval '1 year' ELSE expires_at END
+       SET status = $2::varchar, reviewed_at = now(), reviewed_by = $3, updated_at = now(),
+           verified_at = CASE WHEN $2::varchar = 'verified' THEN now() ELSE verified_at END,
+           expires_at = CASE WHEN $2::varchar = 'verified' THEN now() + interval '1 year' ELSE expires_at END
        WHERE id = $1 AND status = $4 AND environment = 'test' AND verification_type = 'background'
        RETURNING ${COLUMNS}`, [id, action.next, actor, action.old]
     );
@@ -194,5 +247,5 @@ async function reviewBackgroundVerification(adminUserId, verificationId, decisio
   });
 }
 module.exports = {
-  startBackgroundVerification, listBackgroundReviews, reviewBackgroundVerification,
+  listTutorBackground, startBackgroundVerification, listBackgroundReviews, reviewBackgroundVerification,
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import AdminTutorScreeningPreview from "./AdminTutorScreeningPreview";
 
 const reasons = [
   ["ADMINISTRATIVE_REVIEW", "Administrative review"],
@@ -49,7 +50,7 @@ function StatusBadge({ status }) {
   );
 }
 
-export default function AdminTutorApprovals() {
+export default function AdminTutorApprovals({ canDecide = false, canReview = false, canRequestInformation = false }) {
   const [tutors, setTutors] = useState([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -63,6 +64,7 @@ export default function AdminTutorApprovals() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [decision, setDecision] = useState(null);
+  const [reviewTutor, setReviewTutor] = useState(null);
   const [reason, setReason] = useState("");
 
   const requestRef = useRef(null);
@@ -242,7 +244,7 @@ export default function AdminTutorApprovals() {
     }
   }
 
-  const busy = loading || saving || Boolean(decision);
+  const busy = loading || saving || Boolean(decision) || Boolean(reviewTutor);
 
   return (
     <div className="min-w-0">
@@ -447,9 +449,12 @@ export default function AdminTutorApprovals() {
                       </td>
 
                       <td className="p-4">
+                        {canReview && (
+                          <button type="button" disabled={busy} onClick={() => setReviewTutor(tutor)} className={buttonClass + " mb-2 border border-slate-200"}>Review application</button>
+                        )}
                         {eligible ? (
                           <div className="flex flex-wrap gap-2">
-                            {tutor.approvalStatus !== "approved" && (
+                            {canDecide && tutor.approvalStatus !== "approved" && (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -464,7 +469,7 @@ export default function AdminTutorApprovals() {
                               </button>
                             )}
 
-                            {tutor.approvalStatus !== "rejected" && (
+                            {canDecide && tutor.approvalStatus !== "rejected" && (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -518,6 +523,9 @@ export default function AdminTutorApprovals() {
         </div>
       </section>
 
+      {canReview && reviewTutor && (
+        <AdminTutorScreeningPreview canRequestInformation={canRequestInformation} tutor={reviewTutor} onClose={() => setReviewTutor(null)} />
+      )}
       {decision && (
         <section
           aria-labelledby="approval-confirmation"

@@ -95,6 +95,10 @@ const register = async (req, res) => {
       await client.query("ROLLBACK").catch(() => {});
     }
 
+    if (error.constraint === "administrator_mailbox_reserved") {
+      return res.status(202).json({ success: true, message: genericMessage });
+    }
+
     if ([400, 429, 503].includes(error.status)) {
       return res.status(error.status).json({
         success: false,
@@ -119,10 +123,14 @@ const register = async (req, res) => {
 
 
 // Import JWT to create authentication tokens after login.
-const jwt = require("jsonwebtoken");
+const { issueSession } = require("../services/authSessionService");
+const { admitLogin } = require("../services/authAttemptService");
+const { adminAccess } = require("../services/adminPermissions");
+const { beginAdministratorLogin } = require("../services/adminMfaService");
 
 // Log in an existing student or tutor.
 const login = async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     // Get the email and password submitted by the user.
     const { email, password } = req.body;
@@ -146,11 +154,17 @@ const login = async (req, res) => {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
 
+    if (!await admitLogin(req.ip, normalizedEmail)) {
+      res.set("Retry-After", "60");
+      return res.status(429).json({ success: false, message: "Too many sign-in attempts. Try again later." });
+    }
+
     // Search for the account using the submitted email.
     const result = await pool.query(
-      `SELECT id, full_name, email, password_hash, role, account_status, session_version, email_verified_at
-       FROM public.users
-       WHERE public.account_email_key(email) = $1`,
+      `SELECT id, full_name, email, password_hash, role, account_status, session_version, email_verified_at,
+         (SELECT tier FROM public.admin_access WHERE user_id = u.id AND u.role = 'admin') AS admin_tier
+       FROM public.users u
+       WHERE public.account_email_key(u.email) = $1`,
       [normalizedEmail]
     );
 
@@ -158,7 +172,8 @@ const login = async (req, res) => {
     const user = result.rows[0];
 
     // Compare the submitted password with the stored password hash.
-    const passwordHash = user?.password_hash;
+    const access = user?.role === "admin" ? adminAccess(user) : null;
+    const passwordHash = user?.role === "admin" && !access ? null : user?.password_hash;
     const hasPassword = Boolean(passwordHash) && passwordHash !== PENDING_PASSWORD_HASH;
     const isPasswordValid = await bcrypt.compare(
       password,
@@ -188,21 +203,13 @@ const login = async (req, res) => {
       });
     }
 
-    // Make sure the secret key needed to sign tokens is configured.
-    if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is not configured");
+    if (access) {
+      const pending = await beginAdministratorLogin(user);
+      if (pending.failure) return res.status(401).json({ success: false, message: "Sign in again." });
+      return res.status(202).json({ success: true, mfaRequired: true, ...pending });
     }
 
-    // Create a token containing the user's ID and role.
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        role: user.role,
-        sessionVersion: user.session_version
-      },
-      process.env.JWT_SECRET,
-      { algorithm: "HS256", expiresIn: "1h" }
-    );
+    const token = issueSession(user);
 
     // Send the token and user information after a successful login.
     return res.json({
@@ -221,7 +228,7 @@ const login = async (req, res) => {
 
   } catch (error) {
     // Log any errors that happen during login.
-    console.error("Login error:", error.message);
+    console.error("Password authentication failed.");
 
     // Return a general error if the login process fails.
     return res.status(500).json({
@@ -273,6 +280,7 @@ const getMe = async (req, res) => {
       success: true,
       user: {
         ...result.rows[0],
+        ...(req.user.adminAccess ? { adminAccess: req.user.adminAccess } : {}),
         verificationRequired: emailVerificationRequired(result.rows[0])
       },
     });

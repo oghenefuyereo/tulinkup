@@ -250,6 +250,7 @@ test("requirements proxy forwards only the token and strips identity fields", as
     },
   }, {
     "next/server": { NextResponse: { json: (...args) => Response.json(...args) } },
+    "@/lib/authMutationSecurity": compile("lib/authMutationSecurity.js"),
     "@/lib/session": { fetchSessionUser: () => assert.fail("Preflight should use the reset token only") },
   });
   const origin = "https://frontend.example";

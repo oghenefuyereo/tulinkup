@@ -1,5 +1,7 @@
 "use strict";
 
+const { verifyAdminActor } = require("./adminPermissions");
+
 const {
   validateAdminId,
   withAdminTransaction,
@@ -108,6 +110,7 @@ async function updateTutorApproval(input, database) {
   return withAdminTransaction(
     decision.adminId,
     async (client, adminId) => {
+      await verifyAdminActor(client, input.authorization, "tutors.approve");
       // Find the account associated with the tutor profile.
       const reference = await client.query(
         `SELECT user_id

@@ -1,7 +1,8 @@
 "use strict";
 
-const jwt = require("jsonwebtoken");
+const { verifySession, sessionDigest } = require("../services/authSessionService");
 const pool = require("../config/db");
+const { adminAccess } = require("../services/adminPermissions");
 
 function emailVerificationRequired(user) {
   return process.env.EMAIL_VERIFICATION_REQUIRED === "true" && !user.email_verified_at;
@@ -35,11 +36,7 @@ async function authenticate(req, res, next) {
   let decoded;
 
   try {
-    decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET,
-      { algorithms: ["HS256"] }
-    );
+    decoded = verifySession(token);
 
     if (
       !decoded ||
@@ -63,11 +60,15 @@ async function authenticate(req, res, next) {
   }
 
   try {
+    const digest = sessionDigest(decoded);
     const result = await pool.query(
-      `SELECT id, role, account_status, session_version, email_verified_at
-       FROM public.users
-       WHERE id = $1`,
-      [String(decoded.userId)]
+      `SELECT id, role, account_status, session_version, email_verified_at,
+         (SELECT tier FROM public.admin_access WHERE user_id = u.id AND u.role = 'admin') AS admin_tier,
+         CASE WHEN u.role = 'admin' THEN public.effective_administrator_permissions(u.id) END AS admin_permissions,
+         EXISTS (SELECT FROM public.revoked_auth_sessions WHERE session_digest = $2) AS session_revoked
+       FROM public.users u
+       WHERE u.id = $1`,
+      [String(decoded.userId), digest]
     );
 
     const user = result.rows[0];
@@ -97,17 +98,46 @@ async function authenticate(req, res, next) {
     }
 
     // Legacy tokens remain valid only until the session version changes.
-    if (!Number.isInteger(decoded.sessionVersion ?? 0) ||
+    if (user.session_revoked || !Number.isInteger(decoded.sessionVersion ?? 0) ||
         (decoded.sessionVersion ?? 0) !== user.session_version) {
       return res.status(401).json({
         success: false, message: "Session expired. Please sign in again."
       });
     }
 
+    const access = user.role === "admin" ? adminAccess(user) : null;
+    if (user.role === "admin" && !access) {
+      return res.status(403).json({ success: false, message: "Administrator access unavailable." });
+    }
+
+    if (access) {
+      // Governance changes advance the user version. Recheck it while touching
+      // the MFA session so a permission snapshot taken before revocation cannot
+      // authorize a request that reaches this check after the change commits.
+      const session = await pool.query(`
+        UPDATE public.admin_mfa_sessions AS s SET seen_at = clock_timestamp()
+        FROM (
+          SELECT id FROM public.users
+          WHERE id = $2 AND session_version = $3 AND role = 'admin'
+            AND account_status = 'active' AND email_verified_at IS NOT NULL
+          FOR SHARE
+        ) AS current_admin
+        WHERE s.digest = $1 AND s.user_id = current_admin.id AND s.session_version = $3
+          AND s.expires_at > clock_timestamp() AND s.seen_at > clock_timestamp() - interval '15 minutes'
+          AND NOT EXISTS (SELECT FROM public.revoked_auth_sessions WHERE session_digest = $1)
+      `, [digest, user.id, user.session_version]);
+      if (!session.rowCount) {
+        return res.status(401).json({ success: false, message: "Administrator verification required." });
+      }
+    }
+
     req.user = {
       userId: user.id,
       role: user.role,
       sessionVersion: user.session_version,
+      sessionDigest: digest,
+      sessionExpires: decoded.exp,
+      ...(access ? { adminAccess: access } : {}),
       verificationRequired: emailVerificationRequired(user)
     };
   } catch {

@@ -2,6 +2,7 @@
 
 // Import the PostgreSQL connection pool.
 const pool = require("../config/db");
+const { hasAdminPermission } = require("../services/adminPermissions");
 
 const {
   parseDatabaseCount,
@@ -147,6 +148,14 @@ async function getAdminDashboard(req, res) {
 
     };
 
+    if (req.user.adminAccess?.tier !== "super_admin") {
+      delete statistics.users;
+      delete statistics.liveSessions;
+      if (!["users.read", "tutors.read"].some(permission => hasAdminPermission(req.user, permission))) delete statistics.tutorApprovals;
+      if (!hasAdminPermission(req.user, "bookings.read")) delete statistics.bookings;
+      if (!hasAdminPermission(req.user, "classes.read")) delete statistics.groupClasses;
+    }
+
     // Return verified aggregate statistics.
     return res.status(200).json({
       success: true,
@@ -282,7 +291,7 @@ async function getAdminUsers(req, res) {
   const offset = (page - 1) * limit;
 
   // Build parameterized search and filter conditions.
-  const conditions = [];
+  const conditions = req.user.adminAccess?.tier === "super_admin" ? [] : ["role IN ('student', 'tutor')"];
   const values = [];
 
   if (search !== undefined && search.trim() !== "") {
@@ -556,8 +565,8 @@ async function getAdminUserById(req, res) {
       "SELECT id, full_name, email, phone, role, " +
       "account_status, created_at " +
       "FROM public.users " +
-      "WHERE id = $1::bigint",
-      [userId]
+      "WHERE id = $1::bigint AND (role IN ('student', 'tutor') OR $2::boolean)",
+      [userId, req.user.adminAccess?.tier === "super_admin"]
     );
 
     if (result.rows.length === 0) {

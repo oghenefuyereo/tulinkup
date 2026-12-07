@@ -1,3 +1,4 @@
+import { canVisitAdminPage, canUseAdminPermission } from "@/lib/adminNavigation";
 import AdminUserManagement from "@/components/AdminUserManagement";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
@@ -104,25 +105,7 @@ export default async function StudentManagementPage() {
     redirect("/login");
   }
 
-  // Confirm authorization using the protected administrator API.
-  let adminResponse;
-
-  try {
-    adminResponse = await getProtectedData(
-      "/api/admin/dashboard",
-      token
-    );
-  } catch {
-    return <VerificationError />;
-  }
-
-  if (adminResponse.status === 401) {
-    redirect("/login");
-  }
-
-  if (!adminResponse.ok) {
-    return <VerificationError />;
-  }
+  if (!canVisitAdminPage(user.adminAccess, "/dashboard/admin/students")) redirect("/dashboard/admin");
 
   const fullName =
     user.full_name ||
@@ -132,10 +115,11 @@ export default async function StudentManagementPage() {
 
   return (
     <AdminDashboardShell
+      access={user.adminAccess}
       name={fullName}
       activePage="students"
     >
-      <AdminUserManagement mode="students" />
+      <AdminUserManagement canChangeStatus={canUseAdminPermission(user.adminAccess, "users.status")} mode="students" />
     </AdminDashboardShell>
   );
 }

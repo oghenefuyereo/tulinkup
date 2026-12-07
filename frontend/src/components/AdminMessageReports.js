@@ -168,7 +168,7 @@ function Statistics({ statistics }) {
   );
 }
 
-export default function AdminMessageReports() {
+export default function AdminMessageReports({ canModerate = false }) {
   const [draft, setDraft] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
@@ -848,7 +848,7 @@ export default function AdminMessageReports() {
                 </p>
               </div>
 
-              {allowedDecisions(report.status).length > 0 ? (
+              {canModerate && (allowedDecisions(report.status).length > 0 ? (
                 <form
                   onSubmit={submitDecision}
                   className="space-y-4 border-t border-slate-200 pt-5"
@@ -947,7 +947,7 @@ export default function AdminMessageReports() {
                   This report has reached its final status.
                   No further status changes are permitted.
                 </p>
-              )}
+              ))}
             </>
           )}
         </section>

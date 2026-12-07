@@ -1,3 +1,4 @@
+import { canVisitAdminPage } from "@/lib/adminNavigation";
 import AdminMonitoring from "@/components/AdminMonitoring";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
@@ -104,25 +105,7 @@ export default async function GroupClassMonitoringPage() {
     redirect("/login");
   }
 
-  // Confirm authorization using the protected administrator API.
-  let adminResponse;
-
-  try {
-    adminResponse = await getProtectedData(
-      "/api/admin/dashboard",
-      token
-    );
-  } catch {
-    return <VerificationError />;
-  }
-
-  if (adminResponse.status === 401) {
-    redirect("/login");
-  }
-
-  if (!adminResponse.ok) {
-    return <VerificationError />;
-  }
+  if (!canVisitAdminPage(user.adminAccess, "/dashboard/admin/group-classes")) redirect("/dashboard/admin");
 
   const fullName =
     user.full_name ||
@@ -132,6 +115,7 @@ export default async function GroupClassMonitoringPage() {
 
   return (
     <AdminDashboardShell
+      access={user.adminAccess}
       name={fullName}
       activePage="group-classes"
     >

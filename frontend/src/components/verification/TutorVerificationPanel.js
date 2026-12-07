@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icons";
+import TutorApplicationDraft from "@/components/TutorApplicationDraft";
+import { backgroundStatusLabel, isTutorBackgroundStatus, isBackgroundRecord } from "@/lib/backgroundVerification";
 
 const API = "/api/tutor-verifications";
 
@@ -78,10 +80,13 @@ function VerificationStatus({ record }) {
 
 // Manage the tutor's identity verification and history.
 export function TutorVerificationPanel() {
+  const [interviewOpen, setInterviewOpen] = useState(false);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [backgroundData, setBackgroundData] = useState(null);
+  const [backgroundState, setBackgroundState] = useState("loading");
   const [backgroundConsent, setBackgroundConsent] = useState(false);
   const [backgroundMessage, setBackgroundMessage] = useState("");
   const [historyError, setHistoryError] = useState("");
@@ -89,6 +94,8 @@ export function TutorVerificationPanel() {
   const [notice, setNotice] = useState("");
 
   const startLock = useRef(false);
+  const backgroundLock = useRef(false);
+  const backgroundVersion = useRef(0);
   const requestVersion = useRef(0);
 
   // Retrieve the authenticated tutor's verification history.
@@ -133,54 +140,91 @@ export function TutorVerificationPanel() {
     }
   }, []);
 
+  const loadBackground = useCallback(async () => {
+    const version = ++backgroundVersion.current;
+    setBackgroundState("loading");
+    try {
+      const response = await fetch(API + "/background", {
+        cache: "no-store", credentials: "same-origin", redirect: "error",
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = await response.json();
+      if (!response.ok || !isTutorBackgroundStatus(data)) throw new Error("Background status unavailable.");
+      if (version !== backgroundVersion.current) return null;
+      setBackgroundData(data);
+      setBackgroundState("ready");
+      return data;
+    } catch {
+      if (version === backgroundVersion.current) {
+        setBackgroundData(null);
+        setBackgroundState("unavailable");
+      }
+      return null;
+    }
+  }, []);
+
   // Load verification history when the page opens.
   useEffect(() => {
     // Schedule the initial request outside the effect body.
     const timer = window.setTimeout(() => {
       loadHistory();
+      loadBackground();
     }, 0);
 
     // Cancel scheduled loading and invalidate stale responses.
     return () => {
       window.clearTimeout(timer);
       requestVersion.current += 1;
+      backgroundVersion.current += 1;
     };
-  }, [loadHistory]);
+  }, [loadHistory, loadBackground]);
 
   const identity = records.find(
     (record) => record.verification_type === "identity"
   );
 
-  const background = records.find(
-    (record) => record.verification_type === "background"
-  );
-
+  const background = backgroundData?.verification;
   const approved = identity?.status === "verified";
-
   const backgroundCurrent = ["pending", "under_review", "verified"].includes(background?.status);
+  const canStartBackground = backgroundState === "ready" && !backgroundCurrent;
+  const displayRecords = [
+    ...records.filter(record => record.verification_type === "identity"),
+    ...(backgroundData?.verifications ?? []),
+  ].sort((first, second) => Date.parse(second.submitted_at) - Date.parse(first.submitted_at));
 
   async function startBackground(method) {
-    if (backgroundBusy || loading || historyError || backgroundCurrent || !backgroundConsent) return;
+    if (backgroundLock.current || !canStartBackground || !backgroundConsent) return;
+    backgroundLock.current = true;
     setBackgroundBusy(true);
     setBackgroundMessage("");
+    let message = "Unable to confirm the request.";
     try {
       const response = await fetch(`${API}/background/${method}/start`, {
         method: "POST", credentials: "same-origin", cache: "no-store",
-        redirect: "error", signal: AbortSignal.timeout(45000)
+        redirect: "error", signal: AbortSignal.timeout(45000),
       });
       const data = await response.json();
-      if (!response.ok || data.success !== true || data.environment !== "test") {
-        setBackgroundMessage("Sandbox request unavailable. Refresh before retrying.");
-      } else {
-        setBackgroundMessage(data.created
+      if (response.ok && data.success === true && data.environment === "test" &&
+          typeof data.created === "boolean" && isBackgroundRecord(data.verification)) {
+        message = data.created
           ? "Sandbox request submitted for administrator review."
-          : "An existing background request was found. Refresh your status.");
+          : "An existing background request was found.";
         setBackgroundConsent(false);
+      } else if (response.status === 429) {
+        message = "Too many background requests. Please try again later.";
+      } else if (response.status === 401 || response.status === 403) {
+        message = "Sign in with an active tutor account to continue.";
+      } else if (data.code === "BACKGROUND_SANDBOX_DISABLED") {
+        message = "The background verification sandbox is unavailable.";
       }
     } catch {
-      setBackgroundMessage("Unable to confirm the request. Refresh before retrying.");
+      // A failed response can follow a committed submission.
     } finally {
-      await loadHistory();
+      const latest = await loadBackground();
+      if (latest?.verification) message += " Current status: " + backgroundStatusLabel(latest.verification.status) + ".";
+      if (!latest) message += " Refresh background status before retrying.";
+      setBackgroundMessage(message);
+      backgroundLock.current = false;
       setBackgroundBusy(false);
     }
   }
@@ -378,7 +422,11 @@ export function TutorVerificationPanel() {
       <section className="panel p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-extrabold">Background verification</h2>
-          {!loading && !historyError && <VerificationStatus record={background} />}
+          {backgroundState === "ready" ? <VerificationStatus record={background} /> :
+            <span role="status" className="text-sm text-[#71809a]">
+              {backgroundState === "loading" ? "Loading background status…" : "Background status unavailable"}
+            </span>}
+
         </div>
         <p className="mt-2 text-[#71809a]">Choose a background verification method independently of Didit identity verification.</p>
         <div className="mt-4 rounded-xl bg-[#edf1fa] p-3 text-sm text-[#173472]">
@@ -386,9 +434,13 @@ export function TutorVerificationPanel() {
           Do not upload or send personal documents.
         </div>
         {background && <p className="mt-3 text-sm text-[#5a6780]">
-          Latest method: {background.provider === "certn" ? "Certn simulation" : "Manual review"}
+          Latest method: "Manual review"
         </p>}
-        {!backgroundCurrent && (
+        {background?.status === "rejected" && background.reason_code === "background_check_unconfirmed" &&
+          <p className="mt-3 text-sm text-[#5a6780]">The sandbox background check could not be confirmed. You can submit another sample.</p>}
+        {background?.status === "requires_resubmission" &&
+          <p className="mt-3 text-sm text-[#5a6780]">The reviewer requested another sample submission.</p>}
+        {canStartBackground && (
           <label className="mt-4 flex items-start gap-2 text-sm text-[#5a6780]">
             <input type="checkbox" checked={backgroundConsent} onChange={e => setBackgroundConsent(e.target.checked)} />
             I understand these are synthetic test records and no real screening will occur.
@@ -397,39 +449,41 @@ export function TutorVerificationPanel() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-[#edf0f5] p-4">
             <h3 className="font-bold">Manual verification</h3>
-            <p className="mt-2 text-sm text-[#71809a]">Submit a built-in sample document record for administrator review. No file upload is accepted in sandbox.</p>
-            <button type="button" className="btn-secondary mt-4 disabled:opacity-50"
-              disabled={backgroundBusy || loading || !!historyError || backgroundCurrent || !backgroundConsent}
-              onClick={() => startBackground("manual")}>Submit sample document</button>
-          </div>
-          <div className="rounded-xl border border-[#edf0f5] p-4">
-            <h3 className="font-bold">Automated background check — Certn</h3>
-            <p className="mt-2 text-sm text-[#71809a]">Simulate a provider report locally. The live Certn API is not connected.</p>
-            <button type="button" className="btn-primary mt-4 disabled:opacity-50"
-              disabled={backgroundBusy || loading || !!historyError || backgroundCurrent || !backgroundConsent}
-              onClick={() => startBackground("certn")}>Start Certn simulation</button>
+            <p className="mt-2 text-sm text-[#71809a]">Preview the brief tutor interview. Use fictional answers only. No real documents or screening submissions are accepted in this preview.</p>
+            <button type="button" className="btn-secondary mt-4"
+              aria-expanded={interviewOpen} aria-controls="manual-interview-preview"
+              onClick={() => setInterviewOpen(value => !value)}>
+              {interviewOpen ? "Close interview" : "Start manual verification"}
+            </button>
+            <div className="mt-3">
+              <button type="button" className="btn-secondary disabled:opacity-50"
+                disabled={backgroundBusy || !canStartBackground || !backgroundConsent}
+                onClick={() => startBackground("manual")}>Submit sample document (sandbox)</button>
+            </div>
           </div>
         </div>
-        <button type="button" onClick={loadHistory} disabled={loading || backgroundBusy}
+        <div id="manual-interview-preview" hidden={!interviewOpen} className="mt-4">
+          {interviewOpen && <TutorApplicationDraft />}
+        </div>
+        <button type="button" onClick={() => { setBackgroundMessage(""); void loadBackground(); }} disabled={backgroundState === "loading" || backgroundBusy}
           className="btn-secondary mt-4 disabled:opacity-50">Refresh background status</button>
         {backgroundMessage && <p role="status" className="mt-3 text-sm text-[#173472]">{backgroundMessage}</p>}
       </section>
 
       {/* Display actual verification records from the backend. */}
-      <section className="panel p-6" aria-busy={loading}>
+      <section className="panel p-6" aria-busy={loading || backgroundState === "loading"}>
         <h2 className="text-xl font-extrabold">
           Verification history
         </h2>
 
-        {loading ? (
+        {historyError && <p role="alert" className="mt-5 text-sm text-red-700">{historyError}</p>}
+        {backgroundState === "unavailable" &&
+          <p role="status" className="mt-5 text-sm text-[#71809a]">Background history is unavailable. Refresh background status.</p>}
+        {(loading || backgroundState === "loading") ? (
           <p role="status" className="mt-5 text-sm text-[#71809a]">
             Loading verification history...
           </p>
-        ) : historyError ? (
-          <p role="alert" className="mt-5 text-sm text-red-700">
-            {historyError}
-          </p>
-        ) : records.length === 0 ? (
+        ) : !historyError && backgroundState === "ready" && displayRecords.length === 0 ? (
           <div className="mt-5 rounded-xl bg-[#f7f9fd] p-8 text-center">
             <Icon
               name="book"
@@ -446,16 +500,16 @@ export function TutorVerificationPanel() {
           </div>
         ) : (
           <div className="mt-5 divide-y divide-[#edf0f5]">
-            {records.map((record) => (
+            {displayRecords.map((record) => (
               <div
-                key={record.id}
+                key={record.verification_type + "-" + record.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-4"
               >
                 <div>
                   <p className="font-bold">
                     {record.verification_type === "identity"
                       ? "Identity verification"
-                      : "Background verification (" + (record.provider === "certn" ? "Certn simulation" : "Manual") + ")"}
+                      : "Background verification (Manual)"}
                   </p>
 
                   <p className="mt-1 text-xs text-[#71809a]">

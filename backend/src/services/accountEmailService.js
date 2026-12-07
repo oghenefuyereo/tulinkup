@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const pool = require("../config/db");
 const { normalizeEmail } = require("../utils/accountEmailAddress");
+const { recordAdminSecurityEvent } = require("./adminPermissions");
 const { sendEmail } = require("./emailService");
 const { emailVerificationEmail, passwordResetEmail } = require("./emailTemplateService");
 
@@ -238,6 +239,10 @@ async function runAccountEmailCycle(deliver) {
 async function cleanAccountEmailQueue() {
   await pool.query("DELETE FROM public.account_email_requests WHERE scope = $1 AND requested_at <= now() - interval '15 minutes'", [scope()]);
   await pool.query("DELETE FROM public.account_email_limits WHERE window_start < now() - interval '2 hours'");
+  await pool.query("DELETE FROM public.revoked_auth_sessions WHERE expires_at <= statement_timestamp()");
+  await pool.query("DELETE FROM public.admin_mfa_challenges WHERE expires_at <= statement_timestamp()");
+  await pool.query("DELETE FROM public.admin_mfa_sessions WHERE expires_at <= statement_timestamp()");
+  await pool.query("DELETE FROM public.admin_mfa_step_up WHERE expires_at <= statement_timestamp()");
 }
 
 // This reserved value cannot be used as a bcrypt credential. It is written
@@ -364,6 +369,11 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
       `UPDATE public.account_email_tokens SET consumed_at = now(), delivery_cipher = NULL,
         delivery_after = NULL, code_hash = NULL WHERE user_id = $1 AND consumed_at IS NULL`, [user.id]
     );
+    if (purpose === "reset" && user.role === "admin") {
+      await client.query("DELETE FROM public.admin_mfa_sessions WHERE user_id = $1", [user.id]);
+      await client.query("DELETE FROM public.admin_mfa_challenges WHERE user_id = $1", [user.id]);
+      await recordAdminSecurityEvent(client, "password_reset", user.id);
+    }
     return user;
   });
   if (outcome instanceof Error) throw outcome;
@@ -384,6 +394,6 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
 }
 
 module.exports = {
-  PENDING_PASSWORD_HASH, genericMessage, enabled, admitRegistration, queueEmail, requestAccountEmail,
+  transaction, scope, validPassword, hashToken, PENDING_PASSWORD_HASH, genericMessage, enabled, admitRegistration, queueEmail, requestAccountEmail,
   consumeVerification, getResetRequirements, consumeReset, runAccountEmailCycle, cleanAccountEmailQueue
 };

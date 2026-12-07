@@ -339,33 +339,42 @@ test("Applies privacy response headers", async () => {
 });
 
 
-for (const method of ["manual", "certn"]) {
-  const path = ["background", method, "start"];
-
-  test(`Forwards bodyless ${method} sandbox requests`, async () => {
-    const proxy = createProxy();
-
-    const result = await proxy.request(path, {
-      method: "POST",
-      headers: trustedHeaders
-    });
-
-    assert.equal(result.status, 200);
-    assert.equal(proxy.calls.length, 1);
-    assert.ok(proxy.calls[0].url.endsWith(path.join("/")));
-    assert.equal(proxy.calls[0].settings.body, undefined);
+test("Forwards bodyless manual background verification sandbox requests", async () => {
+  const proxy = createProxy();
+  const result = await proxy.request(["background", "manual", "start"], {
+    method: "POST",
+    headers: trustedHeaders
   });
 
-  test(`Rejects client data for ${method} sandbox requests`, async () => {
-    const proxy = createProxy();
+  assert.equal(result.status, 200);
+  assert.equal(proxy.calls.length, 1);
+  assert.ok(proxy.calls[0].url.endsWith("background/manual/start"));
+  assert.equal(proxy.calls[0].settings.body, undefined);
+});
 
-    const result = await proxy.request(path, {
-      method: "POST",
-      headers: trustedHeaders,
-      body: JSON.stringify({ environment: "live" })
-    });
-
-    assert.equal(result.status, 400);
-    assert.equal(proxy.calls.length, 0);
+test("Rejects client data for manual background verification requests", async () => {
+  const proxy = createProxy();
+  const result = await proxy.request(["background", "manual", "start"], {
+    method: "POST",
+    headers: trustedHeaders,
+    body: JSON.stringify({ environment: "live" })
   });
-}
+
+  assert.equal(result.status, 400);
+  assert.equal(proxy.calls.length, 0);
+});
+
+test("forwards dedicated owned background status with the authenticated bearer and no cache", async () => {
+  const response = { success: true, environment: "test", verification: null, verifications: [] };
+  const proxy = createProxy({ response });
+  const result = await proxy.request(["background"]);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, response);
+  assert.equal(result.headers.get("cache-control"), "private, no-store");
+  assert.equal(proxy.calls[0].url, "https://backend.example/api/tutor-verifications/background");
+  assert.equal(proxy.calls[0].settings.headers.Authorization, "Bearer synthetic-token");
+  assert.equal(proxy.calls[0].settings.cache, "no-store");
+  const refused = await proxy.request(["background"], { query: "?tutorUserId=13" });
+  assert.equal(refused.status, 400);
+  assert.equal(proxy.calls.length, 1);
+});

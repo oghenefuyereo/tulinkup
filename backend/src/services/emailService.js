@@ -1,5 +1,8 @@
 "use strict";
 
+const { lstat, writeFile } = require("node:fs/promises");
+const { isAbsolute, join } = require("node:path");
+
 const EMAIL_API_URL = "https://api.resend.com/emails";
 
 function emailError(code) {
@@ -39,7 +42,8 @@ async function sendEmail({
   subject,
   html,
   text,
-  idempotencyKey
+  idempotencyKey,
+  localInvitation = false
 } = {}) {
   if (!isValidEmail(to)) {
     throw emailError("INVALID_EMAIL_RECIPIENT");
@@ -61,6 +65,21 @@ async function sendEmail({
     !text.trim()
   ) {
     throw emailError("INVALID_EMAIL_CONTENT");
+  }
+
+  if (localInvitation) {
+    const directory = process.env.ADMIN_INVITATION_LOCAL_OUTBOX;
+    if (process.env.NODE_ENV !== "test" || !directory || !isAbsolute(directory) ||
+      !/^admin-invite:[a-f0-9-]{36}:[a-f0-9-]{36}$/.test(idempotencyKey ?? "")) {
+      throw emailError("LOCAL_INVITATION_NOT_CONFIGURED");
+    }
+    const details = await lstat(directory);
+    if (!details.isDirectory() || (details.mode & 0o077) || details.uid !== process.getuid()) {
+      throw emailError("LOCAL_INVITATION_NOT_CONFIGURED");
+    }
+    await writeFile(join(directory, idempotencyKey.replaceAll(":", "-") + ".txt"),
+      `To: ${to}\nSubject: ${subject}\n\n${text}\n`, { flag: "wx", mode: 0o600 });
+    return { sent: true };
   }
 
   const config = getEmailConfig();

@@ -1,3 +1,5 @@
+import AdministratorSecurityHistory from "@/components/AdministratorSecurityHistory";
+import { canVisitAdminPage } from "@/lib/adminNavigation";
 import AdminAuditLogs from "@/components/AdminAuditLogs";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
@@ -104,25 +106,7 @@ export default async function AdministratorAuditLogsPage() {
     redirect("/login");
   }
 
-  // Confirm authorization using the protected administrator API.
-  let adminResponse;
-
-  try {
-    adminResponse = await getProtectedData(
-      "/api/admin/dashboard",
-      token
-    );
-  } catch {
-    return <VerificationError />;
-  }
-
-  if (adminResponse.status === 401) {
-    redirect("/login");
-  }
-
-  if (!adminResponse.ok) {
-    return <VerificationError />;
-  }
+  if (!canVisitAdminPage(user.adminAccess, "/dashboard/admin/audit-logs")) redirect("/dashboard/admin");
 
   const fullName =
     user.full_name ||
@@ -132,10 +116,12 @@ export default async function AdministratorAuditLogsPage() {
 
   return (
     <AdminDashboardShell
+      access={user.adminAccess}
       name={fullName}
       activePage="audit-logs"
     >
       <AdminAuditLogs />
+      <AdministratorSecurityHistory />
     </AdminDashboardShell>
   );
 }

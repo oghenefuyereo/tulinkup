@@ -8,7 +8,6 @@ const { createHash, randomBytes } = require("node:crypto");
 const { Resolver } = require("node:dns/promises");
 const { Pool } = require("pg");
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 
 const socket = process.env.ACCOUNT_EMAIL_TEST_SOCKET;
 if (!socket) {
@@ -23,6 +22,8 @@ function run() {
     host: socket, port: 55439, database: "tulinkup_account_email_test",
     user: "messaging_test_admin", ssl: false,
   });
+  process.env.ADMIN_MFA_ORIGIN = "https://admin-account.fixture.example";
+  process.env.ADMIN_MFA_RP_ID = "admin-account.fixture.example";
   process.env.FRONTEND_URL = "https://account-fixture.example";
   process.env.ACCOUNT_EMAIL_KEY = randomBytes(32).toString("hex");
   process.env.ACCOUNT_EMAIL_ENABLED = "true";
@@ -59,6 +60,8 @@ function run() {
   };
   const poolPath = require.resolve("../src/config/db");
   require.cache[poolPath] = { id: poolPath, filename: poolPath, loaded: true, exports: database };
+  const { issueSession } = require("../src/services/authSessionService");
+  const { issueAdminSession } = require("../src/services/adminMfaState");
   const service = require("../src/services/accountEmailService");
   const { register, login } = require("../src/controllers/authController");
   const { forgotPassword, resetRequirements, resetPassword } = require("../src/controllers/accountEmailController");
@@ -174,6 +177,11 @@ function run() {
     assert.equal(migrated.length, existing.length + 1);
     assert.deepEqual((await db.query("SELECT * FROM users WHERE id IN ($1, $2) ORDER BY id", [verified.id, seen.id])).rows,
       [verified, seen]);
+    await migrate("019_admin_rbac.sql");
+    await migrate("020_rbac_security.sql");
+    await migrate("021_admin_mfa.sql");
+    await migrate("022_emergency_admin_recovery.sql");
+    await migrate("023_administrator_management.sql");
   });
 
   after(async () => {
@@ -237,11 +245,13 @@ function run() {
           );
         }
 
-        const oldToken = oauth
-          ? (await authenticateSocialUser(provider)).token
-          : (await call(login, { email, password: originalPassword })).data.token;
+        const oldToken = role === "admin"
+          ? issueSession(account)
+          : oauth
+            ? (await authenticateSocialUser(provider)).token
+            : (await call(login, { email, password: originalPassword })).data.token;
         const oldSession = await call(authenticate, {}, oldToken);
-        assert.equal(oldSession.status, 200);
+        assert.equal(oldSession.status, role === "admin" ? 403 : 200);
         const { createSocketTicket, verifySocketTicket } = require("../src/realtime/socketTicketService");
         const oldTicket = role === "admin" ? null : verifySocketTicket(createSocketTicket(oldSession.data).ticket);
         await request(email);
@@ -259,9 +269,14 @@ function run() {
         assert.equal(verified.session_version, account.session_version + 1);
         assert.equal((await call(authenticate, {}, oldToken)).status, 401);
 
-        const newToken = oauth
-          ? (await authenticateSocialUser(provider)).token
-          : (await call(login, { email, password: originalPassword })).data.token;
+        if (role === "admin") {
+          await db.query("INSERT INTO admin_access (user_id, tier) VALUES ($1, 'admin')", [account.id]);
+        }
+        const newToken = role === "admin"
+          ? await issueAdminSession(db, verified)
+          : oauth
+            ? (await authenticateSocialUser(provider)).token
+            : (await call(login, { email, password: originalPassword })).data.token;
         const newSession = await call(protect, {}, newToken);
         assert.equal(newSession.status, 200);
         if (oldTicket) {
@@ -371,18 +386,21 @@ function run() {
 
   test("unverified existing sessions are restricted, and administrator recovery needs two proofs", async () => {
     const { rows: [admin] } = await db.query("SELECT * FROM users WHERE email = 'LegacyAdmin@example.test'");
-    const oldToken = jwt.sign({ userId: admin.id, role: "admin", sessionVersion: 0 }, process.env.JWT_SECRET, { expiresIn: "1h" });
-    assert.equal((await call(authenticate, {}, oldToken)).data.verificationRequired, true);
-    assert.equal((await call(protect, {}, oldToken)).data.code, "EMAIL_VERIFICATION_REQUIRED");
+    const oldToken = issueSession(admin);
+    assert.equal((await call(authenticate, {}, oldToken)).status, 403);
+    assert.equal((await call(protect, {}, oldToken)).status, 403);
     process.env.EMAIL_VERIFICATION_REQUIRED = "false";
-    assert.equal((await call(protect, {}, oldToken)).status, 200);
+    assert.equal((await call(protect, {}, oldToken)).status, 403);
     process.env.EMAIL_VERIFICATION_REQUIRED = "true";
 
     await request(admin.email);
     await service.consumeVerification({ email: admin.email, code: codeIn(latest()) }, "fixture");
     assert.equal((await call(protect, {}, oldToken)).status, 401);
-    const { data } = await call(login, { email: admin.email, password: originalPassword });
-    assert.equal((await call(protect, {}, data.token)).status, 200);
+    await db.query("INSERT INTO admin_access (user_id, tier) VALUES ($1, 'admin')", [admin.id]);
+    const pending = await call(login, { email: admin.email, password: originalPassword });
+    assert.equal(pending.status, 202);
+    const verifiedAdminToken = await issueAdminSession(db, { ...admin, session_version: admin.session_version + 1 });
+    assert.equal((await call(protect, {}, verifiedAdminToken)).status, 200);
 
     const count = deliveries.length;
     const generic = await call(forgotPassword, { email: "unknown-recovery@example.test" });
@@ -425,12 +443,12 @@ function run() {
     await assert.rejects(service.consumeReset({ token, password: finalPassword, recoveryProof: "f".repeat(64) }, "fixture"), /Invalid/);
     await service.consumeReset({ token, password: finalPassword, recoveryProof: proof }, "fixture");
     await assert.rejects(service.consumeReset({ token, password: finalPassword, recoveryProof: proof }, "fixture"), /Invalid/);
-    assert.equal((await call(protect, {}, data.token)).status, 401);
+    assert.equal((await call(protect, {}, verifiedAdminToken)).status, 401);
     assert.deepEqual(await call(resetRequirements, { token }), invalid);
     const recovered = await call(login, { email: admin.email, password: finalPassword });
-    assert.equal(recovered.status, 200);
-    assert.equal(recovered.data.user.role, "admin");
-    assert.equal((await call(protect, {}, recovered.data.token)).status, 200);
+    assert.equal(recovered.status, 202);
+    assert.equal(recovered.data.mfaRequired, true);
+    assert.equal(recovered.data.token, undefined);
 
     const replacementProof = randomBytes(32).toString("hex");
     await db.query(

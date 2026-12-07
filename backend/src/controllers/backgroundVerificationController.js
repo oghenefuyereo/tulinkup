@@ -22,11 +22,13 @@ function endpoint(role, operation) {
         400: "Invalid request.", 403: "Access denied.", 404: "Request not found.",
         409: "Review status has changed. Refresh and try again.",
         429: "Too many requests. Try again later.",
-        503: "Background verification sandbox is unavailable. Refresh before retrying."
+        503: error?.code === "VERIFICATION_COMMIT_UNCERTAIN"
+          ? "The outcome requires confirmation. Refresh before retrying."
+          : "Background verification sandbox is unavailable. Refresh before retrying."
       };
       if (code === 503) {
         console.error("Background verification request unavailable.", {
-          reason: error?.message === "Background verification sandbox is disabled."
+          reason: error?.code === "BACKGROUND_SANDBOX_DISABLED"
             ? "SANDBOX_DISABLED"
             : "REQUEST_FAILED",
           sqlState: /^[A-Z0-9]{5}$/.test(error?.code || "")
@@ -37,13 +39,16 @@ function endpoint(role, operation) {
             : null
         });
       }
-      return res.status(code).json({ success: false, message: messages[code] });
+      const safeCode = ["VERIFICATION_COMMIT_UNCERTAIN", "BACKGROUND_SANDBOX_DISABLED"].includes(error?.code)
+        ? error.code : undefined;
+      return res.status(code).json({ success: false, message: messages[code], ...(safeCode ? { code: safeCode } : {}) });
     }
   };
 }
 module.exports = {
-  startManual: endpoint("tutor", req => service.startBackgroundVerification(req.user.userId, "manual")),
-  startCertn: endpoint("tutor", req => service.startBackgroundVerification(req.user.userId, "certn")),
-  listReviews: endpoint("admin", async req => ({ verifications: await service.listBackgroundReviews(req.user.userId) })),
-  review: endpoint("admin", async req => ({ verification: await service.reviewBackgroundVerification(req.user.userId, req.params.id, req.params.action) }))
+  listTutor: endpoint("tutor", req => service.listTutorBackground(req.user)),
+  startManual: endpoint("tutor", req => service.startBackgroundVerification(req.user, "manual")),
+
+  listReviews: endpoint("admin", async req => ({ verifications: await service.listBackgroundReviews(req.user) })),
+  review: endpoint("admin", async req => ({ verification: await service.reviewBackgroundVerification(req.user, req.params.id, req.params.action) }))
 };

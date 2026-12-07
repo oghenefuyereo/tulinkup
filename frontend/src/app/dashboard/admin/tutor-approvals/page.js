@@ -1,3 +1,4 @@
+import { canVisitAdminPage, canUseAdminPermission } from "@/lib/adminNavigation";
 import AdminTutorApprovals from "@/components/AdminTutorApprovals";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
@@ -104,25 +105,7 @@ export default async function TutorApprovalsPage() {
     redirect("/login");
   }
 
-  // Confirm authorization using the protected administrator API.
-  let adminResponse;
-
-  try {
-    adminResponse = await getProtectedData(
-      "/api/admin/dashboard",
-      token
-    );
-  } catch {
-    return <VerificationError />;
-  }
-
-  if (adminResponse.status === 401) {
-    redirect("/login");
-  }
-
-  if (!adminResponse.ok) {
-    return <VerificationError />;
-  }
+  if (!canVisitAdminPage(user.adminAccess, "/dashboard/admin/tutor-approvals")) redirect("/dashboard/admin");
 
   const fullName =
     user.full_name ||
@@ -132,10 +115,11 @@ export default async function TutorApprovalsPage() {
 
   return (
     <AdminDashboardShell
+      access={user.adminAccess}
       name={fullName}
       activePage="tutor-approvals"
     >
-      <AdminTutorApprovals />
+      <AdminTutorApprovals canRequestInformation={canUseAdminPermission(user.adminAccess, "verification.review")} canDecide={canUseAdminPermission(user.adminAccess, "tutors.approve")} canReview={canUseAdminPermission(user.adminAccess, "tutors.read") && canUseAdminPermission(user.adminAccess, "verification.read")} />
     </AdminDashboardShell>
   );
 }

@@ -3,6 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
+const { createHmac, randomUUID } = require("node:crypto");
 
 const secret = "synthetic-profile-test-secret";
 process.env.JWT_SECRET = secret;
@@ -16,8 +17,9 @@ require.cache[dbPath] = {
   loaded: true,
   exports: {
     async query(sql, [id]) {
+    if (sql.trimStart().startsWith("UPDATE public.admin_mfa_sessions")) return { rowCount: 1 };
       assert.match(sql, /SELECT id, role, account_status, session_version/);
-      return { rows: roles[id] ? [{ id, role: roles[id], account_status: "active", session_version: 1 }] : [] };
+      return { rows: roles[id] ? [{ id, role: roles[id], admin_tier: "super_admin", email_verified_at: "2026-01-01", account_status: "active", session_version: 1 }] : [] };
     },
     async connect() {
       return {
@@ -37,7 +39,9 @@ const router = require("../src/routes/profileRoutes");
 const account = { scope: "account", fullName: "Example User", phone: "123" };
 
 function sign(id, overrides = {}) {
-  return jwt.sign({ userId: id, role: roles[id], sessionVersion: 1, ...overrides }, secret, { expiresIn: "1h" });
+  const claims = { userId: id, role: roles[id], sessionVersion: 1, ...overrides };
+  const key = claims.role === "admin" ? createHmac("sha256", secret).update("tulinkup:admin-mfa-session:v2").digest() : secret;
+  return jwt.sign(claims, key, { expiresIn: "1h", jwtid: randomUUID() });
 }
 
 function update(token, body) {

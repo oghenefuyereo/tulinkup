@@ -1,3 +1,4 @@
+import { canUseAdminPermission, canVisitAdminPage } from "@/lib/adminNavigation";
 
 import AdminOverviewRefresh from "@/components/AdminOverviewRefresh";
 import Link from "next/link";
@@ -107,6 +108,15 @@ export default async function AdminDashboard() {
     redirect("/login");
   }
 
+  if (!canUseAdminPermission(user.adminAccess, "overview.read")) {
+    return (
+      <AdminDashboardShell name={user.full_name} access={user.adminAccess}>
+        <h1 className="text-2xl font-extrabold">Administration</h1>
+        <p>Choose a module from the navigation. Contact a Super Admin if you need additional access.</p>
+      </AdminDashboardShell>
+    );
+  }
+
   let adminResponse;
 
   // Get the dashboard data and confirm administrator access.
@@ -184,7 +194,8 @@ export default async function AdminDashboard() {
         ["Classroom sessions", statistics?.liveSessions?.total],
       ],
     },
-  ];
+  ].map(group => ({ ...group, items: group.items.filter(([, value]) => value !== undefined) }))
+    .filter(group => group.items.length > 0);
 
   // Use every() to check all the counts before displaying them.
   // Also check that the response was successful and has a valid date.
@@ -199,12 +210,12 @@ export default async function AdminDashboard() {
     return <VerificationError />;
   }
 
-  const users = statistics.users;
+  const users = statistics?.users;
 
   // Make sure the account counts match the total number of users.
   if (
-    users.students + users.tutors + users.administrators !== users.total ||
-    users.active + users.suspended + users.removed !== users.total
+    users && (users.students + users.tutors + users.administrators !== users.total ||
+    users.active + users.suspended + users.removed !== users.total)
   ) {
     return <VerificationError />;
   }
@@ -266,7 +277,7 @@ export default async function AdminDashboard() {
 
   // Display the dashboard information in the browser.
   return (
-    <AdminDashboardShell name={fullName} activePage="overview">
+    <AdminDashboardShell name={fullName} access={user.adminAccess} activePage="overview">
       <div className="min-w-0">
         <p className="eyebrow">TuLinkUp Administration</p>
 
@@ -307,12 +318,12 @@ export default async function AdminDashboard() {
                     {group.title}
                   </h3>
 
-                  <Link
+                  {canVisitAdminPage(user.adminAccess, group.href) && <Link
                     href={group.href}
                     className="text-sm font-bold text-[#26469b]"
                   >
                     View records
-                  </Link>
+                  </Link>}
                 </div>
 
                 <dl className="mt-5 grid grid-cols-2 gap-3">
@@ -355,7 +366,7 @@ export default async function AdminDashboard() {
 
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {/* Create a navigation card for each module in the array. */}
-            {modules.map(module => (
+            {modules.filter(module => canVisitAdminPage(user.adminAccess, module.href)).map(module => (
               <Link
                 key={module.href}
                 href={module.href}

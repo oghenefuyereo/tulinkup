@@ -115,6 +115,7 @@ async function changeAccountStatus(req, res) {
   try {
     const account = await updateAccountStatus({
       adminId: req.user.userId,
+      authorization: req.user,
       userId: req.params.userId,
       status: data.status,
       expectedStatus: data.expectedStatus,

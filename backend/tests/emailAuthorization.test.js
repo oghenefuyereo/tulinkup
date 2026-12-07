@@ -3,6 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
+const { createHmac, randomUUID } = require("node:crypto");
 
 const secret = "synthetic-email-authorization-test";
 process.env.JWT_SECRET = secret;
@@ -16,7 +17,8 @@ function mockModule(path, exports) {
 
 mockModule("../src/config/db", {
   async query(_sql, [id]) {
-    return { rows: [{ id, role: roles[id], account_status: "active", session_version: 0, email_verified_at: verifiedAt }] };
+    if (_sql.trimStart().startsWith("UPDATE public.admin_mfa_sessions")) return { rowCount: 1 };
+    return { rows: [{ id, role: roles[id], account_status: "active", session_version: 0, email_verified_at: verifiedAt, admin_tier: "super_admin" }] };
   },
 });
 
@@ -59,14 +61,15 @@ test("enablement restricts previously issued JWTs at each protected API boundary
   ];
   for (const [name, method, url, id] of routes) {
     const router = require("../src/routes/" + name + "Routes");
-    const token = jwt.sign({ role: roles[id], userId: id, sessionVersion: 0 }, secret, { expiresIn: "1h" });
+    const key = roles[id] === "admin" ? createHmac("sha256", secret).update("tulinkup:admin-mfa-session:v2").digest() : secret;
+    const token = jwt.sign({ role: roles[id], userId: id, sessionVersion: 0 }, key, { expiresIn: "1h", jwtid: randomUUID() });
     delete process.env.EMAIL_VERIFICATION_REQUIRED;
     verifiedAt = null;
-    assert.equal((await request(router, method, url, token)).status, 200, name);
+    assert.equal((await request(router, method, url, token)).status, name === "admin" ? 403 : 200, name);
     process.env.EMAIL_VERIFICATION_REQUIRED = "true";
     const denied = await request(router, method, url, token);
     assert.equal(denied.status, 403, name);
-    assert.equal(denied.data.code, "EMAIL_VERIFICATION_REQUIRED");
+    if (name !== "admin") assert.equal(denied.data.code, "EMAIL_VERIFICATION_REQUIRED");
     verifiedAt = new Date();
     assert.equal((await request(router, method, url, token)).status, 200, name);
   }
