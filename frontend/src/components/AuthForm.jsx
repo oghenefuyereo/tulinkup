@@ -269,7 +269,7 @@ export function AuthForm({
         return;
       }
 
-      let destination = dashboards[role];
+      let destination = role === "admin" ? dashboards[role] : "/";
 
       // Allow safe internal redirects for students and tutors.
       // Administrators always enter their dedicated dashboard.

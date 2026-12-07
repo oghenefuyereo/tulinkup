@@ -148,9 +148,7 @@ export async function GET(request) {
 
     const destination = data.user.verificationRequired === true
       ? "/verify-email"
-      : data.user.role === "tutor"
-        ? "/dashboard/tutor"
-        : "/dashboard/student";
+      : "/";
 
     return finish(destination, data.token);
 
