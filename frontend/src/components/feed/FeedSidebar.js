@@ -34,6 +34,11 @@ const navigation = [
     comingSoon: true,
   },
   {
+    label: "Campus",
+    href: "/campus",
+    icon: "courses",
+  },
+  {
     label: "Community",
     icon: "user",
     comingSoon: true,
