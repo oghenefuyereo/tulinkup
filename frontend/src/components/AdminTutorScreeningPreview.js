@@ -49,7 +49,9 @@ export default function AdminTutorScreeningPreview({ tutor, onClose, canRequestI
       <p className="mt-5 text-sm text-slate-600">Application submission does not automatically grant tutor approval. Final tutor approval is managed separately.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {canRequestInformation && <p className="text-sm text-slate-500">Additional information requests are not available yet.</p>}
-        {["Reject application", "Approve tutor"].map(label => <button key={label} type="button" disabled className="btn-secondary opacity-50">{label}</button>)}
+        {["Reject application", "Approve tutor"].map(label => <button key={label} type="button" disabled className={label === "Approve tutor"
+  ? "btn-primary opacity-50"
+  : "rounded-xl border border-red-600 px-4 py-2 font-semibold text-red-600 opacity-50"}>{label}</button>)}
       </div>
     </section>
   );
