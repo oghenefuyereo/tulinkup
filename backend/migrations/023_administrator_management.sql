@@ -76,7 +76,7 @@ ALTER TABLE public.admin_security_events
   ADD COLUMN administrator_role_id uuid REFERENCES public.administrator_roles(id),
   ADD COLUMN prior_role_ids uuid[],
   ADD COLUMN assigned_role_ids uuid[];
-ALTER TABLE public.admin_security_events DROP CONSTRAINT admin_security_events_action_check,
+ALTER TABLE public.admin_security_events DROP CONSTRAINT IF EXISTS admin_security_events_action_check,
   ADD CONSTRAINT admin_security_events_action_check CHECK (action IN ('bootstrap', 'invite', 'revoke_invite', 'accept_invite',
     'permissions_changed', 'suspended', 'reactivated', 'login', 'logout', 'password_reset', 'review_deleted',
     'mfa_enrolled', 'mfa_recovered', 'mfa_codes_regenerated', 'mfa_step_up',
@@ -268,7 +268,7 @@ BEGIN
 END
 $$;
 
-ALTER TABLE public.admin_security_events DROP CONSTRAINT admin_security_event_permission_detail,
+ALTER TABLE public.admin_security_events DROP CONSTRAINT IF EXISTS admin_security_event_permission_detail,
   ADD CONSTRAINT admin_security_event_permission_detail CHECK (
     (previous_permissions IS NULL AND new_permissions IS NULL) OR
     (action IN ('permissions_changed','administrator_role_updated','administrator_role_retired') AND
