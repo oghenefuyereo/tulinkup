@@ -8,6 +8,7 @@ const {
   bookingRequestEmail,
   bookingDeclinedEmail,
   tutorApprovalDecisionEmail,
+  accountStatusEmail,
   sessionReminderEmail,
 } = require("./emailTemplateService");
 
@@ -139,7 +140,31 @@ async function enqueueSessionReminderEmail(client, reminderId, user, details) {
   );
 }
 
+async function enqueueAccountStatusEmail(client, userId, status) {
+  if (!emailEnabled()) return;
+
+  const users = await getUsers(client, [userId]);
+  const user = users.get(String(userId));
+
+  if (!user || !["student", "tutor"].includes(user.role) ||
+      user.account_status !== status || !isValidEmail(user.email)) return;
+
+  const payload = {
+    to: user.email,
+    ...accountStatusEmail({ status }),
+    accountStatusNotice: status
+  };
+
+  await client.query(
+    `INSERT INTO public.booking_email_queue
+       (id, scope, recipient_user_id, payload)
+     VALUES ($1, $2, $3, $4::jsonb)`,
+    [randomUUID(), emailScope(), user.id, JSON.stringify(payload)]
+  );
+}
+
 module.exports = {
+  enqueueAccountStatusEmail,
   enqueueSessionReminderEmail,
   enqueueTutorApprovalEmail,
   emailEnabled, emailScope, enqueuePrivateBookingEmail,

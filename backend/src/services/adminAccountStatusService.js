@@ -1,6 +1,8 @@
 "use strict";
 
 const { verifyAdminActor } = require("./adminPermissions");
+const { enqueueAccountStatusEmail } = require("./bookingEmailQueueService");
+const { enqueueAccountStatusNotification } = require("./inAppNotificationService");
 
 const {
   validateAdminId,
@@ -217,7 +219,8 @@ async function updateAccountStatus(input, database) {
       // Preserve the account and its historical records.
       const updated = await client.query(
         `UPDATE public.users
-         SET account_status = $1
+         SET account_status = $1,
+             session_version = session_version + 1
          WHERE id = $2::bigint
            AND role = $3
            AND account_status = $4
@@ -246,9 +249,31 @@ async function updateAccountStatus(input, database) {
         );
       }
 
+      // Invalidate outstanding account verification and recovery tokens.
+      if (row.account_status !== "active") {
+        await client.query(
+          `UPDATE public.account_email_tokens
+           SET consumed_at = now(),
+               delivery_cipher = NULL,
+               delivery_after = NULL,
+               code_hash = NULL
+           WHERE user_id = $1
+             AND consumed_at IS NULL`,
+          [decision.userId]
+        );
+      }
+
       const auditRecord = await recordAdminAudit(
         client,
         audit
+      );
+
+      await enqueueAccountStatusEmail(
+        client, decision.userId, row.account_status
+      );
+
+      await enqueueAccountStatusNotification(
+        client, decision.userId, row.account_status
       );
 
       return {

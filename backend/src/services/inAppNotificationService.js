@@ -88,4 +88,18 @@ async function enqueueBookingNotification(client, booking, event) {
   }
 }
 
-module.exports = { enqueueSessionNotification, enqueueBookingNotification, enqueueTutorApprovalNotification, listNotifications, markNotificationRead, validNotificationId };
+async function enqueueAccountStatusNotification(client, userId, status) {
+  const events = {
+    active: "account_reactivated",
+    suspended: "account_suspended",
+    removed: "account_removed"
+  };
+
+  if (!Object.hasOwn(events, status)) {
+    throw new Error("Invalid account status.");
+  }
+
+  await enqueueSessionNotification(client, userId, events[status]);
+}
+
+module.exports = { enqueueAccountStatusNotification, enqueueSessionNotification, enqueueBookingNotification, enqueueTutorApprovalNotification, listNotifications, markNotificationRead, validNotificationId };

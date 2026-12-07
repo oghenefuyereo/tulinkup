@@ -86,7 +86,9 @@ const register = async (req, res) => {
       });
     }
 
-    await queueEmail(client, normalizedEmail, "verify");
+    if (result.rowCount) {
+      await queueEmail(client, normalizedEmail, "verify");
+    }
     await client.query("COMMIT");
     return res.status(202).json({ success: true, message: genericMessage });
 
@@ -192,7 +194,11 @@ const login = async (req, res) => {
     if (user.account_status !== "active") {
       return res.status(403).json({
         success: false,
-        message: "This account is not active."
+        message: user.account_status === "suspended"
+          ? "Your TuLinkUp account has been suspended. You cannot create another account using this email. Contact TuLinkUp Support for assistance."
+          : user.account_status === "removed"
+          ? "Your TuLinkUp account has been removed. You cannot register again using this email. Contact TuLinkUp Support for assistance."
+          : "This account is not active."
       });
     }
 

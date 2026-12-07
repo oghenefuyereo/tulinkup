@@ -5,6 +5,21 @@ import Link from "next/link";
 import { Icon } from "../Icons";
 
 const content = {
+  account_suspended: {
+    title: "Account suspended",
+    message: "Your account was suspended. Contact TuLinkUp Support for assistance.",
+    accountNotice: true
+  },
+  account_removed: {
+    title: "Account removed",
+    message: "Your account was removed by an administrator.",
+    accountNotice: true
+  },
+  account_reactivated: {
+    title: "Account reactivated",
+    message: "Your account access has been restored.",
+    accountNotice: true
+  },
   tutor_approved: { title: "Tutor profile approved", message: "Your tutor profile has been approved. Visit your dashboard to get started." },
   tutor_rejected: { title: "Tutor application update", message: "Your tutor profile is not currently approved. Visit your dashboard for next steps." },
   booking_requested_student: { title: "Booking request submitted", message: "Your booking request has been submitted. Wait for your tutor to respond.", href: "/dashboard/student" },
@@ -54,7 +69,7 @@ export default function NotificationBell() {
 
   useEffect(() => {
     alive.current = true;
-    refresh();
+    const initialRefresh = setTimeout(refresh, 0);
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") refresh();
     }, 15000);
@@ -63,7 +78,7 @@ export default function NotificationBell() {
     window.addEventListener("focus", refresh);
     return () => {
       alive.current = false;
-      ++sequence.current;
+      clearTimeout(initialRefresh);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", refresh);
@@ -120,7 +135,7 @@ export default function NotificationBell() {
           </div>
           {error && <div role="status" className="p-4 text-sm text-[#68758c]">Unable to load or update notifications. <button type="button" onClick={refresh} className="font-bold text-[#26469b] underline">Retry</button></div>}
           {!data && !error && <p role="status" className="p-4 text-sm text-[#68758c]">Loading notifications…</p>}
-          {data && !data.notifications.length && <p className="p-5 text-sm text-[#68758c]">You're all caught up. New updates will appear here.</p>}
+          {data && !data.notifications.length && <p className="p-5 text-sm text-[#68758c]">You&apos;re all caught up. New updates will appear here.</p>}
           {data?.notifications.map((item) => {
             const message = content[item.event_type];
             if (!message) return null;
@@ -129,7 +144,7 @@ export default function NotificationBell() {
               <p className="mt-1 text-sm text-[#68758c]">{message.message}</p>
               <p className="mt-2 text-xs text-[#68758c]">{new Date(item.created_at).toLocaleString()}</p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <Link
+                {!message.accountNotice && <Link
                   href={message.href || "/dashboard/tutor"}
                   onClick={async (event) => {
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -151,7 +166,7 @@ export default function NotificationBell() {
                   className="text-[#26469b] underline"
                 >
                   View dashboard
-                </Link>
+                </Link>}
                 {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => markRead(item.id)} className="text-[#26469b] underline disabled:opacity-50">{reading === item.id ? "Updating…" : "Mark as read"}</button>}
               </div>
             </article>;

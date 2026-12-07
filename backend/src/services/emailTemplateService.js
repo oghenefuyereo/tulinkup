@@ -345,7 +345,33 @@ function sessionReminderEmail({ role, sessionType, scheduledAt }) {
   });
 }
 
+function accountStatusEmail({ status }) {
+  const messages = {
+    suspended: {
+      subject: "Your TuLinkUp account has been suspended",
+      text: "Your TuLinkUp account has been suspended. You cannot sign in or create another account using this email while your account is suspended. Contact TuLinkUp Support for assistance."
+    },
+    removed: {
+      subject: "Your TuLinkUp account has been removed",
+      text: "Your TuLinkUp account has been removed. You cannot create another account using this email. Contact TuLinkUp Support for assistance."
+    },
+    active: {
+      subject: "Your TuLinkUp account has been reactivated",
+      text: "Your TuLinkUp account access has been restored. You can now sign in and continue using the platform."
+    }
+  };
+
+  const message = messages[status];
+  if (!message) throw new Error("Invalid account status.");
+
+  return {
+    ...message,
+    html: `<p>${escapeHtml(message.text)}</p>`
+  };
+}
+
 module.exports = {
+  accountStatusEmail,
   sessionReminderEmail,
   bookingRequestEmail,
   bookingDeclinedEmail,

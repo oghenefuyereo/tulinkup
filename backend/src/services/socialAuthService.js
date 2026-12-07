@@ -104,7 +104,7 @@ async function authenticateSocialUser(
     if (!user) {
       const emailMatch = await client.query(
         `SELECT id FROM public.users
-         WHERE lower(TRIM(BOTH FROM email)) = lower($1)`,
+         WHERE public.account_email_key(email) = public.account_email_key($1)`,
         [profile.email]
       );
 
@@ -176,7 +176,14 @@ async function authenticateSocialUser(
     }
 
     if (user.account_status !== "active") {
-      throw authError("This account is not active.", 403);
+      throw authError(
+        user.account_status === "suspended"
+          ? "Your account has been suspended. Contact TuLinkUp Support."
+          : user.account_status === "removed"
+          ? "Your account has been removed. Contact TuLinkUp Support."
+          : "This account is not active.",
+        403
+      );
     }
 
     if (!["student", "tutor"].includes(user.role)) {

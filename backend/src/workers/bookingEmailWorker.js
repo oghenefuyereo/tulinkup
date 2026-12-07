@@ -47,8 +47,17 @@ async function runBookingEmailCycle(db = pool, deliver = sendEmail) {
     );
   }
   try {
+    const notice = job.payload?.accountStatusNotice;
+    const isAccountNotice =
+      ["active", "suspended", "removed"].includes(notice) &&
+      !job.reminder_id;
+
     const user = (await db.query(
-      `SELECT email FROM public.users WHERE id = $1 AND account_status = 'active'`,
+      isAccountNotice
+        ? `SELECT email FROM public.users
+           WHERE id = $1 AND role IN ('student', 'tutor')`
+        : `SELECT email FROM public.users
+           WHERE id = $1 AND account_status = 'active'`,
       [job.recipient_user_id]
     )).rows[0];
     // Do not deliver saved content to an obsolete or removed address.
@@ -63,7 +72,8 @@ async function runBookingEmailCycle(db = pool, deliver = sendEmail) {
         return;
       }
     }
-    const result = await deliver({ ...job.payload, idempotencyKey: job.id });
+    const { accountStatusNotice, ...emailPayload } = job.payload;
+    const result = await deliver({ ...emailPayload, idempotencyKey: job.id });
     if (!result.sent) {
       await finish("skipped", "EMAIL_DISABLED");
       return;
