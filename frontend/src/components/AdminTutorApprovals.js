@@ -159,6 +159,11 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
 
   function openDecision(tutor, status) {
     if (
+      !canReview ||
+      !canDecide ||
+      reviewTutor?.id !== tutor.id ||
+      decision ||
+      !["approved", "rejected"].includes(status) ||
       loading ||
       savingRef.current ||
       tutor.accountStatus !== "active" ||
@@ -235,6 +240,7 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
     } finally {
       setDecision(null);
       setReason("");
+      setReviewTutor(null);
 
       await loadTutors();
 
@@ -417,14 +423,6 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
 
               <tbody>
                 {tutors.map((tutor) => {
-                  const eligible =
-                    tutor.accountStatus === "active" &&
-                    tutor.hasProfile &&
-                    Boolean(tutor.profileId) &&
-                    ["pending", "approved", "rejected"].includes(
-                      tutor.approvalStatus
-                    );
-
                   return (
                     <tr
                       key={tutor.id}
@@ -449,41 +447,15 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
                       </td>
 
                       <td className="p-4">
-                        {canReview && (
-                          <button type="button" disabled={busy} onClick={() => setReviewTutor(tutor)} className={buttonClass + " mb-2 border border-slate-200"}>Review application</button>
-                        )}
-                        {eligible ? (
-                          <div className="flex flex-wrap gap-2">
-                            {canDecide && tutor.approvalStatus !== "approved" && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  openDecision(tutor, "approved")
-                                }
-                                className={
-                                  buttonClass + " bg-[#173472] text-white"
-                                }
-                              >
-                                Approve
-                              </button>
-                            )}
-
-                            {canDecide && tutor.approvalStatus !== "rejected" && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  openDecision(tutor, "rejected")
-                                }
-                                className={
-                                  buttonClass + " border border-red-200 text-red-700"
-                                }
-                              >
-                                Reject
-                              </button>
-                            )}
-                          </div>
+                        {canReview ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setReviewTutor(tutor)}
+                            className={buttonClass + " border border-[#26469b] text-[#26469b]"}
+                          >
+                            Review application
+                          </button>
                         ) : (
                           <span className="text-xs text-slate-500">
                             Not available
@@ -524,9 +496,16 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
       </section>
 
       {canReview && reviewTutor && (
-        <AdminTutorScreeningPreview canRequestInformation={canRequestInformation} tutor={reviewTutor} onClose={() => setReviewTutor(null)} />
-      )}
-      {decision && (
+        <AdminTutorScreeningPreview
+          key={reviewTutor.id}
+          tutor={reviewTutor}
+          canDecide={canDecide}
+          canRequestInformation={canRequestInformation}
+          decisionBusy={loading || saving || Boolean(decision)}
+          onDecision={(status) => openDecision(reviewTutor, status)}
+          onClose={() => setReviewTutor(null)}
+        >
+          {decision && (
         <section
           aria-labelledby="approval-confirmation"
           className="panel mt-6 border-2 border-[#173472] p-6"
@@ -601,6 +580,8 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
             </div>
           </form>
         </section>
+          )}
+        </AdminTutorScreeningPreview>
       )}
     </div>
   );
