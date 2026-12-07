@@ -77,7 +77,7 @@ export default function AdminTutorScreeningPreview({
 
   const initials = String(tutor.fullName || "Tutor")
     .trim()
-    .split(/\\s+/)
+    .split(/\s+/)
     .slice(0,2)
     .map(name => name[0]?.toUpperCase() || "")
     .join("");

@@ -17,7 +17,10 @@ function safeProfileImage(value) {
 
     const trustedHost = configured
       ? url.origin === new URL(configured).origin
-      : /^[a-z0-9-]+\\.supabase\\.co$/.test(url.hostname);
+      : url.hostname.endsWith(".supabase.co") &&
+        /^[a-z0-9-]+$/.test(
+          url.hostname.slice(0, -".supabase.co".length)
+        );
 
     if (
       url.protocol !== "https:" ||
