@@ -13,6 +13,27 @@ async function recordApplicationEvent(client,id,applicationId,event) {
 async function getMyApplication(userId,database) {
   return withTutorVerificationTransaction(userId,latest,database);
 }
+async function getMyApplicationOverview(userId,database) {
+  return withTutorVerificationTransaction(userId,async(client,id)=>{
+    const application=await latest(client,id);
+
+    const result=await client.query(
+      "SELECT approval_status FROM public.tutor_profiles WHERE user_id=$1",
+      [id]
+    );
+
+    const profileApproval=result.rows[0]?.approval_status ?? null;
+
+    if(result.rows.length>1 ||
+       (profileApproval!==null &&
+        !["pending","approved","rejected"].includes(profileApproval))) {
+      throw Object.assign(new Error("Approval status unavailable"),{statusCode:503});
+    }
+
+    return {application,profileApproval};
+  },database);
+}
+
 async function writeApplication(userId,body,submitting,database) {
   const data=validateApplicationAnswers(body,submitting);
   return withTutorVerificationTransaction(userId,async(client,id)=>{
@@ -43,4 +64,4 @@ async function writeApplication(userId,body,submitting,database) {
 }
 function saveApplicationDraft(userId,body,database) { return writeApplication(userId,body,false,database); }
 function submitApplication(userId,body,database) { return writeApplication(userId,body,true,database); }
-module.exports={getMyApplication,saveApplicationDraft,submitApplication};
+module.exports={getMyApplication,getMyApplicationOverview,saveApplicationDraft,submitApplication};

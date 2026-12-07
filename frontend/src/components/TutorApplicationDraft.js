@@ -13,6 +13,7 @@ export default function TutorApplicationDraft() {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [applicationStatus, setApplicationStatus] = useState("loading");
+  const [profileApproval, setProfileApproval] = useState(null);
   const [answers, setAnswers] = useState(Array(5).fill(""));
   const [declared, setDeclared] = useState(false);
   const [state, setState] = useState("loading");
@@ -43,6 +44,7 @@ export default function TutorApplicationDraft() {
           setDeclared(false);
           setStep(0);
         }
+        setProfileApproval(data.profileApproval);
         setApplicationStatus(a?.status || "pending");
         setState(a && a.status !== "draft" ? "readonly" : "ready");
       } catch {
@@ -52,6 +54,53 @@ export default function TutorApplicationDraft() {
     void load();
     return () => controller.abort();
   }, [attempt]);
+  useEffect(() => {
+    if (state !== "readonly") return;
+
+    const controller = new AbortController();
+    let checking = false;
+
+    async function syncApproval() {
+      if (checking || controller.signal.aborted) return;
+      checking = true;
+
+      try {
+        const response = await fetch("/api/tutor-applications/me", {
+          cache: "no-store",
+          signal: controller.signal
+        });
+        const data = await response.json();
+
+        if (!response.ok || data.success !== true ||
+            data.environment !== "live" ||
+            (data.profileApproval !== null &&
+             !["pending","approved","rejected"].includes(data.profileApproval))) {
+          throw new Error("Approval status unavailable");
+        }
+
+        if (!controller.signal.aborted) {
+          setProfileApproval(data.profileApproval);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setProfileApproval("unknown");
+        }
+      } finally {
+        checking = false;
+      }
+    }
+
+    void syncApproval();
+    const timer = window.setInterval(syncApproval, 30000);
+    window.addEventListener("focus", syncApproval);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", syncApproval);
+    };
+  }, [state]);
+
   async function saveDraft(submitting = false) {
     if (lock.current || state !== "ready") return;
     if (submitting && (!declared || answers.some(answer => !answer.trim()))) return;
@@ -95,16 +144,24 @@ export default function TutorApplicationDraft() {
 
   const submitted = ["submitted", "resubmitted", "under_review"].includes(applicationStatus);
 
+  const approved =
+    state === "readonly" && submitted && profileApproval === "approved";
+
+  const rejected =
+    state === "readonly" && submitted && profileApproval === "rejected";
+
   const statusLabel = state === "unavailable"
     ? "Unavailable"
+    : approved ? "Approved"
+    : rejected ? "Rejected"
     : statusLabels[applicationStatus] || "Status unavailable";
 
   const badgeClass = state === "unavailable"
     ? "bg-slate-100 text-slate-700"
-    : submitted
-      ? "bg-emerald-100 text-emerald-700"
-      : applicationStatus === "rejected"
-        ? "bg-red-100 text-red-700"
+    : rejected || applicationStatus === "rejected"
+      ? "bg-red-100 text-red-700"
+      : approved || submitted
+        ? "bg-emerald-100 text-emerald-700"
         : "bg-amber-100 text-amber-800";
 
   function refreshApplication() {
@@ -145,7 +202,31 @@ export default function TutorApplicationDraft() {
         </div>
       ) : state === "readonly" ? (
         <>
-          {submitted ? (
+          {approved ? (
+            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+              <span aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xl font-bold text-white">
+                ✓
+              </span>
+              <div>
+                <h3 className="font-bold text-emerald-800">
+                  Congratulations! Your tutor profile has been approved.
+                </h3>
+                <p className="mt-2 text-sm text-emerald-700">
+                  The TuLinkUp administration team has approved your tutor profile.
+                </p>
+              </div>
+            </div>
+          ) : rejected ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+              <h3 className="font-bold text-red-800">
+                Your tutor profile has not been approved.
+              </h3>
+              <p className="mt-2 text-sm text-red-700">
+                Review your notifications or contact the administration team for more information.
+              </p>
+            </div>
+          ) : submitted ? (
             <>
               <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <span aria-hidden="true"
@@ -170,7 +251,7 @@ export default function TutorApplicationDraft() {
                 </span>
                 <div>
                   <h3 className="font-bold text-[#173472]">
-                    {applicationStatus === "under_review"
+                    {profileApproval === "unknown" ? "Approval status unavailable" : applicationStatus === "under_review"
                       ? "Application under review"
                       : "Awaiting administrator review"}
                   </h3>

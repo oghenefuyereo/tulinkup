@@ -50,15 +50,25 @@ async function proxy(request,context){
     if(!response.headers.get("content-type")?.includes("application/json")) return fail("Invalid application response.",502);
     const data=await response.json();
     if(data?.success!==true || data.environment!=="live" || !Object.hasOwn(data,"application")) return fail("Invalid application response.",502);
+    if(method==="GET" &&
+       data.profileApproval!==null &&
+       !["pending","approved","rejected"].includes(data.profileApproval)) {
+      return fail("Invalid approval status.",502);
+    }
+
+    const profileFields=method==="GET"
+      ? {profileApproval:data.profileApproval}
+      : {};
+
     const a=data.application;
-    if(a===null && method==="GET") return reply({success:true,environment:"live",application:null});
+    if(a===null && method==="GET") return reply({success:true,environment:"live",application:null,...profileFields});
     if(!a || a.environment!=="live" || typeof a.answers!=="object" || !a.answers || Array.isArray(a.answers)) return fail("Invalid application response.",502);
     if(!Number.isSafeInteger(a.write_version) || a.write_version < 1) return fail("Invalid application version.",502);
     const answers={};
     for(const key of ["experience","motivation","teachingApproach","professionalBoundaries","safeguarding"]){
       if(Object.hasOwn(a.answers,key)){if(typeof a.answers[key]!=="string" || a.answers[key].length>2000)return fail("Invalid application response.",502);answers[key]=a.answers[key];}
     }
-    return reply({success:true,environment:"live",application:{status:a.status,revision:a.revision,write_version:a.write_version,answers,declared:a.declared,environment:a.environment,updated_at:a.updated_at,submitted_at:a.submitted_at}});
+    return reply({success:true,environment:"live",...profileFields,application:{status:a.status,revision:a.revision,write_version:a.write_version,answers,declared:a.declared,environment:a.environment,updated_at:a.updated_at,submitted_at:a.submitted_at}});
   } catch {return fail("Application temporarily unavailable.",502);}
 }
 export const GET=proxy;

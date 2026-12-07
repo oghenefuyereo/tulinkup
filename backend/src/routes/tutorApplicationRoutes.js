@@ -12,11 +12,19 @@ router.use((req,res,next)=>{
   if(process.env.TUTOR_APPLICATION_LIVE_ENABLED !== "true") return res.status(503).json({success:false,message:"Tutor application unavailable."});
   next();
 });
-function handler(operation,write=false){
+function handler(operation,write=false,overview=false){
   return async(req,res)=>{
     if(write && !req.is("application/json")) return res.status(415).json({success:false,message:"JSON required."});
     try {
       const application=write ? await operation(req.user.userId,req.body) : await operation(req.user.userId);
+      if(overview) {
+        return res.json({
+          success:true,
+          environment:"live",
+          application:application.application,
+          profileApproval:application.profileApproval
+        });
+      }
       return res.json({success:true,environment:"live",application});
     } catch(error){
       const messages={400:"Invalid application answers.",403:"Tutor access required.",409:"Application changed. Refresh before continuing.",503:"Application unavailable. Refresh before retrying."};
@@ -25,7 +33,7 @@ function handler(operation,write=false){
     }
   };
 }
-router.get("/me",handler(service.getMyApplication));
+router.get("/me",handler(service.getMyApplicationOverview,false,true));
 router.put("/draft",handler(service.saveApplicationDraft,true));
 router.post("/submit",handler(service.submitApplication,true));
 const { getMyApplicationFeedback } = require("../services/tutorApplicationFeedbackService");
