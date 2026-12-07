@@ -221,7 +221,7 @@ export default function AdminTutorScreeningPreview({
           <>
             {!hasSubmittedInterview && (
               <p role="status" className="text-sm text-slate-600">
-                A submitted interview must be available before approving this tutor.
+                No submitted interview is available. Review the available profile information before making a decision.
               </p>
             )}
 
@@ -240,7 +240,7 @@ export default function AdminTutorScreeningPreview({
               {tutor.approvalStatus !== "approved" && (
                 <button
                   type="button"
-                  disabled={decisionBusy || !hasSubmittedInterview}
+                  disabled={decisionBusy || !reviewAvailable}
                   onClick={() => onDecision("approved")}
                   className="rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
