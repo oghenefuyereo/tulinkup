@@ -1,6 +1,5 @@
 "use client";
 import AdminTutorPrivateNotes from "./AdminTutorPrivateNotes";
-import AdminTutorBackgroundReview from "./AdminTutorBackgroundReview";
 import AdminTutorIdentityReview from "./AdminTutorIdentityReview";
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -104,7 +103,7 @@ export default function AdminTutorScreeningPreview({
   const reviewAvailable =
     hasSubmittedInterview || current?.status === 404;
   const questions={experience:"Experience and qualifications",motivation:"Why do you want to teach on TuLinkUp?",teachingApproach:"Teaching approach",professionalBoundaries:"Professional boundaries",safeguarding:"Safeguarding"};
-  const sections = ["Professional profile", "Brief tutor interview", "Didit identity verification", "Historical background verification", "Private review notes and history"];
+  const sections = ["Professional profile", "Brief tutor interview", "Didit identity verification", "Private review notes and history"];
   return (
     <section className="panel mt-6 p-6" aria-labelledby="screening-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -190,7 +189,7 @@ export default function AdminTutorScreeningPreview({
             </svg>
           </summary>
 
-          <div className="space-y-3 border-t border-slate-200 p-4">{section==="Didit identity verification" ? <AdminTutorIdentityReview tutorId={tutor.id}/> : section==="Historical background verification" ? <AdminTutorBackgroundReview tutorId={tutor.id}/> : section==="Private review notes and history" ? <AdminTutorPrivateNotes key={current?.application?.id||tutor.id} application={current?.application}/> : section==="Professional profile" ? <AdminTutorProfessionalProfile tutorId={tutor.id} result={profileResult}/> : section!=="Brief tutor interview" ? <p className="mt-1 text-sm text-slate-500">Not connected yet</p> : !current ? <p role="status">Loading interview...</p> : current.status===200 && current.application ? <div className="mt-3 space-y-3"><p>Revision {current.application.revision} · {current.application.status}</p><p>Submitted: {new Date(current.application.submitted_at).toLocaleString()}</p>{Object.entries(questions).map(([key,label])=><div key={key}><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap break-words">{current.application.answers[key]}</p></div>)}<p>Applicant declaration: Accepted</p></div> : <p role="status">{current.status===404?"No submitted interview found.":[401,403].includes(current.status)?"Review access denied. Sign in again if required.":"Interview review unavailable."}</p>}</div></details>)}
+          <div className="space-y-3 border-t border-slate-200 p-4">{section==="Didit identity verification" ? <AdminTutorIdentityReview tutorId={tutor.id}/> : section==="Private review notes and history" ? <AdminTutorPrivateNotes key={current?.application?.id||tutor.id} application={current?.application}/> : section==="Professional profile" ? <AdminTutorProfessionalProfile tutorId={tutor.id} result={profileResult}/> : section!=="Brief tutor interview" ? <p className="mt-1 text-sm text-slate-500">Not connected yet</p> : !current ? <p role="status">Loading interview...</p> : current.status===200 && current.application ? <div className="mt-3 space-y-3"><p>Revision {current.application.revision} · {current.application.status}</p><p>Submitted: {new Date(current.application.submitted_at).toLocaleString()}</p>{Object.entries(questions).map(([key,label])=><div key={key}><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap break-words">{current.application.answers[key]}</p></div>)}<p>Applicant declaration: Accepted</p></div> : <p role="status">{current.status===404?"No submitted interview found.":[401,403].includes(current.status)?"Review access denied. Sign in again if required.":"Interview review unavailable."}</p>}</div></details>)}
       </div>
       <div className="mt-6 space-y-4 border-t border-slate-200 pt-5">
         <h3 className="text-lg font-extrabold text-[#173472]">
