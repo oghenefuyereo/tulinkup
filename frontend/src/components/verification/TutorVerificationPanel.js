@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icons";
 import TutorApplicationDraft from "@/components/TutorApplicationDraft";
-import { isTutorBackgroundStatus } from "@/lib/backgroundVerification";
 
 const API = "/api/tutor-verifications";
 
@@ -83,14 +82,11 @@ export function TutorVerificationPanel() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
-  const [backgroundData, setBackgroundData] = useState(null);
-  const [backgroundState, setBackgroundState] = useState("loading");
   const [historyError, setHistoryError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
 
   const startLock = useRef(false);
-  const backgroundVersion = useRef(0);
   const requestVersion = useRef(0);
 
   // Retrieve the authenticated tutor's verification history.
@@ -135,54 +131,30 @@ export function TutorVerificationPanel() {
     }
   }, []);
 
-  const loadBackground = useCallback(async () => {
-    const version = ++backgroundVersion.current;
-    setBackgroundState("loading");
-    try {
-      const response = await fetch(API + "/background", {
-        cache: "no-store", credentials: "same-origin", redirect: "error",
-        signal: AbortSignal.timeout(20000),
-      });
-      const data = await response.json();
-      if (!response.ok || !isTutorBackgroundStatus(data)) throw new Error("Background status unavailable.");
-      if (version !== backgroundVersion.current) return null;
-      setBackgroundData(data);
-      setBackgroundState("ready");
-      return data;
-    } catch {
-      if (version === backgroundVersion.current) {
-        setBackgroundData(null);
-        setBackgroundState("unavailable");
-      }
-      return null;
-    }
-  }, []);
-
   // Load verification history when the page opens.
   useEffect(() => {
     // Schedule the initial request outside the effect body.
     const timer = window.setTimeout(() => {
       loadHistory();
-      loadBackground();
     }, 0);
 
     // Cancel scheduled loading and invalidate stale responses.
     return () => {
       window.clearTimeout(timer);
       requestVersion.current += 1;
-      backgroundVersion.current += 1;
     };
-  }, [loadHistory, loadBackground]);
+  }, [loadHistory]);
 
   const identity = records.find(
     (record) => record.verification_type === "identity"
   );
 
   const approved = identity?.status === "verified";
-  const displayRecords = [
-    ...records.filter(record => record.verification_type === "identity"),
-    ...(backgroundData?.verifications ?? []),
-  ].sort((first, second) => Date.parse(second.submitted_at) - Date.parse(first.submitted_at));
+  const displayRecords = records
+    .filter(record => record.verification_type === "identity")
+    .sort((first, second) =>
+      Date.parse(second.submitted_at) - Date.parse(first.submitted_at)
+    );
 
   // Start verification only through the authenticated API.
   async function startVerification() {
@@ -377,19 +349,18 @@ export function TutorVerificationPanel() {
       <TutorApplicationDraft />
 
       {/* Display actual verification records from the backend. */}
-      <section className="panel p-6" aria-busy={loading || backgroundState === "loading"}>
+      <section className="panel p-6" aria-busy={loading}>
         <h2 className="text-xl font-extrabold">
           Verification history
         </h2>
 
         {historyError && <p role="alert" className="mt-5 text-sm text-red-700">{historyError}</p>}
-        {backgroundState === "unavailable" &&
-          <p role="status" className="mt-5 text-sm text-[#71809a]">Background history is unavailable. Reload the page to retry.</p>}
-        {(loading || backgroundState === "loading") ? (
+
+        {loading ? (
           <p role="status" className="mt-5 text-sm text-[#71809a]">
             Loading verification history...
           </p>
-        ) : !historyError && backgroundState === "ready" && displayRecords.length === 0 ? (
+        ) : !historyError && displayRecords.length === 0 ? (
           <div className="mt-5 rounded-xl bg-[#f7f9fd] p-8 text-center">
             <Icon
               name="book"
@@ -413,9 +384,7 @@ export function TutorVerificationPanel() {
               >
                 <div>
                   <p className="font-bold">
-                    {record.verification_type === "identity"
-                      ? "Identity verification"
-                      : "Background verification (Manual)"}
+                    Identity verification
                   </p>
 
                   <p className="mt-1 text-xs text-[#71809a]">

@@ -69,111 +69,295 @@ export default function TutorApplicationDraft() {
       if (!Number.isSafeInteger(data.application.write_version) || data.application.write_version < 1) throw new Error("Invalid version");
       version.current = data.application.write_version;
       setApplicationStatus(data.application.status);
-      if (submitting) setState("readonly");
+      if (submitting) {
+        setAnswers(keys.map(key => data.application.answers[key] || ""));
+        setDeclared(data.application.declared === true);
+        setState("readonly");
+        setOpen(false);
+      }
       setMessage(submitting ? "Your application has been submitted for administrative review." : "Your application draft has been saved.");
     } catch {
       setState("unavailable");
       setMessage("Request could not be confirmed. Refresh application status to retrieve the latest application before retrying.");
     } finally { lock.current = false; setBusy(false); }
   }
+  const statusLabels = {
+    loading: "Loading",
+    pending: "Pending",
+    draft: "In progress",
+    submitted: "Submitted",
+    under_review: "Under review",
+    information_required: "More information required",
+    resubmitted: "Resubmitted",
+    rejected: "Not accepted",
+    superseded: "Superseded"
+  };
+
+  const submitted = ["submitted", "resubmitted", "under_review"].includes(applicationStatus);
+
+  const statusLabel = state === "unavailable"
+    ? "Unavailable"
+    : statusLabels[applicationStatus] || "Status unavailable";
+
+  const badgeClass = state === "unavailable"
+    ? "bg-slate-100 text-slate-700"
+    : submitted
+      ? "bg-emerald-100 text-emerald-700"
+      : applicationStatus === "rejected"
+        ? "bg-red-100 text-red-700"
+        : "bg-amber-100 text-amber-800";
+
+  function refreshApplication() {
+    setOpen(false);
+    setMessage("");
+    setState("loading");
+    setApplicationStatus("loading");
+    setAttempt(value => value + 1);
+  }
+
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-extrabold text-[#173472]">Tutor application</h2>
-        <span role="status" className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">
-          {state === "unavailable" ? "Unavailable" : ({
-            loading: "Loading",
-            pending: "Pending",
-            draft: "In progress",
-            submitted: "Submitted",
-            under_review: "Under review",
-            information_required: "More information required",
-            resubmitted: "Resubmitted",
-            rejected: "Not accepted",
-            superseded: "Superseded"
-          }[applicationStatus] || "Status unavailable")}
+        <h2 className="text-xl font-extrabold text-[#173472]">
+          Tutor application
+        </h2>
+
+        <span role="status"
+          className={`rounded-full px-3 py-1 text-sm font-semibold ${badgeClass}`}>
+          {statusLabel}
         </span>
       </div>
 
-      <p className="text-sm text-slate-600">
-        Complete a brief interview to help our team understand your teaching experience,
-        qualifications and approach to tutoring.
-      </p>
-
-      <div className="rounded-xl border border-slate-200 p-4">
-        <h3 className="mb-3 font-bold">Application requirements</h3>
-        <ul className="space-y-2 text-sm text-slate-600">
-          {[
-            "Teaching experience and qualifications",
-            "Motivation for becoming a tutor",
-            "Teaching approach",
-            "Professional boundaries",
-            "Student safety",
-            "Applicant declaration"
-          ].map(item => (
-            <li key={item} className="flex items-center gap-3">
-              <span aria-hidden="true" className="font-bold text-[#26469b]">✓</span>
-              {item}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <p className="text-sm text-slate-600">
-        No background check documents are required. Your application
-        will be reviewed by the TuLinkUp administration team.
-      </p>
-
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className="btn-primary disabled:opacity-50"
-          disabled={busy || state === "loading" || state === "unavailable"}
-          aria-expanded={open} aria-controls="tutor-application-interview"
-          onClick={() => setOpen(value => !value)}>
-          {open ? "Close interview" :
-            state === "readonly" ? "View application" :
-            applicationStatus === "draft" ? "Continue application" :
-            "Start tutor application"}
-        </button>
-
-        {state !== "loading" && (
+      {state === "loading" ? (
+        <p role="status" className="text-sm text-slate-600">
+          Loading application status...
+        </p>
+      ) : state === "unavailable" ? (
+        <div className="space-y-3">
+          <p role="status" className="text-sm text-slate-600">
+            Application status is unavailable. Refresh to try again.
+          </p>
+          {message && <p role="status">{message}</p>}
           <button type="button" className="btn-secondary"
-            disabled={busy}
-            onClick={() => {
-              setMessage("");
-              setState("loading");
-              setApplicationStatus("loading");
-              setAttempt(value => value + 1);
-            }}>
+            onClick={refreshApplication}>
             Refresh application status
           </button>
-        )}
-      </div>
-
-      <div id="tutor-application-interview" hidden={!open} className="space-y-5 border-t border-slate-200 pt-5">
-      <p className="text-sm font-bold text-[#26469b]">Step {step + 1} of 6</p>
-      <progress className="h-2 w-full accent-[#26469b]" value={step + 1} max={6} aria-label="Interview progress" />
-      <h2 className="text-2xl font-extrabold text-[#173472]">Brief tutor interview</h2>
-      <p className="text-sm text-slate-600">Help us understand your teaching experience and approach.</p>
-      <p className="text-xs text-slate-500">Provide accurate answers. Do not include identification documents or private information about students.</p>
-      {state === "loading" && <p role="status">Loading saved interview…</p>}
-      {state === "unavailable" && <p role="status">Application storage unavailable. Refresh application status to retry.</p>}
-      {state === "readonly" && <p role="status">This application is read-only.</p>}
-      {message && <p role="status">{message}</p>}
-      {step < 5 ? (
-        <div key={step} className="space-y-2">
-          <label htmlFor="interview-answer" className="block font-bold">{questions[step]}</label>
-          <textarea id="interview-answer" rows={5} disabled={busy || state !== "ready"} maxLength={2000} placeholder="Enter your answer..." className="w-full rounded-xl border border-slate-200 p-3" value={answers[step]} onChange={event => { const value = event.target.value; setAnswers(previous => previous.map((answer, index) => index === step ? value : answer)); }} />
-          <p className="text-xs text-slate-500">{answers[step].length}/2000</p>
         </div>
+      ) : state === "readonly" ? (
+        <>
+          {submitted ? (
+            <>
+              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <span aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xl font-bold text-white">
+                  ✓
+                </span>
+
+                <div>
+                  <h3 className="font-bold text-emerald-800">
+                    Application successfully submitted
+                  </h3>
+                  <p className="mt-1 text-sm text-emerald-700">
+                    The TuLinkUp administration team will review your application.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 border-b border-slate-200 pb-5">
+                <span aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                  ◷
+                </span>
+                <div>
+                  <h3 className="font-bold text-[#173472]">
+                    {applicationStatus === "under_review"
+                      ? "Application under review"
+                      : "Awaiting administrator review"}
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Tutor approval is a separate decision.
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+              Your application status is {statusLabel.toLowerCase()}.
+            </p>
+          )}
+
+          <button type="button"
+            className="btn-secondary w-full"
+            aria-expanded={open}
+            aria-controls="submitted-application"
+            onClick={() => setOpen(value => !value)}>
+            {open ? "Close application" : "View submitted application"}
+          </button>
+
+          {open && (
+            <div id="submitted-application"
+              className="space-y-4 rounded-xl border border-slate-200 p-4">
+              <h3 className="text-lg font-bold text-[#173472]">
+                Submitted answers
+              </h3>
+
+              {questions.map((question, index) => (
+                <div key={keys[index]} className="border-b border-slate-100 pb-4">
+                  <h4 className="font-semibold">{question}</h4>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-600">
+                    {answers[index]}
+                  </p>
+                </div>
+              ))}
+
+              <p className="text-sm font-medium text-slate-700">
+                Applicant declaration: {declared ? "Accepted" : "Not accepted"}
+              </p>
+            </div>
+          )}
+
+          <button type="button"
+            className="text-sm font-semibold text-[#26469b] underline-offset-4 hover:underline"
+            onClick={refreshApplication}>
+            Refresh application status
+          </button>
+        </>
       ) : (
-        <label className="flex items-start gap-3"><input type="checkbox" disabled={busy || state !== "ready"} checked={declared} onChange={event => setDeclared(event.target.checked)} />I confirm that my answers are accurate.</label>
+        <>
+          <p className="text-sm text-slate-600">
+            Complete a brief interview to help our team understand
+            your teaching experience, qualifications and approach to tutoring.
+          </p>
+
+          <div className="rounded-xl border border-slate-200 p-4 sm:p-5">
+            <h3 className="mb-4 font-bold">Application requirements</h3>
+
+            <ul className="space-y-3 text-sm text-slate-600">
+              {[
+                "Teaching experience and qualifications",
+                "Motivation for becoming a tutor",
+                "Teaching approach",
+                "Professional boundaries",
+                "Student safety",
+                "Applicant declaration"
+              ].map(item => (
+                <li key={item} className="flex items-center gap-3">
+                  <span aria-hidden="true"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#26469b] text-xs font-bold text-[#26469b]">
+                    ✓
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="text-sm text-slate-600">
+            No background check documents are required. Your application
+            will be reviewed by the TuLinkUp administration team.
+          </p>
+
+          <button type="button"
+            className="btn-primary w-full disabled:opacity-50"
+            disabled={busy}
+            aria-expanded={open}
+            aria-controls="tutor-application-interview"
+            onClick={() => setOpen(value => !value)}>
+            {open ? "Close interview" :
+              applicationStatus === "draft"
+                ? "Continue application"
+                : "Start tutor application"}
+          </button>
+
+          {message && <p role="status" className="text-sm text-slate-600">{message}</p>}
+
+          {open && (
+            <div id="tutor-application-interview"
+              className="space-y-5 border-t border-slate-200 pt-5">
+
+              <p className="text-sm font-bold text-[#26469b]">
+                Step {step + 1} of 6
+              </p>
+
+              <progress className="h-2 w-full accent-[#26469b]"
+                value={step + 1} max={6}
+                aria-label="Interview progress" />
+
+              <h3 className="text-xl font-extrabold text-[#173472]">
+                Brief tutor interview
+              </h3>
+
+              <p className="text-sm text-slate-600">
+                Provide accurate answers. Do not include identification
+                documents or private information about students.
+              </p>
+
+              {step < 5 ? (
+                <div key={step} className="space-y-2">
+                  <label htmlFor="interview-answer" className="block font-bold">
+                    {questions[step]}
+                  </label>
+
+                  <textarea id="interview-answer" rows={5}
+                    disabled={busy} maxLength={2000}
+                    placeholder="Enter your answer..."
+                    className="w-full rounded-xl border border-slate-200 p-3"
+                    value={answers[step]}
+                    onChange={event => {
+                      const value = event.target.value;
+                      setAnswers(previous => previous.map(
+                        (answer, index) => index === step ? value : answer
+                      ));
+                    }} />
+
+                  <p className="text-xs text-slate-500">
+                    {answers[step].length}/2000
+                  </p>
+                </div>
+              ) : (
+                <label className="flex items-start gap-3">
+                  <input type="checkbox" disabled={busy}
+                    checked={declared}
+                    onChange={event => setDeclared(event.target.checked)} />
+                  I confirm that my answers are accurate.
+                </label>
+              )}
+
+              <button type="button"
+                className="btn-secondary disabled:opacity-50"
+                disabled={busy}
+                onClick={() => void saveDraft(false)}>
+                {busy ? "Saving..." : "Save draft"}
+              </button>
+
+              <div className="flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-4">
+                <button type="button"
+                  className="btn-secondary disabled:opacity-50"
+                  disabled={busy || step === 0}
+                  onClick={() => setStep(previous => Math.max(0, previous - 1))}>
+                  Previous
+                </button>
+
+                {step < 5 ? (
+                  <button type="button"
+                    className="btn-primary disabled:opacity-50"
+                    disabled={busy || !answers[step].trim()}
+                    onClick={() => setStep(previous => Math.min(5, previous + 1))}>
+                    Continue
+                  </button>
+                ) : (
+                  <button type="button"
+                    className="btn-primary disabled:opacity-50"
+                    disabled={busy || !declared || answers.some(answer => !answer.trim())}
+                    onClick={() => void saveDraft(true)}>
+                    {busy ? "Submitting..." : "Submit application"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
-      <button type="button" className="btn-secondary disabled:opacity-50" disabled={busy || state !== "ready"} onClick={() => void saveDraft(false)}>{busy ? "Saving…" : "Save draft"}</button>
-      <div className="flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-4">
-        <button type="button" className="btn-secondary disabled:opacity-50" disabled={busy || step === 0} onClick={() => setStep(previous => Math.max(0, previous - 1))}>Previous</button>
-        {step < 5 ? <button type="button" className="btn-primary disabled:opacity-50" disabled={busy || !answers[step].trim()} onClick={() => setStep(previous => Math.min(5, previous + 1))}>Continue</button> : <button type="button" className="btn-primary disabled:opacity-50" disabled={busy || state !== "ready" || !declared || answers.some(answer => !answer.trim())} onClick={() => void saveDraft(true)}>Submit application</button>}
-      </div>
-    </div>
     </section>
   );
 }
