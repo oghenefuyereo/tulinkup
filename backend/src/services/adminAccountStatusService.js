@@ -46,7 +46,7 @@ function canChangeAccountStatus(previous, next) {
 }
 
 // Validate the administrator's request before accessing the database.
-function validateAccountStatusInput(input) {
+function validateAccountStatusInput(input, internal = false) {
   if (
     !input ||
     typeof input !== "object" ||
@@ -66,6 +66,10 @@ function validateAccountStatusInput(input) {
     "expectedStatus",
     "reason",
   ];
+
+  if (internal) {
+    allowedFields.push("authorization");
+  }
 
   const keys = Reflect.ownKeys(input);
   const data = Object.create(null);
@@ -135,7 +139,7 @@ function validateAccountStatusInput(input) {
 
 // Change the account status and record the decision together.
 async function updateAccountStatus(input, database) {
-  const decision = validateAccountStatusInput(input);
+  const decision = validateAccountStatusInput(input, true);
 
   return withAdminTransaction(
     decision.adminId,

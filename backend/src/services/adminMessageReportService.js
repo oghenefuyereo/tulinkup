@@ -510,6 +510,7 @@ async function updateReportStatus(input, database) {
     "status",
     "expectedStatus",
     "reason",
+    "authorization",
   ];
 
   const data = Object.create(null);

@@ -34,7 +34,7 @@ function approvalError(message, statusCode = 400) {
 }
 
 // Validate the administrator's decision before accessing the database.
-function validateApprovalInput(input) {
+function validateApprovalInput(input, internal = false) {
   if (
     !input ||
     typeof input !== "object" ||
@@ -50,6 +50,10 @@ function validateApprovalInput(input) {
     "expectedStatus",
     "reason",
   ];
+
+  if (internal) {
+    allowedFields.push("authorization");
+  }
 
   const prototype = Object.getPrototypeOf(input);
 
@@ -105,7 +109,7 @@ function validateApprovalInput(input) {
 
 // Update the tutor's approval status and record the administrator's decision.
 async function updateTutorApproval(input, database) {
-  const decision = validateApprovalInput(input);
+  const decision = validateApprovalInput(input, true);
 
   return withAdminTransaction(
     decision.adminId,
