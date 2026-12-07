@@ -25,6 +25,7 @@ const { handleStripeWebhook } = require("./controllers/stripeWebhookController")
 const authRoutes = require("./routes/authRoutes");
 const tutorRoutes = require("./routes/tutorRoutes");
 const tutorVerificationRoutes = require("./routes/tutorVerificationRoutes");
+const tutorApplicationRoutes = require("./routes/tutorApplicationRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const availabilityRoutes = require("./routes/availabilityRoutes");
@@ -136,6 +137,7 @@ app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.use("/api/tutors", tutorRoutes);
 app.use("/api/tutor-verifications", tutorVerificationRoutes);
+app.use("/api/tutor-applications", tutorApplicationRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/availability", availabilityRoutes);
@@ -166,7 +168,8 @@ app.use((req, res) => {
 
 // Handle errors so the server does not return unnecessary details to users.
 app.use((error, req, res, next) => {
-  console.error("API error:", error);
+  // Body parsing errors can carry the raw request, including credentials.
+  console.error("API request failed.");
 
   // Delegate errors when a response has already started.
   if (res.headersSent) {
@@ -320,7 +323,26 @@ server.on("error", () => {
 });
 
 // Start the shared HTTP and Socket.IO server.
-server.listen(PORT, () => {
+async function start() {
+  const { rows: [schema] } = await pool.query(`
+    SELECT to_regclass('public.admin_access') IS NOT NULL
+      AND to_regclass('public.revoked_auth_sessions') IS NOT NULL
+      AND to_regclass('public.admin_mfa_sessions') IS NOT NULL
+      AND to_regprocedure('public.effective_administrator_permissions(bigint)') IS NOT NULL
+      AND to_regclass('public.account_email_limits') IS NOT NULL
+      AND to_regprocedure('public.set_administrator_permissions(bigint,integer,text,bigint,integer,text[])') IS NOT NULL
+      AS ready
+  `);
+  if (!schema.ready) throw new Error("Required authentication migrations are missing.");
+  if (shuttingDown) return;
+  if (require("./services/adminManagementService").invitationsEnabled()) {
+    server.listen(PORT, "127.0.0.1", startWorkers);
+  } else {
+    server.listen(PORT, startWorkers);
+  }
+}
+
+function startWorkers() {
   if (shuttingDown) {
     return;
   }
@@ -351,6 +373,11 @@ server.listen(PORT, () => {
   } else {
     console.log("Didit background worker disabled.");
   }
+}
+
+void start().catch(() => {
+  console.error("TuLinkUp API startup requires a reachable database with the RBAC security migrations.");
+  void shutdown("schema_startup_error", 1);
 });
 
 server.on("close", () => {

@@ -6,6 +6,18 @@ export const adminNavigation = [
     href: "/dashboard/admin",
   },
   {
+    id: "administrators",
+    label: "Administrators",
+    href: "/dashboard/admin/administrators",
+    permission: "super_admin",
+  },
+  {
+    id: "security",
+    label: "Account security",
+    href: "/dashboard/admin/security",
+    permission: "admin_security",
+  },
+  {
     id: "user-management",
     label: "User management",
     children: [
@@ -13,21 +25,25 @@ export const adminNavigation = [
         id: "tutor-approvals",
         label: "Tutor approvals",
         href: "/dashboard/admin/tutor-approvals",
+        permission: "tutors.read",
       },
       {
         id: "users",
         label: "All users",
         href: "/dashboard/admin/users",
+        permission: "users.read",
       },
       {
         id: "students",
         label: "Students",
         href: "/dashboard/admin/students",
+        permission: "users.read",
       },
       {
         id: "tutors",
         label: "Tutors",
         href: "/dashboard/admin/tutors",
+        permission: "tutors.read",
       },
     ],
   },
@@ -39,11 +55,13 @@ export const adminNavigation = [
         id: "bookings",
         label: "Bookings",
         href: "/dashboard/admin/bookings",
+        permission: "bookings.read",
       },
       {
         id: "group-classes",
         label: "Group classes",
         href: "/dashboard/admin/group-classes",
+        permission: "classes.read",
       },
     ],
   },
@@ -55,16 +73,25 @@ export const adminNavigation = [
         id: "message-reports",
         label: "Message reports",
         href: "/dashboard/admin/message-reports",
+        permission: "reports.read",
+      },
+      {
+        id: "background-verifications",
+        label: "Background verification",
+        href: "/dashboard/admin/background-verifications",
+        permission: "verification.read",
       },
       {
         id: "audit-logs",
         label: "Audit logs",
         href: "/dashboard/admin/audit-logs",
+        permission: "audit.read",
       },
       {
         id: "settings",
         label: "Settings",
         href: "/dashboard/admin/settings",
+        permission: "settings.read",
       },
     ],
   },
@@ -92,4 +119,29 @@ export function flattenNavigation(items, depth = 0) {
       ...flattenNavigation(children, depth + 1),
     ];
   });
+}
+
+export function allowedAdminNavigation(access, items = adminNavigation) {
+  return items.flatMap(item => {
+    if (item.children) {
+      const children = allowedAdminNavigation(access, item.children);
+      return children.length ? [{ ...item, children }] : [];
+    }
+    return canUseAdminPermission(access, item.permission) ? [item] : [];
+  });
+}
+
+export function canUseAdminPermission(access, permission) {
+  if (permission === "admin_security") return ["admin", "super_admin"].includes(access?.tier);
+  if (permission === "tutors.read" && access?.permissions?.includes("users.read")) return true;
+  return !permission || access?.tier === "super_admin" ||
+    (permission !== "super_admin" && access?.permissions?.includes(permission));
+}
+
+export function canVisitAdminPage(access, pathname) {
+  if (pathname === "/dashboard/admin") return true;
+  const page = flattenNavigation(adminNavigation).find(item =>
+    item.permission && (pathname === item.href || pathname.startsWith(item.href + "/"))
+  );
+  return Boolean(page && canUseAdminPermission(access, page.permission));
 }

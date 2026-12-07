@@ -88,7 +88,7 @@ function availableActions(user) {
 }
 
 // Share account management across the administrator listing pages.
-export default function AdminUserManagement({ mode = "users" }) {
+export default function AdminUserManagement({ mode = "users", canChangeStatus = false }) {
   const isStudentPage = mode === "students";
   const isTutorPage = mode === "tutors";
   const isSpecializedPage = isStudentPage || isTutorPage;
@@ -592,7 +592,7 @@ export default function AdminUserManagement({ mode = "users" }) {
 
                     <td className="p-4">
                       <div className="flex flex-wrap gap-2">
-                        {availableActions(user).map(nextStatus => (
+                        {(canChangeStatus ? availableActions(user) : []).map(nextStatus => (
                           <button
                             key={nextStatus}
                             type="button"
@@ -609,7 +609,7 @@ export default function AdminUserManagement({ mode = "users" }) {
                           </button>
                         ))}
 
-                        {availableActions(user).length === 0 && (
+                        {(!canChangeStatus || availableActions(user).length === 0) && (
                           <span className="text-xs text-slate-500">
                             {user.role === "admin" ? "Protected account" : "Not available"}
                           </span>

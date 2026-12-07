@@ -4,6 +4,9 @@ const { randomUUID } = require("node:crypto");
 
 // Define the actions supported by the administrator audit log.
 const ACTION_TARGETS = Object.freeze({
+  TUTOR_BACKGROUND_REVIEWED: "tutor_verification",
+  TUTOR_IDENTITY_REVIEWED: "tutor_verification",
+  TUTOR_PROFILE_VIEWED: "tutor_profile",
   TUTOR_APPROVED: "tutor_profile",
   TUTOR_REJECTED: "tutor_profile",
   ACCOUNT_SUSPENDED: "user",
@@ -231,6 +234,11 @@ const SETTINGS_VALIDATORS = Object.freeze({
 
 function getSnapshotValidators(targetType) {
   switch (targetType) {
+    case "tutor_verification":
+      return { status: value => validateEnum(value, [
+        "pending", "under_review", "verified", "rejected",
+        "requires_resubmission", "expired", "revoked"
+      ]) };
     case "tutor_profile":
       return {
         approval_status: value =>
@@ -311,6 +319,21 @@ function validateChanges(action, previousValues, newValues) {
 
   // Viewing confidential content is an access event,
   // not a report status mutation.
+  if (action === "TUTOR_IDENTITY_REVIEWED" || action === "TUTOR_BACKGROUND_REVIEWED") {
+    if (previousKeys.length !== 1 || previousKeys[0] !== "status" ||
+        previousValues.status !== newValues.status) {
+      throw validationError("Invalid identity access audit.");
+    }
+    return;
+  }
+  if (action === "TUTOR_PROFILE_VIEWED") {
+    if (previousKeys.length !== 1 || previousKeys[0] !== "approval_status" ||
+        previousValues.approval_status !== newValues.approval_status) {
+      throw validationError("Invalid tutor profile access audit.");
+    }
+    return;
+  }
+
   if (action === "MESSAGE_REPORT_VIEWED") {
     if (
       previousKeys.length !== 1 ||

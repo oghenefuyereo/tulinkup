@@ -4,6 +4,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { createHmac, randomUUID } = require("node:crypto");
 
 process.env.JWT_SECRET = "synthetic-verification-test-secret";
 process.env.DIDIT_ENABLED = "false";
@@ -20,7 +21,7 @@ const accounts = {
   "9002": { id: "9002", role: "tutor", account_status: "active", session_version: 0 },
   "9003": { id: "9003", role: "student", account_status: "active", session_version: 0 },
   "9004": { id: "9004", role: "tutor", account_status: "suspended", session_version: 0 },
-  "9005": { id: "9005", role: "admin", account_status: "active", session_version: 0 },
+  "9005": { id: "9005", role: "admin", admin_tier: "super_admin", email_verified_at: "2026-01-01", account_status: "active", session_version: 0 },
 };
 
 const record = {
@@ -49,6 +50,7 @@ function mockModule(path, exports) {
 
 mockModule("../src/config/db", {
   async query(sql, params) {
+    if (sql.trimStart().startsWith("UPDATE public.admin_mfa_sessions")) return { rowCount: 1 };
     const account = accounts[String(params[0])];
     return { rows: account ? [account] : [] };
   },
@@ -168,9 +170,9 @@ after(async () => {
 
 function token(userId, role = "tutor", sessionVersion) {
   return jwt.sign(
-    { userId, role, sessionVersion },
-    process.env.JWT_SECRET,
-    { algorithm: "HS256", expiresIn: "5m" }
+    { userId, role, sessionVersion: role === "admin" ? sessionVersion ?? 0 : sessionVersion },
+    role === "admin" ? createHmac("sha256", process.env.JWT_SECRET).update("tulinkup:admin-mfa-session:v2").digest() : process.env.JWT_SECRET,
+    { algorithm: "HS256", expiresIn: "5m", jwtid: randomUUID() }
   );
 }
 

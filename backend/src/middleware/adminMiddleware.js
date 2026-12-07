@@ -1,17 +1,21 @@
+"use strict";
 
-// Check whether the logged-in user has administrator access.
-function requireAdmin(req, res, next) {
-  // Block access if the user is not logged in or is not an administrator.
-  if (!req.user || req.user.role !== "admin") {
-    return res.status(403).json({
-      success: false,
-      error: "Administrator access required.",
-    });
-  }
+const { hasAdminPermission } = require("../services/adminPermissions");
 
-  // Allow the request to continue if the user is an administrator.
-  next();
+function denied(res) {
+  return res.status(403).json({ success: false, error: "Administrator access required." });
 }
 
-// Export the middleware so it can protect administrator routes.
-module.exports = { requireAdmin };
+function requireAdmin(req, res, next) {
+  return req.user?.role === "admin" && req.user.adminAccess ? next() : denied(res);
+}
+
+function requirePermission(...permissions) {
+  return (req, res, next) => permissions.some(permission => hasAdminPermission(req.user, permission)) ? next() : denied(res);
+}
+
+function requireSuperAdmin(req, res, next) {
+  return req.user?.role === "admin" && req.user.adminAccess?.tier === "super_admin" ? next() : denied(res);
+}
+
+module.exports = { requireAdmin, requirePermission, requireSuperAdmin };

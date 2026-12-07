@@ -172,6 +172,7 @@ async function proxyVerification(request, context) {
       "VERIFICATION_ALREADY_PROCESSING",
       "VERIFICATION_RECONCILIATION_REQUIRED",
       "VERIFICATION_COMMIT_UNCERTAIN",
+      "BACKGROUND_SANDBOX_DISABLED",
     ]);
 
     if (!response.ok) {
@@ -180,7 +181,7 @@ async function proxyVerification(request, context) {
         401: "Please log in to continue.",
         403: "Administrator access required.",
         404: "Verification not found.",
-        409: "Verification is already being processed.",
+        409: "Review status changed or the action is no longer available.",
         429: "Too many requests. Please try again later.",
         503: "Verification temporarily unavailable.",
       };

@@ -1,9 +1,16 @@
 
 // Import NextResponse to send responses from the Next.js API.
 import { NextResponse } from "next/server";
+import { isJsonAuthRequest, isSameOriginAuthRequest } from "@/lib/authMutationSecurity";
+
+function reply(data, status = 200) {
+  return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+}
 
 // Handle login requests sent from the frontend.
 export async function POST(request) {
+  if (!isSameOriginAuthRequest(request)) return reply({ error: "Request not allowed." }, 403);
+  if (!isJsonAuthRequest(request)) return reply({ error: "JSON request required." }, 415);
   try {
     // Read the login information submitted by the user.
     const body = await request.json();
@@ -23,9 +30,9 @@ export async function POST(request) {
     // Validate login details
     // Make sure the user provides a valid email and password.
     if (!email.trim() || !password) {
-      return NextResponse.json(
+      return reply(
         { error: "Enter a valid email and password." },
-        { status: 400 }
+        400
       );
     }
 
@@ -39,7 +46,7 @@ export async function POST(request) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ email, password }),
-        cache: "no-store"
+        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000)
       }
     );
 
@@ -49,25 +56,35 @@ export async function POST(request) {
     // Handle unsuccessful login
     // Show an appropriate error if the login attempt fails.
     if (!response.ok) {
-      return NextResponse.json(
+      return reply(
         {
           error:
             response.status === 401
               ? "Email or password is incorrect."
               : data.message || "Unable to sign in."
         },
-        { status: response.status }
+        response.status
       );
     }
 
+    if (data.mfaRequired === true && typeof data.pendingToken === "string") {
+      const pending = reply({ mfaRequired: true }, 202);
+      pending.cookies.delete("tulinkup_token");
+      pending.cookies.set("tulinkup_admin_pending", data.pendingToken, {
+        httpOnly: true, secure: process.env.NODE_ENV === "production",
+        sameSite: "strict", path: "/api/auth/admin-mfa", maxAge: 300,
+      });
+      return pending;
+    }
+
     // Make sure the backend returned a token and user information.
-    if (!data.token || !data.user) {
+    if (!data.token || !data.user || data.user.role === "admin") {
       throw new Error("Invalid backend login response");
     }
 
     // Preserve Figma Make frontend response format
     // Return the user's name and role in the expected format.
-    const result = NextResponse.json({
+    const result = reply({
       user: {
         fullName: data.user.full_name,
         role: data.user.role,
@@ -85,17 +102,22 @@ export async function POST(request) {
       maxAge: 60 * 60
     });
 
+    result.cookies.set("tulinkup_admin_pending", "", {
+      httpOnly: true, secure: process.env.NODE_ENV === "production",
+      sameSite: "strict", path: "/api/auth/admin-mfa", maxAge: 0,
+    });
+
     // Send the successful login response to the frontend.
     return result;
 
-  } catch (error) {
+  } catch {
     // Log unexpected errors that happen during the login process.
-    console.error("TuLinkUp login error:", error);
+    console.error("TuLinkUp login failed.");
 
     // Return an error if the login service cannot complete the request.
-    return NextResponse.json(
+    return reply(
       { error: "Login service is temporarily unavailable." },
-      { status: 500 }
+      500
     );
   }
 }

@@ -1,5 +1,7 @@
 "use strict";
 
+const { verifyAdminActor } = require("./adminPermissions");
+
 const {
   validateAdminId,
   withAdminTransaction,
@@ -138,6 +140,7 @@ async function updateAccountStatus(input, database) {
   return withAdminTransaction(
     decision.adminId,
     async (client, adminId) => {
+      await verifyAdminActor(client, input.authorization, "users.status");
       // Lock the account before checking its current status.
       const result = await client.query(
         `SELECT id, role, account_status

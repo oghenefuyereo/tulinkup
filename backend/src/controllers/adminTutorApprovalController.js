@@ -119,6 +119,7 @@ async function changeTutorApproval(req, res) {
     // Use the authenticated administrator rather than a supplied ID.
     const approval = await updateTutorApproval({
       adminId: req.user.userId,
+      authorization: req.user,
       profileId: req.params.profileId,
       status: data.status,
       expectedStatus: data.expectedStatus,

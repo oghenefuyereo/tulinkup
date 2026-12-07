@@ -3,6 +3,7 @@
 const express = require("express");
 
 // Import the middleware that checks whether a user is logged in.
+const { requirePermission } = require("../middleware/adminMiddleware");
 const { protect } = require("../middleware/authMiddleware");
 
 // Import the functions that handle tutor reviews.
@@ -26,7 +27,7 @@ router.post("/", protect, createReview);
 router.put("/:id", protect, updateReview);
 
 // Protected route to allow administrators to delete reviews.
-router.delete("/:id", protect, deleteReview);
+router.delete("/:id", protect, requirePermission("reviews.delete"), deleteReview);
 
 // Export the router so it can be used in the main server.
 module.exports = router;

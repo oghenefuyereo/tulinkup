@@ -1,0 +1,42 @@
+"use strict";
+const express = require("express");
+const { protect } = require("../middleware/authMiddleware");
+const service = require("../services/tutorApplicationService");
+const router = express.Router();
+router.use((req,res,next)=>{res.set("Cache-Control","private, no-store");next();});
+router.use(protect);
+router.use((req,res,next)=>{
+  if(req.user?.role !== "tutor" || !req.user.userId) return res.status(403).json({success:false,message:"Tutor access required."});
+  if(Object.keys(req.query).length) return res.status(400).json({success:false,message:"Unexpected query parameters."});
+  // Keep the new workflow disabled until isolated integration validation.
+  if(process.env.TUTOR_APPLICATION_SANDBOX_ENABLED !== "true") return res.status(503).json({success:false,message:"Application preview unavailable."});
+  next();
+});
+function handler(operation,write=false){
+  return async(req,res)=>{
+    if(write && !req.is("application/json")) return res.status(415).json({success:false,message:"JSON required."});
+    try {
+      const application=write ? await operation(req.user.userId,req.body) : await operation(req.user.userId);
+      return res.json({success:true,application});
+    } catch(error){
+      const messages={400:"Invalid application answers.",403:"Tutor access required.",409:"Application changed. Refresh before continuing.",503:"Application unavailable. Refresh before retrying."};
+      const status=Object.hasOwn(messages,error?.statusCode)?Number(error.statusCode):503;
+      return res.status(status).json({success:false,message:messages[status]});
+    }
+  };
+}
+router.get("/me",handler(service.getMyApplication));
+router.put("/draft",handler(service.saveApplicationDraft,true));
+router.post("/submit",handler(service.submitApplication,true));
+const { getMyApplicationFeedback } = require("../services/tutorApplicationFeedbackService");
+router.get("/me/feedback", async (req, res) => {
+  try {
+    const feedback = await getMyApplicationFeedback(req.user.userId);
+    return res.json({ success: true, feedback });
+  } catch (error) {
+    const status = error?.statusCode === 403 ? 403 : 503;
+    return res.status(status).json({ success: false, message:
+      status === 403 ? "Tutor access required." : "Application feedback unavailable." });
+  }
+});
+module.exports=router;

@@ -1,16 +1,14 @@
 import Link from "next/link";
 
 import {
-  adminNavigation,
+  allowedAdminNavigation,
   flattenNavigation,
 } from "@/lib/adminNavigation";
 
-// Process the nested menu using recursion.
-const navigationItems = flattenNavigation(adminNavigation);
-
 
 // Keep administrator navigation separate from student and tutor dashboards.
-export function AdminDashboardShell({ name, children, activePage = "overview" }) {
+export function AdminDashboardShell({ name, children, access, activePage = "overview" }) {
+  const navigationItems = flattenNavigation(allowedAdminNavigation(access));
   return (
     <div className="min-h-screen bg-[#f7f9fd]">
       <div className="page-wrap grid gap-6 py-8 lg:grid-cols-[240px_minmax(0,1fr)]">
@@ -66,12 +64,6 @@ export function AdminDashboardShell({ name, children, activePage = "overview" })
                   </Link>
                 );
               })}
-              <Link href="/dashboard/admin/background-verifications"
-                aria-current={activePage === "background-verifications" ? "page" : undefined}
-                className={"block rounded-xl px-4 py-3 font-bold text-white " +
-                  (activePage === "background-verifications" ? "bg-[#26469b]" : "")}>
-                Background verification
-              </Link>
             </nav>
 
           </div>

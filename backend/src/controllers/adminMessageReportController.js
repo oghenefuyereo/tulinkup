@@ -229,7 +229,9 @@ async function getAdminMessageReportById(req, res) {
   try {
     const result = await getReportDetails(
       req.user.userId,
-      req.params.id
+      req.params.id,
+      undefined,
+      req.user
     );
 
     return res.status(200).json({
@@ -262,6 +264,7 @@ async function changeAdminMessageReportStatus(req, res) {
 
     const decision = await updateReportStatus({
       adminId: req.user.userId,
+      authorization: req.user,
       reportId: req.params.id,
       status: data.status,
       expectedStatus: data.expectedStatus,

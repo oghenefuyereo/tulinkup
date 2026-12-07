@@ -26,11 +26,11 @@ function failure(message, status, code) {
 
 // Restrict forwarding to the implemented verification endpoints.
 function allowedMethod(endpoint) {
-  if (endpoint === "") {
+  if (endpoint === "" || endpoint === "background") {
     return "GET";
   }
 
-  if (["identity/start", "background/manual/start", "background/certn/start"].includes(endpoint)) {
+  if (["identity/start", "background/manual/start"].includes(endpoint)) {
     return "POST";
   }
 
@@ -185,6 +185,7 @@ async function proxyVerification(request, context) {
       "VERIFICATION_ALREADY_PROCESSING",
       "VERIFICATION_RECONCILIATION_REQUIRED",
       "VERIFICATION_COMMIT_UNCERTAIN",
+      "BACKGROUND_SANDBOX_DISABLED",
     ]);
 
     if (!response.ok) {
