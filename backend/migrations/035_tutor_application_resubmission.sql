@@ -77,17 +77,17 @@ WITH CHECK (
     AND EXISTS (
         SELECT 1
         FROM public.tutor_application_information_requests r
-        WHERE r.application_id = id
+        WHERE r.application_id = tutor_applications.id
     )
     AND EXISTS (
         SELECT 1
         FROM public.tutor_application_events e
         JOIN public.users u ON u.id = e.actor_user_id
-        WHERE e.application_id = id
+        WHERE e.application_id = tutor_applications.id
           AND e.event_type = 'superseded'
           AND u.role = 'admin'
           AND u.account_status = 'active'
-          AND u.id <> tutor_user_id
+          AND u.id <> tutor_applications.tutor_user_id
     )
 );
 

@@ -14,7 +14,7 @@ async function readApplication(actor, applicationId, database, byTutor) {
     await verifyAdminActor(client, actor, "tutors.read");
     await verifyAdminActor(client, actor, "verification.read");
     const result = await client.query(`SELECT id, tutor_user_id, revision, status, questionnaire_version, answers, declared, environment, submitted_at, write_version
-      FROM public.tutor_applications WHERE ${byTutor ? 'tutor_user_id' : 'id'}=$1 AND environment='test' AND status <> 'draft' AND submitted_at IS NOT NULL ORDER BY revision DESC LIMIT 1`, [applicationId]);
+      FROM public.tutor_applications WHERE ${byTutor ? 'tutor_user_id' : 'id'}=$1 AND environment='live' AND status <> 'draft' AND submitted_at IS NOT NULL ORDER BY revision DESC LIMIT 1`, [applicationId]);
     if (result.rowCount !== 1) throw error("Application not found.",404);
     const row = result.rows[0];
     await client.query("INSERT INTO public.tutor_application_events (application_id, actor_user_id, event_type) VALUES ($1,$2,'review_accessed')", [row.id, actor.userId]);

@@ -9,14 +9,14 @@ function validateNote(body) {
   return field.value.trim();
 }
 async function addPrivateNote(actor, applicationId, body, database) {
-  if (process.env.TUTOR_APPLICATION_SANDBOX_ENABLED !== "true") throw fail("Screening unavailable.",503);
+  if (process.env.TUTOR_APPLICATION_LIVE_ENABLED !== "true") throw fail("Screening unavailable.",503);
   const adminId = validateAdminId(actor?.userId);
   const id = validateAdminId(applicationId);
   const note = validateNote(body);
   return withAdminTransaction(adminId, async (client) => {
     for (const permission of ["tutors.read","verification.read","verification.review"]) await verifyAdminActor(client, actor, permission);
     const result = await client.query(`SELECT id FROM public.tutor_applications
-      WHERE id=$1 AND environment='test' AND submitted_at IS NOT NULL
+      WHERE id=$1 AND environment='live' AND submitted_at IS NOT NULL
       AND status IN ('submitted','under_review','resubmitted') AND tutor_user_id <> $2
       FOR SHARE`, [id,adminId]);
     if (result.rowCount !== 1) throw fail("Reviewable application not found.",404);

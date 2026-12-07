@@ -9,7 +9,7 @@ async function getMyApplicationFeedback(
   database
 ) {
   if (
-    process.env.TUTOR_APPLICATION_SANDBOX_ENABLED
+    process.env.TUTOR_APPLICATION_LIVE_ENABLED
       !== "true"
   ) {
     throw Object.assign(
@@ -33,14 +33,14 @@ async function getMyApplicationFeedback(
          JOIN public.tutor_application_information_requests r
            ON r.application_id = a.id
          WHERE a.tutor_user_id = $1
-           AND a.environment = 'test'
+           AND a.environment = 'live'
            AND a.status = 'information_required'
            AND a.submitted_at IS NOT NULL
            AND a.revision = (
              SELECT MAX(latest.revision)
              FROM public.tutor_applications latest
              WHERE latest.tutor_user_id = $1
-               AND latest.environment = 'test'
+               AND latest.environment = 'live'
            )
          LIMIT 1`,
         [id]

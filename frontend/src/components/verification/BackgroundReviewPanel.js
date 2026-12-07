@@ -103,7 +103,7 @@ export default function BackgroundReviewPanel() {
                   <h2 className="font-bold">{record.tutor_name} · Request #{record.id}</h2>
                   <span className="rounded-full bg-[#edf1fa] px-3 py-1 text-xs font-bold text-[#26469b]">{backgroundStatusLabel(record.status)}</span>
                 </div>
-                <p className="mt-2 text-sm text-[#71809a]">"Manual — built-in sample document" · Sandbox</p>
+                <p className="mt-2 text-sm text-[#71809a]">&quot;Manual — built-in sample document&quot; · Sandbox</p>
                 <p className="mt-2 text-sm text-[#71809a]">Submitted {new Date(record.submitted_at).toLocaleString()}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {canUseAdminPermission(user.adminAccess, "verification.review") && actions.map(([action, label]) => <button key={action} type="button"

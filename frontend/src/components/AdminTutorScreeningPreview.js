@@ -1,5 +1,4 @@
 "use client";
-import AdminTutorInformationRequest from "./AdminTutorInformationRequest";
 import AdminTutorPrivateNotes from "./AdminTutorPrivateNotes";
 import AdminTutorBackgroundReview from "./AdminTutorBackgroundReview";
 import AdminTutorIdentityReview from "./AdminTutorIdentityReview";
@@ -23,20 +22,20 @@ export default function AdminTutorScreeningPreview({ tutor, onClose, canRequestI
   },[tutor.id]);
   const current=result?.id===tutor.id?result:null;
   const questions={experience:"Experience and qualifications",motivation:"Why do you want to teach on TuLinkUp?",teachingApproach:"Teaching approach",professionalBoundaries:"Professional boundaries",safeguarding:"Safeguarding"};
-  const sections = ["Professional profile", "Brief tutor interview", "Didit identity verification", "Manual background verification", "Private review notes and history"];
+  const sections = ["Professional profile", "Brief tutor interview", "Didit identity verification", "Historical background verification", "Private review notes and history"];
   return (
     <section className="panel mt-6 p-6" aria-labelledby="screening-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="screening-title" className="text-xl font-extrabold text-[#173472]">Review application: {tutor.fullName}</h2>
         <button type="button" className="btn-secondary" onClick={onClose}>Close review</button>
       </div>
-      <p className="mt-3 text-sm text-slate-600">Sandbox screening review. Other screening records are not connected yet.</p>
+      <p className="mt-3 text-sm text-slate-600">Review the tutor&apos;s professional profile, submitted interview and independent verification records.</p>
       <div className="mt-5 grid gap-3">
-        {sections.map(section => <section key={section} className="rounded-xl border border-slate-200 p-4"><h3 className="font-bold">{section}</h3>{section==="Didit identity verification" ? <AdminTutorIdentityReview tutorId={tutor.id}/> : section==="Manual background verification" ? <AdminTutorBackgroundReview tutorId={tutor.id}/> : section==="Private review notes and history" ? <AdminTutorPrivateNotes key={current?.application?.id||tutor.id} application={current?.application}/> : section==="Professional profile" ? <AdminTutorProfessionalProfile tutorId={tutor.id}/> : section!=="Brief tutor interview" ? <p className="mt-1 text-sm text-slate-500">Not connected yet</p> : !current ? <p role="status">Loading interview...</p> : current.status===200 && current.application ? <div className="mt-3 space-y-3"><p>Sandbox · Revision {current.application.revision} · {current.application.status}</p><p>Submitted: {new Date(current.application.submitted_at).toLocaleString()}</p>{Object.entries(questions).map(([key,label])=><div key={key}><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap break-words">{current.application.answers[key]}</p></div>)}<p>Applicant declaration: Accepted</p></div> : <p role="status">{current.status===404?"No submitted interview found.":[401,403].includes(current.status)?"Review access denied. Sign in again if required.":"Interview review unavailable."}</p>}</section>)}
+        {sections.map(section => <section key={section} className="rounded-xl border border-slate-200 p-4"><h3 className="font-bold">{section}</h3>{section==="Didit identity verification" ? <AdminTutorIdentityReview tutorId={tutor.id}/> : section==="Historical background verification" ? <AdminTutorBackgroundReview tutorId={tutor.id}/> : section==="Private review notes and history" ? <AdminTutorPrivateNotes key={current?.application?.id||tutor.id} application={current?.application}/> : section==="Professional profile" ? <AdminTutorProfessionalProfile tutorId={tutor.id}/> : section!=="Brief tutor interview" ? <p className="mt-1 text-sm text-slate-500">Not connected yet</p> : !current ? <p role="status">Loading interview...</p> : current.status===200 && current.application ? <div className="mt-3 space-y-3"><p>Revision {current.application.revision} · {current.application.status}</p><p>Submitted: {new Date(current.application.submitted_at).toLocaleString()}</p>{Object.entries(questions).map(([key,label])=><div key={key}><h4 className="font-semibold">{label}</h4><p className="whitespace-pre-wrap break-words">{current.application.answers[key]}</p></div>)}<p>Applicant declaration: Accepted</p></div> : <p role="status">{current.status===404?"No submitted interview found.":[401,403].includes(current.status)?"Review access denied. Sign in again if required.":"Interview review unavailable."}</p>}</section>)}
       </div>
-      <p className="mt-5 text-sm text-slate-600">Screening decisions are unavailable until the backend requirements are enforced.</p>
+      <p className="mt-5 text-sm text-slate-600">Application submission does not automatically grant tutor approval. Final tutor approval is managed separately.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        {canRequestInformation && <AdminTutorInformationRequest key={current?.application?.id || tutor.id} application={current?.application} onClose={onClose}/>}
+        {canRequestInformation && <p className="text-sm text-slate-500">Additional information requests are not available yet.</p>}
         {["Reject application", "Approve tutor"].map(label => <button key={label} type="button" disabled className="btn-secondary opacity-50">{label}</button>)}
       </div>
     </section>

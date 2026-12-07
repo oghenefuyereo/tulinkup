@@ -2,7 +2,7 @@
 const { readSubmittedApplication, readLatestTutorApplication } = require("../services/adminTutorApplicationService");
 async function getSubmittedApplication(req,res) {
   res.set("Cache-Control", "private, no-store");
-  if (process.env.TUTOR_APPLICATION_SANDBOX_ENABLED !== "true") return res.status(503).json({success:false,message:"Application review unavailable."});
+  if (process.env.TUTOR_APPLICATION_LIVE_ENABLED !== "true") return res.status(503).json({success:false,message:"Application review unavailable."});
   if (Object.keys(req.query || {}).length) return res.status(400).json({success:false,message:"Unexpected query parameters."});
   try {
     const application = await (req.params.tutorUserId !== undefined ? readLatestTutorApplication(req.user, req.params.tutorUserId) : readSubmittedApplication(req.user, req.params.applicationId));
