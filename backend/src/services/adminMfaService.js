@@ -154,10 +154,9 @@ async function advanceVersion(client, user) {
 }
 
 async function finishEnrollment(client, user, challenge, result) {
-  const { credential, credentialDeviceType, credentialBackedUp } = result.registrationInfo;
-  if (user.tier === "super_admin" && (credentialDeviceType !== "singleDevice" || credentialBackedUp)) {
-    return invalid();
-  }
+  // Accept verified device-bound and synchronized passkeys.
+  // Super Admins must still enroll two distinct credentials.
+  const { credential } = result.registrationInfo;
   if (challenge.candidates.some(candidate => candidate.id === credential.id) ||
       (await credentials(client, user)).some(entry => entry.credential_id === credential.id)) return invalid();
   const live = await client.query("SELECT 1 FROM public.admin_mfa_challenges WHERE digest = $1 AND expires_at > clock_timestamp()", [challenge.digest]);

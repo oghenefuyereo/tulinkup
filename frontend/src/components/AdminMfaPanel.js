@@ -97,7 +97,7 @@ export default function AdminMfaPanel({ security = false }) {
         <button type="button" className="btn-primary" disabled={busy || !status} onClick={regenerate}>Regenerate recovery codes</button>
       ) : (
         <div className="space-y-3">
-          <p>Use a passkey or security key to continue. Operator approval is required for first enrollment or recovery. Super Admins need two separate security keys.</p>
+          <p>Use a passkey or security key to continue. Operator approval is required for first enrollment or recovery. Super Admins need two distinct passkeys or security keys.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={verify}>Use authenticator</button>
           <button type="button" className="btn-secondary" disabled={busy} onClick={() => setRecovery(!recovery)}>Use a recovery code</button>
           {recovery && <form method="post" onSubmit={recover}>

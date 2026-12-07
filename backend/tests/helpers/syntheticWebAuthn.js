@@ -8,7 +8,8 @@ const { isoCBOR } = require("@simplewebauthn/server/helpers");
 const sha = value => createHash("sha256").update(value).digest();
 const b64 = value => Buffer.from(value).toString("base64url");
 
-function authenticator(origin, rpID) {
+function authenticator(origin, rpID, { synced = false } = {}) {
+  const backupFlags = synced ? 0x18 : 0;
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = publicKey.export({ format: "jwk" });
   const id = randomBytes(32);
@@ -28,7 +29,7 @@ function authenticator(origin, rpID) {
   }));
   return {
     register(options) {
-      const authData = Buffer.concat([header(0x45, 0), Buffer.alloc(16), Buffer.from([0, id.length]), id, key]);
+      const authData = Buffer.concat([header(0x45 | backupFlags, 0), Buffer.alloc(16), Buffer.from([0, id.length]), id, key]);
       const attestation = isoCBOR.encode(new Map([["fmt", "none"], ["attStmt", new Map()], ["authData", authData]]));
       return {
         id: b64(id), rawId: b64(id), type: "public-key", clientExtensionResults: {},
@@ -37,7 +38,7 @@ function authenticator(origin, rpID) {
     },
     assert(options, { site = origin, previous = false } = {}) {
       if (!previous) counter++;
-      const authData = header(0x05, counter);
+      const authData = header(0x05 | backupFlags, counter);
       const client = clientData("webauthn.get", options, site);
       const signature = sign("sha256", Buffer.concat([authData, sha(client)]), privateKey);
       return {

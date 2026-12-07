@@ -111,10 +111,10 @@ test("administrator MFA, recovery and bound action approval on PostgreSQL", {
   }
 
   const key = authenticator(origin, rp);
-  const backup = authenticator(origin, rp);
+  const backup = authenticator(origin, rp, { synced: true });
   let enrolled;
 
-  await t.test("password and legacy admin JWTs cannot enter; operator-approved enrollment needs two keys", async () => {
+  await t.test("password and legacy admin JWTs cannot enter; operator-approved enrollment needs two distinct credentials including a synced passkey", async () => {
     for (const role of ["student", "tutor"]) assert.equal((await signIn(role + "@example.test")).status, 200);
     const passwordOnly = await signIn();
     assert.equal(passwordOnly.status, 202);
@@ -197,6 +197,19 @@ test("administrator MFA, recovery and bound action approval on PostgreSQL", {
     assert.deepEqual(await mfa.finish(replay, null, key.assert(fresh, { previous: true })), { failure: true });
   });
 
+  await t.test("synchronized passkey can authenticate an enrolled Super Admin", async () => {
+    const pending = await signIn();
+    assert.equal(pending.status, 202);
+
+    const token = pending.data.pendingToken;
+    const { options } = await mfa.options(token, null);
+
+    const result = await mfa.finish(token, null, backup.assert(options));
+
+    assert.ok(result.token);
+    assert.equal((await session(result.token)).status, 200);
+  });
+
   let refreshed;
   await t.test("sensitive mutations require single-use assertions bound to session and intent", async () => {
     const actor = (await session(enrolled.token)).data;
@@ -238,7 +251,7 @@ test("administrator MFA, recovery and bound action approval on PostgreSQL", {
     assert.equal(result.filter(item => item.failure).length, 1);
     assert.equal(replacement.token, undefined);
     assert.equal((await session(replacement.pendingToken)).status, 401);
-    const next = authenticator(origin, rp);
+    const next = authenticator(origin, rp, { synced: true });
     const first = await mfa.options(replacement.pendingToken, null);
     assert.deepEqual(await mfa.finish(replacement.pendingToken, null, next.register(first.options)), { anotherAuthenticator: true });
     const another = authenticator(origin, rp);
