@@ -1,18 +1,18 @@
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
-// Import cookies to access the tutor's authentication token.
+
 import { cookies } from "next/headers";
 
-// Import redirect to send users to another page when necessary.
+
 import { redirect } from "next/navigation";
 
-// Import the components used to manage tutor availability.
+
 import TutorAvailabilitySchedule from "@/components/TutorAvailabilitySchedule";
 import { DashboardShell } from "@/components/DashboardShell";
 
-// Make sure the page loads fresh information for each request.
+// Render fresh data for each request.
 export const dynamic = "force-dynamic";
 
 export const metadata = {
@@ -27,7 +27,7 @@ export const metadata = {
 // Set the Express backend URL for API requests.
 const API_URL = process.env.API_URL || "http://localhost:5001";
 
-// Create a helper function for requesting protected data from the backend.
+// Request protected backend data.
 async function getProtectedData(
   path,
   token,
@@ -54,7 +54,7 @@ async function getProtectedData(
   return response.json();
 }
 
-// Create the page where tutors can manage their teaching availability.
+// Tutor availability management.
 export default async function AvailabilityPage() {
   // Read the tutor's authentication token from the stored cookie.
   const cookieStore = await cookies();
@@ -65,7 +65,7 @@ export default async function AvailabilityPage() {
     redirect("/login");
   }
 
-  // Create a variable to store the authenticated user's information.
+
   let user;
 
   try {

@@ -1,22 +1,22 @@
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
-// Import cookies to access the tutor's authentication token.
+
 import { cookies } from "next/headers";
 
-// Import the components used to display the tutor dashboard.
+
 import { DashboardBookings } from "@/components/DashboardBookings";
 import { DashboardShell } from "@/components/DashboardShell";
 import { SignedOutState } from "@/components/SignedOutState";
 
-// Make sure the dashboard loads fresh information for each request.
+// Load fresh dashboard data for each request.
 export const dynamic = "force-dynamic";
 
 // Set the Express backend URL for API requests.
 const API_URL = process.env.API_URL || "http://localhost:5001";
 
-// Create a helper function to verify the tutor's account.
+// Verify the tutor's account.
 async function getAuthenticatedTutor(token) {
   // Send the authentication token to the Express backend.
   const response = await fetch(`${API_URL}/api/auth/me`, {
@@ -36,7 +36,7 @@ async function getAuthenticatedTutor(token) {
   return data.user || null;
 }
 
-// Create a helper function to retrieve the tutor's bookings.
+// Load the tutor's bookings.
 async function getTutorBookings(token) {
   // Request the tutor's booking information from the backend.
   const response = await fetch(`${API_URL}/api/bookings`, {
@@ -58,7 +58,7 @@ async function getTutorBookings(token) {
   return Array.isArray(data.bookings) ? data.bookings : [];
 }
 
-// Create a helper function to retrieve the tutor's profile.
+// Load the tutor's profile.
 async function getTutorProfile(token) {
   // Request the tutor's professional profile from the backend.
   const response = await fetch(`${API_URL}/api/tutors/me/profile`, {
@@ -85,7 +85,7 @@ async function getTutorProfile(token) {
   return data.profile || null;
 }
 
-// Create the main dashboard for authenticated tutor accounts.
+// Authenticated tutor dashboard.
 export default async function TutorDashboard() {
   // Read the tutor's authentication token from the stored cookie.
   const cookieStore = await cookies();
@@ -98,7 +98,7 @@ export default async function TutorDashboard() {
     );
   }
 
-  // Create a variable to store the authenticated user's information.
+
   let user = null;
 
   // Track unexpected authentication errors.
@@ -108,7 +108,7 @@ export default async function TutorDashboard() {
     // Verify the tutor's login through the Express backend.
     user = await getAuthenticatedTutor(token);
   } catch (error) {
-    // Log unexpected authentication errors.
+
     console.error("Tutor authentication error:", error);
 
     authenticationError = true;
@@ -138,7 +138,7 @@ export default async function TutorDashboard() {
   const fullName =
     user.fullName || user.full_name || "Tutor";
 
-  // Get the tutor's first name for the welcome message.
+
   const firstName = fullName.split(" ")[0];
 
   // Find booking requests waiting for the tutor's response.
@@ -322,7 +322,7 @@ export default async function TutorDashboard() {
         </div>
       </section>
 
-      {/* Display tutoring sessions that have been accepted. */}
+      {/* Accepted sessions */}
       <section className="mt-9">
         <h2 className="text-xl font-extrabold">
           Upcoming sessions

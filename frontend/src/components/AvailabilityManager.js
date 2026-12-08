@@ -2,10 +2,10 @@
 // Enable client-side interactions in this component.
 "use client";
 
-// Import the router to refresh the page after changes.
+
 import { useRouter } from "next/navigation";
 
-// Import useState to manage loading, errors, and success messages.
+
 import { useState } from "react";
 
 // Create a calendar icon for displaying available time slots.
@@ -231,7 +231,7 @@ export function AvailabilityManager({ slots = [] }) {
 
         {/* Submit the selected date and time using the submit function. */}
         <form onSubmit={submit} className="mt-5 space-y-4">
-          {/* Allow the tutor to select a date. */}
+          {/* Date selection */}
           <label>
             <span className="form-label">Date</span>
             <input
@@ -242,7 +242,7 @@ export function AvailabilityManager({ slots = [] }) {
             />
           </label>
 
-          {/* Allow the tutor to select the start and end times. */}
+          {/* Time selection */}
           <div className="grid grid-cols-2 gap-3">
             <label>
               <span className="form-label">Start</span>
@@ -265,7 +265,7 @@ export function AvailabilityManager({ slots = [] }) {
             </label>
           </div>
 
-          {/* Display an error message if the request fails. */}
+          {/* Request error */}
           {state.error && (
             <p
               role="alert"

@@ -17,7 +17,7 @@ const {
   validatePaymentAmount,
 } = require("../utils/paymentPricing");
 
-// Create an error that the payment controller can handle.
+// Create a payment service error.
 function paymentError(message, statusCode = 409) {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -44,7 +44,7 @@ function validateId(value, name) {
 
   const id = String(value);
 
-  // Make sure the ID is a positive PostgreSQL BIGINT.
+  // Require a positive PostgreSQL BIGINT.
   if (
     !/^[1-9]\d{0,18}$/.test(id) ||
     BigInt(id) > 9223372036854775807n
@@ -192,7 +192,7 @@ function validateRevenueSnapshot({
   return revenue;
 }
 
-// Verify that a private booking is eligible for payment.
+// Check private booking payment eligibility.
 async function validateBookingPayment(
   bookingId,
   studentId,
@@ -335,7 +335,7 @@ async function validateBookingPayment(
   };
 }
 
-// Verify that a group enrolment is eligible for payment.
+// Check group enrolment payment eligibility.
 async function validateGroupPayment(
   enrollmentId,
   studentId,
@@ -516,7 +516,7 @@ async function validatePaymentSource(
   // Verify the authenticated student's account.
   const studentId = await authorizeStudent(user, db);
 
-  // Make sure a valid payment record was provided.
+  // Validate the supplied payment record.
   if (
     !payment ||
     typeof payment !== "object" ||

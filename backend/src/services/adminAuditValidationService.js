@@ -2,7 +2,7 @@
 
 const { randomUUID } = require("node:crypto");
 
-// Define the actions supported by the administrator audit log.
+// Supported administrator audit actions.
 const ACTION_TARGETS = Object.freeze({
   TUTOR_BACKGROUND_REVIEWED: "tutor_verification",
   TUTOR_IDENTITY_REVIEWED: "tutor_verification",
@@ -282,7 +282,7 @@ function getSnapshotValidators(targetType) {
   }
 }
 
-// Build a clean snapshot using only approved fields.
+// Build a snapshot using approved fields only.
 function validateSnapshot(value, targetType) {
   const validators = getSnapshotValidators(targetType);
 
@@ -483,7 +483,7 @@ function validatePayloadSize(value, maximumBytes) {
   }
 }
 
-// Validate the complete record before it reaches the database.
+// Validate the audit record before database insertion.
 function validateAdminAudit(input) {
   const data = validateObject(input, INPUT_FIELDS);
 

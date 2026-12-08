@@ -1,17 +1,17 @@
-// Import the classroom component.
+
 import LiveClassroom from "@/components/LiveClassroom";
 
-// Import Next.js navigation utilities.
+
 import { notFound, redirect } from "next/navigation";
 
-// Import cookies for server-side authentication.
+
 import { cookies } from "next/headers";
 
 // Configure the backend API URL.
 const API_URL =
   process.env.API_URL || "http://localhost:5001";
 
-// Create the live classroom page.
+// Live classroom page.
 export default async function ClassroomPage({ params }) {
   const { type, id } = await params;
 
@@ -109,7 +109,7 @@ export default async function ClassroomPage({ params }) {
     notFound();
   }
 
-  // Display the authorized live classroom.
+
   return (
     <LiveClassroom
       key={`${type}:${id}`}

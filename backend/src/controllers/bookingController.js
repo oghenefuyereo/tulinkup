@@ -1,4 +1,4 @@
-// Import the database connection to manage student bookings.
+
 const pool = require("../config/db");
 const { enqueuePrivateBookingEmail } = require("../services/bookingEmailQueueService");
 const { enqueueBookingNotification } = require("../services/inAppNotificationService");
@@ -38,7 +38,7 @@ const {
 // These are the session lengths students can choose, in minutes.
 const VALID_DURATIONS = [30, 60, 90];
 
-// Check that the date is valid and follows the YYYY-MM-DD format.
+// Validate the calendar date and YYYY-MM-DD format.
 function isValidDate(value) {
   if (
     typeof value !== "string" ||
@@ -57,7 +57,7 @@ function isValidDate(value) {
   );
 }
 
-// Check that the time uses a valid 24-hour format.
+// Validate the 24-hour time format.
 function isValidTime(value) {
   return (
     typeof value === "string" &&
@@ -171,7 +171,7 @@ function formatBooking(row) {
 
 const { makeSlug } = require("../utils/tutorSlug");
 
-// Get the bookings that belong to the logged-in student or tutor.
+// List bookings for the authenticated user.
 async function getBookings(req, res) {
   try {
     // Get the user's ID and role from their authentication details.
@@ -227,7 +227,7 @@ async function getBookings(req, res) {
       })),
     });
   } catch (error) {
-    // Log any errors that happen while loading bookings.
+
     console.error("Get bookings error:", error);
 
     return res.status(500).json({
@@ -236,7 +236,7 @@ async function getBookings(req, res) {
   }
 }
 
-// Allow a student to request a session with a tutor.
+// Create a student booking request.
 async function createBooking(req, res) {
   let client;
 
@@ -370,7 +370,7 @@ async function createBooking(req, res) {
 
     tutor = pricingResult.rows[0];
 
-    // Retrieve the current platform pricing configuration.
+    // Load current pricing rules.
     const pricing = await getPricingConfig(client);
 
     // Store the validated hourly rate and session price.
@@ -692,14 +692,14 @@ async function createBooking(req, res) {
       error: "Unable to create booking.",
     });
   } finally {
-    // Release the database connection when the request is finished.
+    // Release the database connection.
     if (client) {
       releaseBookingTransaction(client);
     }
   }
 }
 
-// Allow students and tutors to update a booking's status.
+// Update a booking's status.
 async function updateBookingStatus(req, res) {
   let client;
 
@@ -956,7 +956,7 @@ async function updateBookingStatus(req, res) {
   }
 }
 
-// Export the booking functions so they can be used in the routes.
+
 module.exports = {
   getBookings,
   createBooking,

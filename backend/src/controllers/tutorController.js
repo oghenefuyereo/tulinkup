@@ -1,4 +1,4 @@
-// Import the database connection to retrieve tutor information.
+
 const pool = require("../config/db");
 const { UPCOMING_AVAILABILITY_SQL } = require("../utils/schedulingConflict");
 
@@ -132,7 +132,7 @@ const tutorSelect = `
 // Create a unique URL slug using the tutor's name and user ID.
 const { makeSlug } = require("../utils/tutorSlug");
 
-// Get the profile information of the currently logged-in tutor.
+// Load the authenticated tutor's profile.
 async function getMyTutorProfile(req, res) {
 
   res.set("Cache-Control", "private, no-store");
@@ -179,7 +179,7 @@ async function getMyTutorProfile(req, res) {
     // Get the tutor's information from the database result.
     const row = result.rows[0];
 
-    // Retrieve the current platform pricing configuration.
+    // Load current pricing rules.
     const pricingConfig = await getPricingConfig();
 
     // Prepare the tutor's hourly pricing information.
@@ -243,7 +243,7 @@ async function getMyTutorProfile(req, res) {
       },
     });
   } catch (error) {
-    // Log any errors that happen while loading the tutor's profile.
+
     console.error("Tutor profile error:", error);
 
     return res.status(500).json({
@@ -252,7 +252,7 @@ async function getMyTutorProfile(req, res) {
   }
 }
 
-// Get a list of tutor profiles for the platform.
+// List tutor profiles.
 async function getTutors(req, res) {
   res.set("Cache-Control", "no-store");
 
@@ -264,7 +264,7 @@ async function getTutors(req, res) {
        LIMIT 100`
     );
 
-    // Retrieve the current platform pricing configuration.
+    // Load current pricing rules.
     const pricingConfig = await getPricingConfig();
 
     // Format each tutor's details and create a unique profile URL.
@@ -279,7 +279,7 @@ async function getTutors(req, res) {
       tutors,
     });
   } catch (error) {
-    // Log any errors that happen while retrieving tutors.
+
     console.error("Get tutors error:", error);
 
     return res.status(500).json({
@@ -320,7 +320,7 @@ async function findTutorBySlug(slug) {
   // Reject the request if the slug does not match the tutor's current URL.
   if (canonicalSlug !== slug) return null;
 
-  // Retrieve the current platform pricing configuration.
+  // Load current pricing rules.
   const pricingConfig = await getPricingConfig();
 
   // Return the tutor's formatted profile information.
@@ -330,7 +330,7 @@ async function findTutorBySlug(slug) {
   };
 }
 
-// Get a tutor's public profile using their URL slug.
+// Load a public tutor profile by slug.
 async function getTutorBySlug(req, res) {
   res.set("Cache-Control", "no-store");
 
@@ -353,7 +353,7 @@ async function getTutorBySlug(req, res) {
       tutor,
     });
   } catch (error) {
-    // Log any errors that happen while retrieving the tutor.
+
     console.error("Get tutor error:", error);
 
     return res.status(500).json({
@@ -418,7 +418,7 @@ async function getTutorExtras(req, res) {
       availability,
     });
   } catch (error) {
-    // Log any errors that happen while loading additional tutor details.
+
     console.error("Tutor extras error:", error);
 
     return res.status(500).json({
@@ -427,7 +427,7 @@ async function getTutorExtras(req, res) {
   }
 }
 
-// Export the functions so they can be used in the tutor profile routes.
+
 module.exports = {
   getMyTutorProfile,
   getTutors,

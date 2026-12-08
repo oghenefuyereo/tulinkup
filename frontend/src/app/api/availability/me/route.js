@@ -1,5 +1,5 @@
 
-// Import Next.js response handling and cookies.
+
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 const API_URL =
   process.env.API_URL || "http://localhost:5001";
 
-// Retrieve the logged-in tutor's teaching schedule.
+// Load the authenticated tutor's schedule.
 export async function GET() {
   try {
     const cookieStore = await cookies();
@@ -55,7 +55,7 @@ export async function GET() {
       );
     }
 
-    // Convert the response into JSON.
+
     let data;
 
     try {

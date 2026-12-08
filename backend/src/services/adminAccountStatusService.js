@@ -37,7 +37,7 @@ function accountError(message, statusCode = 400) {
   return error;
 }
 
-// Check whether an account can move to the requested status.
+// Validate the requested account status transition.
 function canChangeAccountStatus(previous, next) {
   return (
     (previous === "active" &&
@@ -47,7 +47,7 @@ function canChangeAccountStatus(previous, next) {
   );
 }
 
-// Validate the administrator's request before accessing the database.
+// Validate the administrator's request before database access.
 function validateAccountStatusInput(input, internal = false) {
   if (
     !input ||
@@ -139,7 +139,7 @@ function validateAccountStatusInput(input, internal = false) {
   };
 }
 
-// Change the account status and record the decision together.
+// Update the account status and record the decision together.
 async function updateAccountStatus(input, database) {
   const decision = validateAccountStatusInput(input, true);
 

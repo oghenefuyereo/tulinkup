@@ -1,10 +1,10 @@
-// Import Image to display tutor profile pictures.
+
 import Image from "next/image";
 
-// Import Link to navigate to tutor profile pages.
+
 import Link from "next/link";
 
-// Import the reusable icons used in the tutor card.
+
 import { Icon } from "./Icons";
 import MessageTutorButton from "./messaging/MessageTutorButton";
 
@@ -186,7 +186,7 @@ export function TutorCard({
           )}
         </div>
 
-        {/* Display the subjects offered by the tutor. */}
+        {/* Subjects */}
         <div className="mt-4 flex flex-wrap gap-2">
           {subjects.map((subject, index) => {
             // Get the subject name from a string or object.
@@ -218,7 +218,7 @@ export function TutorCard({
 
         {/* Display the tutor's rating and hourly rate. */}
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#edf0f5] pt-4">
-          {/* Display the tutor's rating and number of reviews. */}
+          {/* Tutor rating */}
           <div className="flex items-center gap-1.5 text-sm">
             {/* Show rating information only when a valid rating exists. */}
             {rating !== null && Number.isFinite(rating) ? (

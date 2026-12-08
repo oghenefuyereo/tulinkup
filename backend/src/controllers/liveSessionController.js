@@ -731,7 +731,7 @@ async function getSessionStatus(req, res) {
   return handleSession(req, res, "status");
 }
 
-// Export the classroom controllers.
+
 module.exports = {
   startSession,
   joinSession,

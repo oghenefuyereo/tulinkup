@@ -36,7 +36,7 @@ function sendAccountStatusError(res, error) {
   });
 }
 
-// Allow administrators to manage student and tutor account access.
+// Manage student and tutor account access.
 async function changeAccountStatus(req, res) {
   res.set("Cache-Control", "no-store");
 

@@ -1,5 +1,5 @@
 
-// Import NextResponse to send responses from the Next.js API.
+
 import { NextResponse } from "next/server";
 import { fetchSessionUser } from "@/lib/session";
 
@@ -13,10 +13,10 @@ function authJson(body, options = {}) {
   });
 }
 
-// Import cookies to access the user's stored authentication token.
+
 import { cookies } from "next/headers";
 
-// Check whether the current user is logged in and return their account details.
+// Return the current authenticated account.
 export async function GET() {
   try {
     // Read the cookies stored with the incoming request.
@@ -41,7 +41,7 @@ export async function GET() {
       );
     }
 
-    // Read the user information returned by the backend.
+
     const data = await response.json();
     const user = data.user;
 
@@ -71,7 +71,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    // Log any unexpected errors during authentication.
+
     console.error("TuLinkUp authentication error:", error);
 
     // Return an error if the authentication check cannot be completed.

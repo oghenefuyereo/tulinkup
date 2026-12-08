@@ -2,21 +2,21 @@
 // Enable client-side interactions in this component.
 "use client";
 
-// Import React hooks to manage state and load user information.
+
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useUnreadMessages } from "@/context/UnreadMessagesContext";
 import UnreadMessageBadge from "@/components/messaging/UnreadMessageBadge";
 import NotificationBell from "@/components/notifications/NotificationBell";
 
-// Import Link for navigation between pages.
+
 import Link from "next/link";
 
-// Import usePathname to detect changes in the current page.
+
 import { usePathname } from "next/navigation";
 import { isPlatformRoute } from "@/lib/platformRoutes";
 
-// Import the icons and logo used in the header.
+
 import { Icon } from "./Icons";
 import { Logo } from "./Logo";
 import { UserAvatar } from "./UserAvatar";
@@ -416,7 +416,7 @@ export function Header() {
             aria-label="Mobile header navigation"
             className="flex flex-col gap-1"
           >
-            {/* Display the main navigation links on mobile devices. */}
+            {/* Mobile navigation */}
             {links.map((link) => {
               // Determine whether the current link is active.
               const active = isActiveLink(link.href);

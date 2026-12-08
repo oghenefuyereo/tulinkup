@@ -33,7 +33,7 @@ function approvalError(message, statusCode = 400) {
   return error;
 }
 
-// Validate the administrator's decision before accessing the database.
+// Validate the administrator's decision before database access.
 function validateApprovalInput(input, internal = false) {
   if (
     !input ||
@@ -107,7 +107,7 @@ function validateApprovalInput(input, internal = false) {
   };
 }
 
-// Update the tutor's approval status and record the administrator's decision.
+// Update tutor approval and record the administrator's decision.
 async function updateTutorApproval(input, database) {
   const decision = validateApprovalInput(input, true);
 
@@ -115,7 +115,7 @@ async function updateTutorApproval(input, database) {
     decision.adminId,
     async (client, adminId) => {
       await verifyAdminActor(client, input.authorization, "tutors.approve");
-      // Find the account associated with the tutor profile.
+      // Find the tutor's associated account.
       const reference = await client.query(
         `SELECT user_id
          FROM public.tutor_profiles

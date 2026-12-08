@@ -25,7 +25,7 @@ const {
   validateGroupPricing,
 } = require("../utils/pricing");
 
-// Create a payment error with an appropriate HTTP status.
+// Create a payment error with its HTTP status.
 function paymentError(message, statusCode = 409) {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -322,11 +322,11 @@ async function preparePayment(
 
     const studentId = lockedSource.studentId;
 
-    // Check whether paid tutoring is available.
+    // Check paid tutoring availability.
     const pricing =
       await getLockedPricingConfig(client);
 
-    // Inspect every previous payment attempt.
+    // Review all previous payment attempts.
     const history = await inspectPaymentHistory(
       type,
       id,

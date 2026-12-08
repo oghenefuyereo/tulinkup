@@ -180,7 +180,7 @@ function validatePlatformSettings(settings) {
   return true;
 }
 
-// Retrieve the current platform settings from PostgreSQL.
+// Load platform settings from PostgreSQL.
 async function getPlatformSettings(db = require("../config/db")) {
   const result = await db.query(
     `

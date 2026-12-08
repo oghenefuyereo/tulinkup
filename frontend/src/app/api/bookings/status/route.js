@@ -1,17 +1,17 @@
-// Import NextResponse to send responses from the Next.js API.
+
 import { NextResponse } from "next/server";
 
-// Import cookies to access the user's authentication token.
+
 import { cookies } from "next/headers";
 
-// Make sure this route handles requests dynamically.
+// Handle requests dynamically.
 export const dynamic = "force-dynamic";
 
 // Set the Express backend URL for booking requests.
 const API_URL =
   process.env.API_URL || "http://localhost:5001";
 
-// Define the booking statuses that users can submit.
+// Supported booking status updates.
 const allowedStatuses = new Set([
   "accepted",
   "declined",
@@ -19,7 +19,7 @@ const allowedStatuses = new Set([
   "cancelled",
 ]);
 
-// Define the payment statuses supported by the platform.
+// Supported payment statuses.
 const allowedPaymentStatuses = new Set([
   "unpaid",
   "pending",
@@ -88,7 +88,7 @@ function hasValidBookingPricing(booking) {
     return true;
   }
 
-  // Make sure all pricing amounts are valid integers.
+  // Validate integer pricing amounts.
   if (
     amounts.some(
       (amount) =>
@@ -99,7 +99,7 @@ function hasValidBookingPricing(booking) {
     return false;
   }
 
-  // Make sure the booking follows the platform pricing rules.
+  // Validate booking pricing rules.
   if (
     hourlyRate > 2500 ||
     booking.currency !== "CAD"
@@ -107,7 +107,7 @@ function hasValidBookingPricing(booking) {
     return false;
   }
 
-  // Make sure the stored revenue split matches the session price.
+  // Verify the stored revenue split.
   if (commission + tutorEarnings !== totalPrice) {
     return false;
   }
@@ -126,7 +126,7 @@ function hasValidBookingPricing(booking) {
   return paymentStatus !== "not_required";
 }
 
-// Handle requests to update the status of an existing booking.
+// Handle booking status updates.
 export async function POST(request) {
   try {
     // Read the user's login token from the stored cookie.
@@ -174,7 +174,7 @@ export async function POST(request) {
         ? body.status.trim()
         : "";
 
-    // Make sure the booking ID and requested status are valid.
+    // Validate the booking ID and status.
     if (
       !/^[1-9]\d*$/.test(id) ||
       !allowedStatuses.has(status)
@@ -201,7 +201,7 @@ export async function POST(request) {
       }
     );
 
-    // Read the response returned by the Express backend.
+
     const data = await readJSON(response);
 
     // Return the backend error if the booking update fails.
@@ -217,7 +217,7 @@ export async function POST(request) {
       );
     }
 
-    // Make sure the backend confirmed the booking update.
+    // Verify the booking update.
     if (
       !data ||
       data.success !== true ||
@@ -255,10 +255,10 @@ export async function POST(request) {
       status: response.status,
     });
   } catch (error) {
-    // Log any unexpected errors during the booking update.
+
     console.error("Booking status API error:", error);
 
-    // Handle requests that take too long to complete.
+    // Handle request timeouts.
     if (
       error.name === "TimeoutError" ||
       error.name === "AbortError"

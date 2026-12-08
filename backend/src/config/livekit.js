@@ -1,13 +1,13 @@
-// Load environment variables.
+
 require("dotenv").config();
 
-// Import the LiveKit server SDK.
+
 const {
   AccessToken,
   RoomServiceClient,
 } = require("livekit-server-sdk");
 
-// Retrieve LiveKit configuration.
+// Load LiveKit configuration.
 const LIVEKIT_URL = process.env.LIVEKIT_URL;
 const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY;
 const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET;
@@ -69,7 +69,7 @@ async function generateLiveKitToken({
   return await token.toJwt();
 }
 
-// Export the LiveKit configuration and services.
+
 module.exports = {
   LIVEKIT_URL,
   roomService,

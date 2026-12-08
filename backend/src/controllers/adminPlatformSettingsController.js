@@ -4,7 +4,7 @@ const {
   getPlatformSettings,
 } = require("../services/platformSettingsService");
 
-// Retrieve the current platform configuration for administrators.
+// Load platform settings for administrators.
 async function getAdminPlatformSettings(req, res) {
   res.set("Cache-Control", "no-store");
 

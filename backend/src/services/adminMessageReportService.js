@@ -303,7 +303,7 @@ async function listReports(user, options = {}) {
 }
 
 
-// Retrieve confidential details for one reported message.
+// Load confidential details for a reported message.
 // Never return confidential content before the audit commits.
 async function getReportDetails(
   adminId,

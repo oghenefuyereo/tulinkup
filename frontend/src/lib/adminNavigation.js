@@ -91,7 +91,7 @@ export const adminNavigation = [
   },
 ];
 
-// Recursively process nested administrator navigation.
+// Traverse nested administrator navigation.
 export function flattenNavigation(items, depth = 0) {
   // Validate the input.
   if (!Array.isArray(items)) {

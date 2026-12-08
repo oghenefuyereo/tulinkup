@@ -1,7 +1,7 @@
-// Import NextResponse to send responses from the Next.js API.
+
 import { NextResponse } from "next/server";
 
-// Import cookies to access the user's authentication token.
+
 import { cookies } from "next/headers";
 import { fetchSessionUser } from "@/lib/session";
 
@@ -215,7 +215,7 @@ function getHourlyRateCents(value) {
   return cents;
 }
 
-// Handle requests to update a student's or tutor's profile.
+// Handle account profile updates.
 export async function POST(request) {
   try {
     if (!isSameOrigin(request)) {
@@ -240,7 +240,7 @@ export async function POST(request) {
     // Read the profile information submitted through the form.
     const form = await readProfileForm(request);
 
-    // Create a helper function to clean and limit text inputs.
+    // Normalize and limit text inputs.
     const text = (key, max) =>
       String(form.get(key) ?? "")
         .trim()
@@ -253,7 +253,7 @@ export async function POST(request) {
     const fullName = text("fullName", 100);
     const phone = text("phone", 30);
 
-    // Make sure the user's full name contains at least two characters.
+    // Require at least two characters for the name.
     if (!professionalOnly && fullName.length < 2) {
       return profileJson(
         { error: "Enter your full name." },
@@ -449,7 +449,7 @@ export async function POST(request) {
         subjects = [];
       }
 
-      // Make sure the tutor has completed all required profile fields.
+      // Validate required tutor profile fields.
       if (
         !title ||
         !location ||
@@ -467,7 +467,7 @@ export async function POST(request) {
         );
       }
 
-      // Make sure the selected subjects fit the database field.
+      // Enforce the subject field length limit.
       if (subjects.join(", ").length > 150) {
         return profileJson(
           { error: "Choose valid subjects." },
@@ -533,7 +533,7 @@ export async function POST(request) {
       message: "Profile updated successfully.",
     });
   } catch (error) {
-    // Log any unexpected errors during the profile update.
+
     if (error instanceof ProfileRequestError) {
       return profileJson(
         { error: error.message },

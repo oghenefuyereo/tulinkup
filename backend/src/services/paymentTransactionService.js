@@ -32,7 +32,7 @@ const activeTransactionClients = new WeakSet();
 // Track payment sources locked within each transaction.
 const lockedPaymentSources = new WeakMap();
 
-// Create an error that the payment controller can handle.
+// Create a payment service error.
 function paymentError(message, statusCode = 409) {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -59,7 +59,7 @@ function validateId(value, name) {
 
   const id = String(value);
 
-  // Make sure the ID fits within PostgreSQL BIGINT.
+  // Enforce PostgreSQL BIGINT limits.
   if (
     !/^[1-9]\d{0,18}$/.test(id) ||
     BigInt(id) > 9223372036854775807n
@@ -70,7 +70,7 @@ function validateId(value, name) {
   return id;
 }
 
-// Verify that the requested payment type is supported.
+// Validate the payment type.
 function validatePaymentType(paymentType) {
   if (!PAYMENT_TYPES.includes(paymentType)) {
     throw paymentError("Invalid payment type.", 400);
@@ -79,7 +79,7 @@ function validatePaymentType(paymentType) {
   return paymentType;
 }
 
-// Generate a unique key for a new payment attempt.
+// Generate a unique payment attempt key.
 function generateIdempotencyKey(
   paymentType,
   sourceId
@@ -438,7 +438,7 @@ function registerLockedPaymentSource(
 
   const sources = lockedPaymentSources.get(client);
 
-  // Make sure source tracking is available.
+  // Verify that source tracking is available.
   if (!sources) {
     throw paymentError(
       "Payment source tracking is unavailable.",
@@ -851,7 +851,7 @@ async function inspectPaymentHistory(
 function validateStoredIdempotencyKey(
   payment
 ) {
-  // Make sure a valid payment record was provided.
+  // Validate the supplied payment record.
   if (
     !payment ||
     typeof payment !== "object" ||

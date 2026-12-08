@@ -320,9 +320,9 @@ export function ProfileForm({
             disabled={state.loading}
           />
 
-          {/* Display professional information fields. */}
+          {/* Professional information */}
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            {/* Allow tutors to enter their professional title. */}
+            {/* Professional title */}
             <label>
               <span className="form-label">
                 Professional title
@@ -337,7 +337,7 @@ export function ProfileForm({
               />
             </label>
 
-            {/* Allow tutors to enter their teaching location. */}
+            {/* Teaching location */}
             <label>
               <span className="form-label">Location</span>
               <input
@@ -476,7 +476,7 @@ export function ProfileForm({
             </section>
           )}
 
-          {/* Allow tutors to write a professional biography. */}
+          {/* Biography */}
           <label className="mt-5 block">
             <span className="form-label">Biography</span>
             <textarea
@@ -493,9 +493,9 @@ export function ProfileForm({
             />
           </label>
 
-          {/* Display fields for qualifications and teaching experience. */}
+          {/* Qualifications and experience */}
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            {/* Allow tutors to describe their qualifications. */}
+            {/* Qualifications */}
             <label>
               <span className="form-label">
                 Qualifications
@@ -511,7 +511,7 @@ export function ProfileForm({
               />
             </label>
 
-            {/* Allow tutors to describe their teaching experience. */}
+            {/* Teaching experience */}
             <label>
               <span className="form-label">
                 Teaching experience

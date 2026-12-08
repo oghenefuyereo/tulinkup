@@ -1,11 +1,11 @@
 
-// Import the main website header.
+
 import { Header } from "@/components/Header";
 import { AuthProvider } from "@/context/AuthContext";
 import { RealtimeProvider } from "@/context/RealtimeContext";
 import { UnreadMessagesProvider } from "@/context/UnreadMessagesContext";
 
-// Import the global styles used throughout TuLinkUp.
+
 import "./globals.css";
 
 // Set the website URL for development or production.
@@ -91,7 +91,7 @@ export default function RootLayout({ children }) {
         <AuthProvider>
           <RealtimeProvider>
             <UnreadMessagesProvider>
-              {/* Display the main navigation header on every page. */}
+              {/* Shared header */}
               <Header />
 
               {/* Display the content of the current page. */}

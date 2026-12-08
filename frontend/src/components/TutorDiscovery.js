@@ -1,13 +1,13 @@
 // Enable client-side interactions in this component.
 "use client";
 
-// Import React hooks to manage filters and search results.
+
 import { useMemo, useState } from "react";
 
-// Import the reusable icon component.
+
 import { Icon } from "./Icons";
 
-// Import TutorCard to display each tutor's information.
+
 import { TutorCard } from "./TutorCard";
 
 // Define the maximum hourly teaching rate in cents.

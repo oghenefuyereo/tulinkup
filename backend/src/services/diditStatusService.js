@@ -4,7 +4,7 @@ const {
   verificationError,
 } = require("../utils/tutorVerification");
 
-// Translate supported Didit statuses into internal statuses.
+// Map supported Didit statuses to internal values.
 const STATUS_MAP = Object.freeze({
   "Not Started": "pending",
   "In Progress": "pending",

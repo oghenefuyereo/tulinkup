@@ -2,16 +2,16 @@
 // Enable client-side interactions in this component.
 "use client";
 
-// Import Link for navigation between login and registration pages.
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { termsOfService } from "@/content/termsOfService";
 import { privacyPolicy } from "@/content/privacyPolicy";
 
-// Import useState to manage form information and user interactions.
+
 import { useState, useEffect } from "react";
 
-// Import the TuLinkUp logo.
+
 import { Logo } from "./Logo";
 import AccountEmailForm from "./AccountEmailForm";
 
@@ -408,7 +408,7 @@ export function AuthForm({
               </div>
             )}
 
-            {/* Ask new users to enter their full name. */}
+            {/* Name field */}
             {register && (
               <label className="block">
                 <span className="form-label">Full name</span>
@@ -423,7 +423,7 @@ export function AuthForm({
               </label>
             )}
 
-            {/* Collect the user's email address. */}
+            {/* Email field */}
             <label className="block">
               <span className="form-label">Email address</span>
               <input
@@ -500,7 +500,7 @@ export function AuthForm({
               </div>
             )}
 
-            {/* Display an error message if authentication fails. */}
+            {/* Authentication error */}
             {error && (
               <p
                 role="alert"

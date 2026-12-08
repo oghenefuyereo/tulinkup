@@ -1,13 +1,13 @@
-// Load the environment variables.
+
 require("dotenv").config();
 
-// Import the Stripe SDK.
+
 const Stripe = require("stripe");
 
 // Get the Stripe secret key from the environment.
 const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
 
-// Make sure the Stripe secret key is available.
+// Require a Stripe secret key.
 if (!secretKey) {
   throw new Error("STRIPE_SECRET_KEY is missing.");
 }
@@ -25,5 +25,5 @@ const stripe = new Stripe(secretKey, {
   timeout: 30000,
 });
 
-// Export the Stripe client for payment operations.
+
 module.exports = stripe;

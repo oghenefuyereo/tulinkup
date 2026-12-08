@@ -1,5 +1,5 @@
 
-// Import NextResponse to send responses from the Next.js API.
+
 import { NextResponse } from "next/server";
 import { isJsonAuthRequest, isSameOriginAuthRequest } from "@/lib/authMutationSecurity";
 
@@ -7,7 +7,7 @@ function reply(data, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-// Handle login requests sent from the frontend.
+// Handle login requests.
 export async function POST(request) {
   if (!isSameOriginAuthRequest(request)) return reply({ error: "Request not allowed." }, 403);
   if (!isJsonAuthRequest(request)) return reply({ error: "JSON request required." }, 415);
@@ -28,7 +28,7 @@ export async function POST(request) {
         : "";
 
     // Validate login details
-    // Make sure the user provides a valid email and password.
+    // Validate the submitted credentials.
     if (!email.trim() || !password) {
       return reply(
         { error: "Enter a valid email and password." },
@@ -50,7 +50,7 @@ export async function POST(request) {
       }
     );
 
-    // Read the response returned by the backend.
+
     const data = await response.json();
 
     // Handle unsuccessful login
@@ -77,13 +77,13 @@ export async function POST(request) {
       return pending;
     }
 
-    // Make sure the backend returned a token and user information.
+    // Require a token and account details.
     if (!data.token || !data.user || data.user.role === "admin") {
       throw new Error("Invalid backend login response");
     }
 
-    // Preserve Figma Make frontend response format
-    // Return the user's name and role in the expected format.
+    // Preserve the frontend response format.
+
     const result = reply({
       user: {
         fullName: data.user.full_name,

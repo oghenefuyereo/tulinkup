@@ -1,5 +1,5 @@
 
-// Import shared group class API utilities.
+
 import {
   groupClassApi,
   isValidClassId,

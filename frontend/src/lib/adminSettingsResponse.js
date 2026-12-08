@@ -1,4 +1,4 @@
-// Check that numeric settings stay within the supported limits.
+// Validate numeric settings against supported limits.
 function integerBetween(value, minimum, maximum) {
   return Number.isSafeInteger(value) &&
     value >= minimum &&

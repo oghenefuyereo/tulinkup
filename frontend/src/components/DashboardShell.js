@@ -2,13 +2,13 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
 
-// Import Link to navigate between dashboard pages.
+
 import Link from "next/link";
 
-// Import the icons used in the dashboard navigation.
+
 import { Icon } from "./Icons";
 
-// Import the mobile navigation component.
+
 import { MobileNav } from "./MobileNav";
 
 // Create a reusable dashboard layout for students and tutors.
@@ -105,7 +105,7 @@ export function DashboardShell({
           from covering dashboard content. */}
       <div className="min-h-screen bg-[#f7f9fd] pb-24 lg:pb-0">
         <div className="page-wrap grid gap-8 py-8 lg:grid-cols-[230px_1fr]">
-          {/* Display the sidebar navigation on larger screens. */}
+          {/* Desktop sidebar */}
           <aside className="hidden lg:block">
             <div className="panel sticky top-24 p-4">
               {/* Display the user's account role and name. */}

@@ -3,7 +3,7 @@ import { canVisitAdminPage } from "@/lib/adminNavigation";
 import AdminAuditLogs from "@/components/AdminAuditLogs";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
-// Import server-side authentication utilities.
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -52,7 +52,7 @@ function VerificationError() {
   );
 }
 
-// Create the protected administrator dashboard.
+// Protected administrator dashboard.
 export default async function AdministratorAuditLogsPage() {
   const cookieStore = await cookies();
 

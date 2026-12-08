@@ -1,23 +1,23 @@
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
-// Import cookies to access the student's authentication token.
+
 import { cookies } from "next/headers";
 
-// Import the components used to display the student dashboard.
+
 import { DashboardBookings } from "@/components/DashboardBookings";
 import { DashboardShell } from "@/components/DashboardShell";
 import { SignedOutState } from "@/components/SignedOutState";
 
-// Make sure the dashboard loads fresh information for each request.
+// Load fresh dashboard data for each request.
 export const dynamic = "force-dynamic";
 
 // Set the Express backend URL for authentication and booking requests.
 const API_URL =
   process.env.API_URL || "http://localhost:5001";
 
-// Create the student dashboard and load the student's information.
+// Load the student dashboard.
 export default async function StudentDashboard() {
   // Read the authentication token from the user's cookies.
   const cookieStore = await cookies();
@@ -30,7 +30,7 @@ export default async function StudentDashboard() {
     );
   }
 
-  // Store the authenticated user's information.
+
   let user = null;
 
   // Track unexpected authentication errors.
@@ -130,13 +130,13 @@ export default async function StudentDashboard() {
   const fullName =
     user.fullName || user.full_name || "Student";
 
-  // Get the student's first name.
+
   const firstName = fullName.split(" ")[0];
 
-  // Display the student dashboard.
+
   return (
     <DashboardShell role="student" name={fullName}>
-      {/* Display the welcome message and learning options. */}
+      {/* Welcome section */}
       <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
         <div>
           <p className="eyebrow">Student dashboard</p>
@@ -169,7 +169,7 @@ export default async function StudentDashboard() {
         </div>
       </div>
 
-      {/* Display a summary of one-on-one tutoring activity. */}
+      {/* Private tutoring summary */}
       <section
         className="mt-8"
         aria-labelledby="booking-summary"
@@ -209,7 +209,7 @@ export default async function StudentDashboard() {
         </div>
       </section>
 
-      {/* Display the TuLinkUp group learning section. */}
+      {/* Group learning */}
       <section
         className="mt-8"
         aria-labelledby="group-learning-heading"
@@ -226,7 +226,7 @@ export default async function StudentDashboard() {
             className="pointer-events-none absolute -bottom-24 right-24 h-56 w-56 rounded-full bg-white/5"
           />
 
-          {/* Display group learning information and actions. */}
+          {/* Group learning actions */}
           <div className="relative flex flex-col justify-between gap-6 xl:flex-row xl:items-center">
             <div className="max-w-xl">
               <p className="text-xs font-bold uppercase tracking-widest text-[#f5c518]">
@@ -263,7 +263,7 @@ export default async function StudentDashboard() {
               </div>
             </div>
 
-            {/* Display group class navigation buttons. */}
+            {/* Group class navigation */}
             <div className="flex flex-wrap gap-3">
               {/* Browse available group classes. */}
               <Link
@@ -285,7 +285,7 @@ export default async function StudentDashboard() {
         </div>
       </section>
 
-      {/* Display tutoring sessions that have been accepted. */}
+      {/* Accepted sessions */}
       <section className="mt-9">
         <h2 className="text-xl font-extrabold">
           Upcoming sessions
@@ -303,7 +303,7 @@ export default async function StudentDashboard() {
         </div>
       </section>
 
-      {/* Display booking requests waiting for tutor approval. */}
+      {/* Pending requests */}
       <section className="mt-9">
         <h2 className="text-xl font-extrabold">
           Pending requests
@@ -321,7 +321,7 @@ export default async function StudentDashboard() {
         </div>
       </section>
 
-      {/* Show session history when previous bookings exist. */}
+      {/* Session history */}
       {history.length > 0 && (
         <section className="mt-9">
           <h2 className="text-xl font-extrabold">

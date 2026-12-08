@@ -1,4 +1,4 @@
-// Import the classroom API utilities.
+
 import {
   liveSessionApi,
   isValidSession,

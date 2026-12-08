@@ -1,4 +1,4 @@
-// Import Next.js server utilities.
+
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 

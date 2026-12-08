@@ -55,14 +55,14 @@ const STATUS_TRANSITIONS = Object.freeze({
   revoked: Object.freeze([]),
 });
 
-// Create an error that the verification controllers can handle.
+// Create a verification error.
 function verificationError(message, statusCode = 400) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 }
 
-// Make sure the ID is a valid positive PostgreSQL bigint.
+// Require a positive PostgreSQL BIGINT.
 function validateVerificationId(value) {
   if (
     typeof value !== "string" &&
@@ -112,7 +112,7 @@ function validateDocumentType(verificationType, documentType) {
   return documentType;
 }
 
-// Check whether the verification status is supported.
+// Validate the verification status.
 function validateVerificationStatus(value) {
   if (!VERIFICATION_STATUSES.includes(value)) {
     throw verificationError("Invalid verification status.");
@@ -170,7 +170,7 @@ function validateDocumentMetadata(file) {
   };
 }
 
-// Make sure a stored document path belongs to its verification record.
+// Verify document path ownership.
 function isOwnedDocumentPath(path, verificationId) {
   let id;
 

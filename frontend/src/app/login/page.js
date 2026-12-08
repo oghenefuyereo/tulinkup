@@ -1,5 +1,5 @@
 
-// Import the authentication form used for login and registration.
+
 import { AuthForm } from "@/components/AuthForm";
 
 // Set the page title and description for the login page.

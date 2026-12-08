@@ -1,13 +1,13 @@
 "use strict";
 
-// Import Express.
+
 const express = require("express");
 
-// Import authentication and authorization middleware.
+
 const { protect } = require("../middleware/authMiddleware");
 const { requireAdmin, requirePermission, requireSuperAdmin } = require("../middleware/adminMiddleware");
 
-// Import administrator controller functions.
+
 const {
   getAdminDashboard,
   getAdminUsers,
@@ -16,7 +16,7 @@ const {
   getAdminTutors
 } = require("../controllers/adminController");
 
-// Create the administrator router.
+
 const router = express.Router();
 
 // Protect every administrator endpoint.
@@ -29,7 +29,7 @@ router.get("/dashboard", requirePermission("overview.read"), getAdminDashboard);
 router.get("/users", requirePermission("users.read"), getAdminUsers);
 router.get("/users/:id", requirePermission("users.read"), getAdminUserById);
 
-// Export the administrator router.
+
 router.get("/students", requirePermission("users.read"), getAdminStudents);
 router.get("/tutors", requirePermission("users.read", "tutors.read"), getAdminTutors);
 
@@ -43,7 +43,7 @@ const {
   changeTutorApproval,
 } = require("../controllers/adminTutorApprovalController");
 
-// Allow administrators to approve or reject tutor profiles.
+// Approve or reject tutor profiles.
 router.patch(
   "/tutors/:profileId/approval",
   requirePermission("tutors.approve"), changeTutorApproval
@@ -53,7 +53,7 @@ const {
   changeAccountStatus,
 } = require("../controllers/adminAccountStatusController");
 
-// Allow administrators to manage student and tutor account status.
+// Manage student and tutor account status.
 router.patch(
   "/users/:userId/status",
   requirePermission("users.status"), changeAccountStatus
@@ -64,7 +64,7 @@ const {
   getAdminGroupClasses,
 } = require("../controllers/adminMonitoringController");
 
-// Allow administrators to monitor tutoring activity.
+// Monitor tutoring activity.
 router.get("/bookings", requirePermission("bookings.read"), getAdminBookings);
 router.get("/group-classes", requirePermission("classes.read"), getAdminGroupClasses);
 
@@ -72,7 +72,7 @@ const {
   getAdminPlatformSettings,
 } = require("../controllers/adminPlatformSettingsController");
 
-// Allow administrators to review the current platform configuration.
+// Review platform settings.
 router.get("/settings", requirePermission("settings.read"), getAdminPlatformSettings);
 
 

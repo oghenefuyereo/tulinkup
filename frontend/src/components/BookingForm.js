@@ -1,13 +1,13 @@
 // Enable client-side interactions in this component.
 "use client";
 
-// Import React hooks to manage form data and calculations.
+
 import { useMemo, useState } from "react";
 
-// Import the router to navigate between pages.
+
 import { useRouter } from "next/navigation";
 
-// Import the icons used in the booking form.
+
 import { Icon } from "./Icons";
 import { expandBookingAvailability, availableForDuration } from "@/lib/bookingAvailability.mjs";
 
@@ -543,7 +543,7 @@ export function BookingForm({ tutor, slots = [] }) {
               3. Subject
             </span>
 
-            {/* Display the subjects offered by the tutor. */}
+            {/* Subjects */}
             <select
               value={subjectID}
               disabled={state.loading}
@@ -704,7 +704,7 @@ export function BookingForm({ tutor, slots = [] }) {
             value="CAD"
           />
 
-          {/* Display the estimated session cost. */}
+          {/* Estimated cost */}
           <div className="border-t border-[#edf0f5] pt-4">
             <Row
               label="Session estimate"

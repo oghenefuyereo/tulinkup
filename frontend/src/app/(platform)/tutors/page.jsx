@@ -2,12 +2,12 @@
 // Enable client-side interactivity.
 "use client";
 
-// Import React hooks and Next.js navigation.
+
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TutorCard } from "@/components/TutorCard";
 
-// Create the tutor marketplace page.
+// Tutor marketplace.
 export default function TutorsPage() {
   return (
     <Suspense
@@ -46,7 +46,7 @@ function TutorMarketplace() {
   const [availability, setAvailability] = useState("all");
   const [sort, setSort] = useState("recommended");
 
-  // Retrieve tutors from the TuLinkUp API.
+  // Load tutors from the API.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -90,7 +90,7 @@ function TutorMarketplace() {
     return () => controller.abort();
   }, []);
 
-  // Retrieve unique subjects from registered tutors.
+  // Collect unique tutor subjects.
   const subjects = useMemo(() => {
     return [
       ...new Set(

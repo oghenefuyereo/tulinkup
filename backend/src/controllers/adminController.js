@@ -1,6 +1,6 @@
 "use strict";
 
-// Import the PostgreSQL connection pool.
+
 const pool = require("../config/db");
 const { hasAdminPermission } = require("../services/adminPermissions");
 
@@ -8,13 +8,13 @@ const {
   parseDatabaseCount,
 } = require("../services/adminStatisticsValidation");
 
-// Retrieve administrator dashboard statistics.
+// Load dashboard statistics.
 async function getAdminDashboard(req, res) {
 
   // Prevent caching of administrator responses.
   res.set("Cache-Control", "no-store");
 
-  // Verify administrator authorization.
+  // Restrict access to administrators.
   if (!req.user || req.user.role !== "admin") {
     return res.status(403).json({
       success: false,
@@ -24,7 +24,7 @@ async function getAdminDashboard(req, res) {
 
   try {
 
-    // Retrieve aggregate platform statistics.
+    // Load platform totals.
     const result = await pool.query(`
       SELECT
         (
@@ -114,7 +114,7 @@ async function getAdminDashboard(req, res) {
       return parseDatabaseCount(value);
     }
 
-    // Organize statistics into dashboard categories.
+
     const statistics = {
 
       users: {
@@ -156,7 +156,7 @@ async function getAdminDashboard(req, res) {
       if (!hasAdminPermission(req.user, "classes.read")) delete statistics.groupClasses;
     }
 
-    // Return verified aggregate statistics.
+
     return res.status(200).json({
       success: true,
       message: "Welcome to the TuLinkUp admin dashboard.",
@@ -179,15 +179,15 @@ async function getAdminDashboard(req, res) {
   }
 }
 
-// Export administrator controller functions.
 
-// Retrieve a paginated list of registered users.
+
+// List registered users with pagination.
 async function getAdminUsers(req, res) {
 
   // Prevent caching of confidential account information.
   res.set("Cache-Control", "no-store");
 
-  // Verify administrator authorization.
+  // Restrict access to administrators.
   if (!req.user || req.user.role !== "admin") {
 
     return res.status(403).json({
@@ -243,7 +243,7 @@ async function getAdminUsers(req, res) {
 
   }
 
-  // Validate optional search and filtering parameters.
+  // Validate search filters.
   const search = req.query.search;
   const role = req.query.role;
   const status = req.query.status;

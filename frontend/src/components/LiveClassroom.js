@@ -1,18 +1,18 @@
 "use client";
 
-// Import React hooks.
+
 import { useEffect, useState } from "react";
 
-// Import Next.js navigation.
+
 import { useRouter } from "next/navigation";
 
-// Import LiveKit classroom components.
+
 import {
   LiveKitRoom,
   VideoConference,
 } from "@livekit/components-react";
 
-// Import LiveKit styles.
+
 import "@livekit/components-styles";
 
 // Create the reusable live classroom component.
@@ -685,7 +685,7 @@ export default function LiveClassroom({
             </div>
           )}
 
-          {/* Display classroom errors. */}
+          {/* Classroom errors */}
           {error && (
             <p
               role="alert"

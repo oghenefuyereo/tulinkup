@@ -25,7 +25,7 @@ const PRICING = Object.freeze({
   TUTOR_TRANSFERS_ENABLED: false,
 });
 
-// Retrieve the current pricing configuration from the database.
+// Load pricing rules from the database.
 async function getPricingConfig(db) {
   const { getPlatformSettings } = require("../services/platformSettingsService");
   const settings = await getPlatformSettings(db);
@@ -74,7 +74,7 @@ async function getPricingConfig(db) {
   });
 }
 
-// Check that the amount is within the allowed range.
+// Validate the amount against pricing limits.
 function validateAmount(amount, maximum, minimum = 0) {
   if (
     !Number.isSafeInteger(minimum) ||
@@ -110,7 +110,7 @@ function validatePrivatePricing(
   return true;
 }
 
-// Calculate how many students can join at the selected price.
+// Calculate class capacity at the selected price.
 function getMaximumGroupStudents(
   priceCents,
   pricing = PRICING
@@ -314,7 +314,7 @@ function validatePaymentAvailability(
   return true;
 }
 
-// Determine the initial payment status for a new session.
+// Set the initial session payment status.
 function getInitialPaymentStatus(
   amountCents,
   pricing

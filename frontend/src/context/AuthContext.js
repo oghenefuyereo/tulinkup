@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
 
   const requestId = useRef(0);
 
-  // Retrieve the authenticated user's latest information.
+  // Refresh the authenticated account.
   const refreshUser = useCallback(async () => {
     const id = ++requestId.current;
 

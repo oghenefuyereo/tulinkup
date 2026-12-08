@@ -1,8 +1,8 @@
 
-// Import Link to navigate users to the login page.
+
 import Link from "next/link";
 
-// Import the reusable icon component.
+
 import { Icon } from "./Icons";
 
 // Create a reusable message for users who are not logged in.

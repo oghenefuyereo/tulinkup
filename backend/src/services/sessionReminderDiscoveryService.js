@@ -10,7 +10,7 @@ const {
   getDueReminderRules,
 } = require("../utils/sessionReminderTiming");
 
-// Discover eligible private tutoring candidates.
+// Find eligible private tutoring sessions.
 async function discoverPrivateSessions(
   client,
   now = new Date()
@@ -97,7 +97,7 @@ async function discoverPrivateSessions(
     });
 }
 
-// Discover eligible group class candidates.
+// Find eligible group classes.
 async function discoverGroupSessions(
   client,
   now = new Date()
@@ -200,7 +200,7 @@ async function discoverGroupSessions(
   return sessions;
 }
 
-// Discover both supported session types.
+// Find both supported session types.
 async function discoverDueSessions(
   client,
   now = new Date()

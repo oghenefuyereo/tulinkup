@@ -10,7 +10,7 @@ function makeSlug(fullName, userId) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-  // Add the user ID so tutors with similar names have different URLs.
+  // Include the user ID to distinguish tutors with similar names.
   return `${base || "tutor"}-${userId}`;
 }
 

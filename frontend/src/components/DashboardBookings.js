@@ -9,7 +9,7 @@ import { Icon } from "./Icons";
 import { ProfileAvatar } from "./UserAvatar";
 import MessageTutorButton from "./messaging/MessageTutorButton";
 
-// Define the payment statuses supported by the platform.
+// Supported payment statuses.
 const paymentLabels = {
   unpaid: "Unpaid",
   pending: "Payment pending",

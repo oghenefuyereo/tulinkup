@@ -2,7 +2,7 @@ import { canVisitAdminPage, canUseAdminPermission } from "@/lib/adminNavigation"
 import AdminUserManagement from "@/components/AdminUserManagement";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
-// Import server-side authentication utilities.
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -51,7 +51,7 @@ function VerificationError() {
   );
 }
 
-// Create the protected administrator dashboard.
+// Protected administrator dashboard.
 export default async function UserManagementPage() {
   const cookieStore = await cookies();
 

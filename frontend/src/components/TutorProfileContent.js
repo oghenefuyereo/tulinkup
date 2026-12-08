@@ -2,13 +2,13 @@ import TutorProfileSections from "@/components/TutorProfileSections";
 import MessageTutorButton from "@/components/messaging/MessageTutorButton";
 
 
-// Import Image to display tutor profile pictures.
+
 import Image from "next/image";
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
-// Import the components used on the tutor profile page.
+
 
 import { Icon } from "@/components/Icons";
 

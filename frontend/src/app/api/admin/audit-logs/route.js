@@ -29,7 +29,7 @@ function failure(message, status) {
   }, status);
 }
 
-// Retrieve audit records through the protected backend.
+// Load audit records through the protected API.
 export async function GET(request) {
   try {
     const token = (await cookies())

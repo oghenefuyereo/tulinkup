@@ -2,15 +2,15 @@
 // Enable client-side interactions in this component.
 "use client";
 
-// Import Link to navigate between pages.
+
 import Link from "next/link";
 
-// Import usePathname to identify the current page.
+
 import { usePathname } from "next/navigation";
 import { isPlatformRoute } from "@/lib/platformRoutes";
 import { useAuth } from "@/context/AuthContext";
 
-// Import the reusable icons used in the navigation.
+
 import { Icon } from "./Icons";
 
 const columns = {

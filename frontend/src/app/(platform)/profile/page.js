@@ -6,22 +6,22 @@ import TutorProfileContent, {
   getTutorBySlug,
 } from "@/components/TutorProfileContent";
 
-// Import cookies to access the user's authentication token.
+
 import { cookies } from "next/headers";
 import { fetchSessionUser } from "@/lib/session";
 
-// Import the components used to display and manage user profiles.
+
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SignedOutState } from "@/components/SignedOutState";
 
-// Make sure the page loads fresh information for each request.
+// Render fresh data for each request.
 export const dynamic = "force-dynamic";
 
 // Set the Express backend URL for authentication and profile requests.
 const API_URL = process.env.API_URL || "http://localhost:5001";
 
-// Create the authenticated profile management page.
+// Authenticated profile management.
 export default async function ProfilePage({
   searchParams,
 }) {
@@ -46,7 +46,7 @@ export default async function ProfilePage({
     );
   }
 
-  // Read the authenticated user's account information.
+
   const userData = await userResponse.json();
   const user = userData.user;
 
@@ -114,7 +114,7 @@ export default async function ProfilePage({
           ? profileData.availability
           : null;
 
-    // Allow tutors to continue if they have not created a profile yet.
+    // Allow tutors without an existing profile.
     } else if (profileResponse.status !== 404) {
       // Stop loading if an unexpected profile error occurs.
       throw new Error("Unable to load tutor profile.");

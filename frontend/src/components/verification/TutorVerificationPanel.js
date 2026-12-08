@@ -16,7 +16,7 @@ const STATUS_LABELS = {
   revoked: "Revoked",
 };
 
-// Display understandable verification status labels.
+// Format verification status labels.
 function statusLabel(status) {
   return STATUS_LABELS[status] || "Unknown status";
 }
@@ -89,7 +89,7 @@ export function TutorVerificationPanel() {
   const startLock = useRef(false);
   const requestVersion = useRef(0);
 
-  // Retrieve the authenticated tutor's verification history.
+  // Load the authenticated tutor's verification history.
   const loadHistory = useCallback(async () => {
     const version = ++requestVersion.current;
 
@@ -348,7 +348,7 @@ export function TutorVerificationPanel() {
       {/* Tutor application */}
       <TutorApplicationDraft />
 
-      {/* Display actual verification records from the backend. */}
+      {/* Verification history */}
       <section className="panel p-6" aria-busy={loading}>
         <h2 className="text-xl font-extrabold">
           Verification history

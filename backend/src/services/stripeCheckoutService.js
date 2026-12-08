@@ -60,7 +60,7 @@ function validateCheckoutSessionId(value) {
   return value;
 }
 
-// Retrieve the configured frontend URL.
+// Load the configured frontend URL.
 function getFrontendUrl() {
   const url = new URL(
     process.env.FRONTEND_URL?.trim() ||
@@ -475,7 +475,7 @@ async function expireCheckoutSession(
   return expiredSession;
 }
 
-// Export the Stripe Checkout service functions.
+
 module.exports = {
   validatePaymentAmount,
   validatePaymentRecord,

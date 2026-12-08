@@ -1,25 +1,25 @@
-// Import NextResponse to send responses from the Next.js API.
+
 import { NextResponse } from "next/server";
 
-// Import cookies to access the user's authentication token.
+
 import { cookies } from "next/headers";
 
-// Make sure this route handles requests dynamically.
+// Handle requests dynamically.
 export const dynamic = "force-dynamic";
 
 // Set the Express backend URL for booking requests.
 const API_URL =
   process.env.API_URL || "http://localhost:5001";
 
-// Define the session durations that students can select.
+// Supported session durations.
 const allowedDurations = new Set([30, 60, 90]);
 
-// Define the platform's maximum private tutoring hourly rate.
+// Maximum private tutoring rate.
 const MAX_HOURLY_RATE_CENTS = 2500;
 
-// Check whether the selected booking date is valid.
+// Validate the booking date.
 function validDate(value) {
-  // Make sure the date follows the YYYY-MM-DD format.
+  // Require YYYY-MM-DD format.
   if (
     typeof value !== "string" ||
     !/^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -30,14 +30,14 @@ function validDate(value) {
   // Convert the date into a JavaScript Date object.
   const date = new Date(`${value}T00:00:00Z`);
 
-  // Make sure the date exists and matches the original value.
+  // Reject invalid calendar dates.
   return (
     !Number.isNaN(date.getTime()) &&
     date.toISOString().slice(0, 10) === value
   );
 }
 
-// Check whether the selected session time is valid.
+// Validate the session time.
 function validTime(value) {
   // Accept times in the 24-hour HH:MM format.
   return (
@@ -58,7 +58,7 @@ async function readJSON(response) {
   }
 
   try {
-    // Convert the JSON response into a JavaScript object.
+
     return await response.json();
   } catch {
     // Return null if the response cannot be read.
@@ -85,7 +85,7 @@ function hasValidBookingPricing(booking) {
     payment_status,
   } = booking;
 
-  // Make sure all monetary values are valid Canadian cents.
+  // Validate monetary amounts in Canadian cents.
   const amounts = [
     hourly_rate_cents,
     total_price_cents,
@@ -103,7 +103,7 @@ function hasValidBookingPricing(booking) {
     return false;
   }
 
-  // Make sure the hourly rate follows the platform pricing limit.
+  // Enforce the hourly rate limit.
   if (
     hourly_rate_cents > MAX_HOURLY_RATE_CENTS ||
     currency !== "CAD"
@@ -111,7 +111,7 @@ function hasValidBookingPricing(booking) {
     return false;
   }
 
-  // Make sure the revenue allocation matches the session price.
+  // Verify that the revenue split matches the session price.
   if (
     platform_commission_cents +
       tutor_earnings_cents !==
@@ -143,7 +143,7 @@ function hasValidBookingPricing(booking) {
   return payment_status !== "not_required";
 }
 
-// Handle requests from students who want to book tutoring sessions.
+// Handle student booking requests.
 export async function POST(request) {
   try {
     // Read the user's login token from the stored cookie.
@@ -235,7 +235,7 @@ export async function POST(request) {
       );
     }
 
-    // Make sure the submitted booking data is an object.
+    // Require a booking data object.
     if (
       !body ||
       typeof body !== "object" ||
@@ -279,7 +279,7 @@ export async function POST(request) {
     // Get the student's optional learning note.
     const note = body.note ?? "";
 
-    // Make sure all required booking information is provided correctly.
+    // Validate required booking fields.
     if (
       !/^[1-9]\d*$/.test(tutorID) ||
       !/^[1-9]\d*$/.test(slotID) ||
@@ -340,7 +340,7 @@ export async function POST(request) {
       );
     }
 
-    // Make sure the backend confirmed that the booking was created.
+    // Verify booking creation.
     if (
       !data ||
       data.success !== true ||
@@ -377,10 +377,10 @@ export async function POST(request) {
       status: response.status,
     });
   } catch (error) {
-    // Log any unexpected errors during the booking process.
+
     console.error("Booking API error:", error);
 
-    // Handle requests that take too long to complete.
+    // Handle request timeouts.
     if (
       error.name === "TimeoutError" ||
       error.name === "AbortError"

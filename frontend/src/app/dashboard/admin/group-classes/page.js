@@ -2,7 +2,7 @@ import { canVisitAdminPage } from "@/lib/adminNavigation";
 import AdminMonitoring from "@/components/AdminMonitoring";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
-// Import server-side authentication utilities.
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -51,7 +51,7 @@ function VerificationError() {
   );
 }
 
-// Create the protected administrator dashboard.
+// Protected administrator dashboard.
 export default async function GroupClassMonitoringPage() {
   const cookieStore = await cookies();
 

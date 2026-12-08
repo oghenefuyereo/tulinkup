@@ -1,5 +1,5 @@
 
-// Import Next.js response handling.
+
 import { NextResponse } from "next/server";
 
 // Set the Express backend URL.

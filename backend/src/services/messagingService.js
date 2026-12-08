@@ -979,7 +979,7 @@ async function markMessagesRead(
       [id, userId, readId]
     );
 
-    // Determine whether read receipts may be shared.
+    // Check read receipt eligibility.
     const receiptAccess = await client.query(
       `SELECT (
          student.account_status = 'active'

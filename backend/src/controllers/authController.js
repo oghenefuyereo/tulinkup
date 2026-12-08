@@ -1,8 +1,8 @@
 
-// Import bcrypt to securely hash and verify user passwords.
+
 const bcrypt = require("bcryptjs");
 
-// Import the database connection to access user information.
+
 const pool = require("../config/db");
 const { normalizeEmail, validateSignupEmail } = require("../utils/accountEmailAddress");
 const { PENDING_PASSWORD_HASH, genericMessage, admitRegistration, queueEmail } = require("../services/accountEmailService");
@@ -19,7 +19,7 @@ const register = async (req, res) => {
   let client;
 
   try {
-    // Get the information submitted during registration.
+
     const {
       full_name,
       email,
@@ -35,7 +35,7 @@ const register = async (req, res) => {
       privacyVersion
     });
 
-    // Make sure the user has filled in all required fields.
+    // Check required registration fields.
     if (!full_name || !email || !role) {
       return res.status(400).json({
         success: false,
@@ -62,7 +62,7 @@ const register = async (req, res) => {
     }
     const normalizedEmail = await validateSignupEmail(address);
 
-    // Save the account and legal acceptance atomically.
+    // Save the account and legal acceptance in one transaction.
     client = await pool.connect();
 
     await client.query("BEGIN");
@@ -108,10 +108,10 @@ const register = async (req, res) => {
       });
     }
 
-    // Log any unexpected registration errors.
+
     console.error("Account registration failed.");
 
-    // Return a general error if registration fails.
+    // Return a generic error to the client.
     return res.status(500).json({
       success: false,
       message: "Registration failed"
@@ -124,20 +124,20 @@ const register = async (req, res) => {
 };
 
 
-// Import JWT to create authentication tokens after login.
+// Session issuance and login security.
 const { issueSession } = require("../services/authSessionService");
 const { admitLogin } = require("../services/authAttemptService");
 const { adminAccess } = require("../services/adminPermissions");
 const { beginAdministratorLogin } = require("../services/adminMfaService");
 
-// Log in an existing student or tutor.
+// Authenticate an existing account.
 const login = async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    // Get the email and password submitted by the user.
+
     const { email, password } = req.body;
 
-    // Check that both login fields contain valid information.
+    // Validate login credentials.
     if (
       typeof email !== "string" ||
       typeof password !== "string" ||
@@ -150,7 +150,7 @@ const login = async (req, res) => {
       });
     }
 
-    // Convert the email to lowercase for a consistent database lookup.
+    // Normalize the email before lookup.
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail || Buffer.byteLength(password, "utf8") > 72) {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
@@ -161,7 +161,7 @@ const login = async (req, res) => {
       return res.status(429).json({ success: false, message: "Too many sign-in attempts. Try again later." });
     }
 
-    // Search for the account using the submitted email.
+    // Find the account by email.
     const result = await pool.query(
       `SELECT id, full_name, email, password_hash, role, account_status, session_version, email_verified_at,
          (SELECT tier FROM public.admin_access WHERE user_id = u.id AND u.role = 'admin') AS admin_tier
@@ -170,10 +170,10 @@ const login = async (req, res) => {
       [normalizedEmail]
     );
 
-    // Get the user's information from the database result.
+
     const user = result.rows[0];
 
-    // Compare the submitted password with the stored password hash.
+    // Check account access and password eligibility.
     const access = user?.role === "admin" ? adminAccess(user) : null;
     const passwordHash = user?.role === "admin" && !access ? null : user?.password_hash;
     const hasPassword = Boolean(passwordHash) && passwordHash !== PENDING_PASSWORD_HASH;
@@ -182,7 +182,7 @@ const login = async (req, res) => {
       hasPassword ? passwordHash : dummyPasswordHash
     );
 
-    // Reject the login if the password is incorrect.
+    // Reject invalid credentials.
     if (!hasPassword || !isPasswordValid) {
       return res.status(401).json({
         success: false,
@@ -217,7 +217,7 @@ const login = async (req, res) => {
 
     const token = issueSession(user);
 
-    // Send the token and user information after a successful login.
+
     return res.json({
       success: true,
       message: "Login successful",
@@ -233,10 +233,10 @@ const login = async (req, res) => {
     });
 
   } catch (error) {
-    // Log any errors that happen during login.
+
     console.error("Password authentication failed.");
 
-    // Return a general error if the login process fails.
+    // Return a generic authentication error.
     return res.status(500).json({
       success: false,
       message: "Login failed"
@@ -245,10 +245,10 @@ const login = async (req, res) => {
 };
 
 
-// Get the profile information of the currently authenticated user.
+// Load the authenticated user's account.
 const getMe = async (req, res) => {
   try {
-    // Use the authenticated user's ID to find their account.
+    // Use the authenticated ID for the lookup.
     const result = await pool.query(
       `SELECT
          u.id,
@@ -273,7 +273,7 @@ const getMe = async (req, res) => {
       [req.user.userId]
     );
 
-    // Return an error if the account no longer exists.
+
     if (result.rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -281,7 +281,7 @@ const getMe = async (req, res) => {
       });
     }
 
-    // Return the current user's account information.
+
     return res.json({
       success: true,
       user: {
@@ -291,10 +291,10 @@ const getMe = async (req, res) => {
       },
     });
   } catch (error) {
-    // Log any errors while retrieving the user's information.
+
     console.error("Get current user error:", error.message);
 
-    // Return a general error if the user cannot be retrieved.
+
     return res.status(500).json({
       success: false,
       message: "Unable to retrieve user",
@@ -302,5 +302,5 @@ const getMe = async (req, res) => {
   }
 };
 
-// Export these functions so the authentication routes can use them.
+
 module.exports = { register, login, getMe };

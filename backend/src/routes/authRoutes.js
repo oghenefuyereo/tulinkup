@@ -1,25 +1,25 @@
 
-// Import Express to create authentication routes.
+
 const express = require("express");
 
-// Import the functions that handle registration, login, and user details.
+
 const {
   register,
   login,
   getMe,
 } = require("../controllers/authController");
 
-// Import the middleware that checks whether a user is logged in.
+
 const { authenticate } = require("../middleware/authMiddleware");
 
-// Create a router to handle authentication requests.
+
 const router = express.Router();
 
 // Public authentication routes
-// Allow new users to create an account.
+// Register a new account.
 router.post("/register", register);
 
-// Allow registered users to log in to their accounts.
+// Authenticate an existing account.
 router.post("/login", login);
 
 const mfa = require("../controllers/adminMfaController");
@@ -34,10 +34,10 @@ router.get("/admin-mfa/status", authenticate, requireAdmin, mfa.status);
 router.post("/logout", authenticate, require("../controllers/logoutController").logout);
 
 // Protected current-user route
-// Return the logged-in user's information after verifying their token.
+// Return the authenticated user's account.
 router.get("/me", authenticate, getMe);
 
-// Export the router so it can be used in the main server.
+
 
 const {
   startGoogleAuth,

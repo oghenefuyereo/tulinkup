@@ -299,7 +299,7 @@ async function getMyGroupClasses(req, res) {
   }
 }
 
-// Create a group class as a draft.
+// Create a draft group class.
 async function createGroupClass(req, res) {
   res.set("Cache-Control", "no-store");
   if (req.user.role !== "tutor") {
@@ -311,14 +311,14 @@ async function createGroupClass(req, res) {
   try {
     client = await beginBookingTransaction();
 
-    // Make sure the account is still active.
+    // Verify that the account is active.
     await lockActiveBookingUser(
       client,
       req.user.userId,
       "tutor"
     );
 
-    // Retrieve the current platform pricing configuration.
+    // Load current pricing rules.
     const pricing = await getPricingConfig(client);
 
     let values;
@@ -424,14 +424,14 @@ async function updateGroupClass(req, res) {
   try {
     client = await beginBookingTransaction();
 
-    // Make sure the account is still active.
+    // Verify that the account is active.
     await lockActiveBookingUser(
       client,
       req.user.userId,
       "tutor"
     );
 
-    // Retrieve the current platform pricing configuration.
+    // Load current pricing rules.
     const pricing = await getPricingConfig(client);
 
     let values;
@@ -530,7 +530,7 @@ async function updateGroupClassStatus(req, res) {
   try {
     client = await beginBookingTransaction();
 
-    // Make sure the account is still active.
+    // Verify that the account is active.
     await lockActiveBookingUser(
       client,
       req.user.userId,
@@ -569,7 +569,7 @@ async function updateGroupClassStatus(req, res) {
         return fail(res, 409, "This class cannot be published.");
       }
 
-      // Retrieve the latest platform pricing rules.
+      // Load current pricing rules.
       const pricing = await getPricingConfig(client);
 
       // Check pricing again before publishing the class.
@@ -741,7 +741,7 @@ async function enrollInGroupClass(req, res) {
   try {
     client = await beginBookingTransaction();
 
-    // Make sure the account is still active.
+    // Verify that the account is active.
     await lockActiveBookingUser(
       client,
       req.user.userId,
@@ -777,7 +777,7 @@ async function enrollInGroupClass(req, res) {
     // Make sure the tutor is still eligible to offer this class.
     await lockEligibleTutor(groupClass.tutor_id, client);
 
-    // Retrieve the current platform pricing configuration.
+    // Load current pricing rules.
     const pricing = await getPricingConfig(client);
 
     // Use the price stored in the database.
@@ -998,7 +998,7 @@ async function enrollInGroupClass(req, res) {
   }
 }
 
-// Allow a student to cancel their group class enrolment.
+// Cancel a student's group class enrolment.
 async function cancelEnrollment(req, res) {
   res.set("Cache-Control", "no-store");
   // Only students can cancel their own enrolments.
@@ -1018,7 +1018,7 @@ async function cancelEnrollment(req, res) {
   try {
     client = await beginBookingTransaction();
 
-    // Make sure the account is still active.
+    // Verify that the account is active.
     await lockActiveBookingUser(
       client,
       req.user.userId,
@@ -1267,7 +1267,7 @@ async function getClassStudents(req, res) {
   }
 }
 
-// Export controller functions.
+
 module.exports = {
   getGroupClasses,
   getGroupClassById,

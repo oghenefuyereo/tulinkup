@@ -36,7 +36,7 @@ function sendApprovalError(res, error) {
   });
 }
 
-// Allow an administrator to approve or reject a tutor profile.
+// Approve or reject a tutor profile.
 async function changeTutorApproval(req, res) {
   res.set("Cache-Control", "no-store");
 

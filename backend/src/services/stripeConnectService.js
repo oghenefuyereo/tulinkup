@@ -1,10 +1,10 @@
-// Import the database connection.
+
 const pool = require("../config/db");
 
-// Import the Stripe configuration.
+
 const stripe = require("../config/stripe");
 
-// Import the platform settings service.
+
 const {
   getPlatformSettings,
 } = require("./platformSettingsService");
@@ -34,7 +34,7 @@ function validateStripeAccountId(accountId) {
   return accountId;
 }
 
-// Retrieve the configured frontend URL.
+// Load the configured frontend URL.
 function getFrontendUrl() {
   const frontendUrl =
     process.env.FRONTEND_URL?.trim() ||
@@ -58,7 +58,7 @@ function getFrontendUrl() {
   return url.origin;
 }
 
-// Retrieve and verify the tutor's user account.
+// Load and verify the tutor's account.
 async function getTutor(tutorId, db = pool) {
   const id = validateTutorId(tutorId);
 
@@ -84,7 +84,7 @@ async function getTutor(tutorId, db = pool) {
   return result.rows[0];
 }
 
-// Retrieve a tutor's stored Stripe connected account.
+// Load the tutor's stored Stripe account.
 async function getTutorStripeAccount(
   tutorId,
   db = pool
@@ -140,7 +140,7 @@ function formatStripeAccountStatus(account) {
   const disabledReason =
     account.requirements?.disabled_reason || null;
 
-  // Determine whether the tutor is ready to receive earnings.
+  // Check the tutor's eligibility to receive earnings.
   const onboardingCompleted =
     detailsSubmitted &&
     transfersEnabled &&
@@ -164,7 +164,7 @@ function formatStripeAccountStatus(account) {
   };
 }
 
-// Retrieve connected account information directly from Stripe.
+// Load connected account details from Stripe.
 async function retrieveStripeAccount(accountId) {
   const id = validateStripeAccountId(accountId);
 
@@ -287,7 +287,7 @@ async function createTutorStripeAccount(tutorId) {
 
     const tutor = tutorResult.rows[0];
 
-    // Reuse the existing connected account if one has been created.
+    // Reuse an existing connected account.
     const existingAccount =
       await getTutorStripeAccount(
         id,
@@ -453,7 +453,7 @@ async function createTutorOnboardingLink(tutorId) {
   };
 }
 
-// Retrieve the tutor's current Stripe account status.
+// Load the tutor's current Stripe account status.
 async function getTutorStripeAccountStatus(tutorId) {
   const id = validateTutorId(tutorId);
 
@@ -462,7 +462,7 @@ async function getTutorStripeAccountStatus(tutorId) {
   const synchronized =
     await synchronizeTutorStripeAccount(id);
 
-  // Read the current platform payment settings.
+  // Load current payment settings.
   const settings = await getPlatformSettings();
 
   // Return the default status for tutors without connected accounts.
@@ -516,7 +516,7 @@ async function getTutorStripeAccountStatus(tutorId) {
   };
 }
 
-// Export the Stripe Connect service functions.
+
 module.exports = {
   getTutorStripeAccount,
   formatStripeAccountStatus,

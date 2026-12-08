@@ -7,7 +7,7 @@ const {
 
 const transactions = new WeakMap();
 
-// Create an error that booking controllers can handle.
+// Create a booking service error.
 function bookingError(message, statusCode = 500, code) {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -99,7 +99,7 @@ async function beginBookingTransaction(database = pool) {
   }
 }
 
-// Make sure the connection belongs to an active booking transaction.
+// Require an active booking transaction.
 function requireActiveTransaction(client) {
   const transaction = transactions.get(client);
 

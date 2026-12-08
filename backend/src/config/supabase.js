@@ -1,12 +1,12 @@
 
-// Import the Supabase client to connect the backend to Supabase.
+
 const { createClient } = require("@supabase/supabase-js");
 
 // Get the Supabase URL and secret key from environment variables.
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SECRET_KEY;
 
-// Stop the application if the required Supabase settings are missing.
+// Require Supabase configuration at startup.
 if (!supabaseUrl || !supabaseKey) {
   throw new Error(
     "Missing SUPABASE_URL or SUPABASE_SECRET_KEY"
@@ -28,5 +28,5 @@ const supabase = createClient(
   }
 );
 
-// Export the client so other backend files can use it.
+
 module.exports = supabase;

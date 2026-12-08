@@ -1,5 +1,5 @@
 
-// Import the authentication form used for login and registration.
+
 import { AuthForm } from "@/components/AuthForm";
 
 // Create the registration page for new students and tutors.

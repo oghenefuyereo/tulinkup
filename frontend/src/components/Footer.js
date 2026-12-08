@@ -1,8 +1,8 @@
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
-// Import the TuLinkUp logo.
+
 import { Logo } from "./Logo";
 
 // Create the footer displayed at the bottom of the website.

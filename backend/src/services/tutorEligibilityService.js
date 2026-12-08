@@ -2,14 +2,14 @@
 
 const pool = require("../config/db");
 
-// Create an error that controllers can handle.
+// Create a tutor eligibility error.
 function eligibilityError(message, statusCode = 409) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 }
 
-// Make sure the tutor ID is a valid database ID.
+// Validate the tutor's database ID.
 function validateTutorId(value) {
   if (
     typeof value !== "string" &&
@@ -37,7 +37,7 @@ function validateTutorId(value) {
   return id;
 }
 
-// Check whether a tutor can offer new tutoring services.
+// Check eligibility to offer tutoring services.
 async function requireEligibleTutor(tutorId, db = pool) {
   const id = validateTutorId(tutorId);
 

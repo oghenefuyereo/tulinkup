@@ -1,7 +1,7 @@
 
 "use client";
 
-// Import React hooks and Next.js navigation.
+
 import { useEffect, useState } from "react";
 
 // Get today's date in the browser's local timezone.

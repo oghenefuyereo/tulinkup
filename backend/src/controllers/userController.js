@@ -1,8 +1,8 @@
 
-// Import the database connection to manage user account information.
+
 const pool = require("../config/db");
 
-// Get the account details of the currently logged-in user.
+// Load the authenticated user's account.
 const getMyAccount = async (req, res) => {
   try {
     // Find the user's account using their authenticated user ID.
@@ -27,7 +27,7 @@ const getMyAccount = async (req, res) => {
       user: result.rows[0],
     });
   } catch (error) {
-    // Log any errors that happen while loading the account.
+
     console.error("Get account error:", error.message);
 
     res.status(500).json({
@@ -37,7 +37,7 @@ const getMyAccount = async (req, res) => {
   }
 };
 
-// Allow a logged-in user to update their name and phone number.
+// Update the authenticated user's contact details.
 const updateMyAccount = async (req, res) => {
   try {
     // Get the updated account details from the request.
@@ -100,7 +100,7 @@ const updateMyAccount = async (req, res) => {
       user: result.rows[0],
     });
   } catch (error) {
-    // Log any errors that happen while updating the account.
+
     console.error("Update account error:", error.message);
 
     res.status(500).json({
@@ -110,7 +110,7 @@ const updateMyAccount = async (req, res) => {
   }
 };
 
-// Export both functions so they can be used in the account routes.
+
 module.exports = {
   getMyAccount,
   updateMyAccount,

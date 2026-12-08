@@ -1,27 +1,27 @@
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
-// Import notFound to display a 404 page when a tutor does not exist.
+
 import { notFound } from "next/navigation";
 
-// Import the booking form and mobile navigation components.
+
 import { BookingForm } from "@/components/BookingForm";
 import { MobileNav } from "@/components/MobileNav";
 
-// Make sure the page loads fresh information for each request.
+// Render fresh data for each request.
 export const dynamic = "force-dynamic";
 
 // Set the Express backend URL for tutor and availability requests.
 const API_URL =
   process.env.API_URL || "http://localhost:5001";
 
-// Create the page where students can book a session with a tutor.
+// Tutor booking page.
 export default async function BookingPage({ params }) {
-  // Get the tutor's unique slug from the page URL.
+  // Read the tutor slug from the URL.
   const { slug } = await params;
 
-  // Request the selected tutor's profile from the Express backend.
+  // Load the selected tutor's profile.
   const tutorResponse = await fetch(
     `${API_URL}/api/tutors/${encodeURIComponent(slug)}`,
     {
@@ -29,7 +29,7 @@ export default async function BookingPage({ params }) {
     }
   );
 
-  // Display a 404 page if the tutor cannot be found.
+  // Return 404 for an unknown tutor.
   if (tutorResponse.status === 404) {
     notFound();
   }
@@ -41,7 +41,7 @@ export default async function BookingPage({ params }) {
     );
   }
 
-  // Read the tutor information returned by the backend.
+
   const tutorData = await tutorResponse.json();
   const tutor = tutorData.tutor;
 
@@ -61,7 +61,7 @@ export default async function BookingPage({ params }) {
     );
   }
 
-  // Request the tutor's available time slots from the backend.
+  // Load the tutor's available time slots.
   const availabilityResponse = await fetch(
     `${API_URL}/api/availability/tutor/${encodeURIComponent(tutorId)}`,
     {
@@ -86,10 +86,10 @@ export default async function BookingPage({ params }) {
     );
   }
 
-  // Read the tutor's availability information.
+
   const availabilityData = await availabilityResponse.json();
 
-  // Get the available slots or use an empty list if none are returned.
+  // Default to an empty availability list.
   const slots = Array.isArray(availabilityData.slots)
     ? availabilityData.slots
     : Array.isArray(availabilityData.availability)
@@ -107,10 +107,10 @@ export default async function BookingPage({ params }) {
   // Display the booking page with the tutor's available sessions.
   return (
     <>
-      {/* Main container for the tutor booking page. */}
+      {/* Booking layout */}
       <main className="min-h-screen bg-[#f7f9fd] py-8 sm:py-12">
         <div className="page-wrap">
-          {/* Provide a link back to the selected tutor's profile. */}
+          {/* Back to tutor profile */}
           <Link
             href={`/tutors/${encodeURIComponent(slug)}`}
             className="text-sm font-bold text-[#52617b]"
@@ -118,7 +118,7 @@ export default async function BookingPage({ params }) {
             ← Back to profile
           </Link>
 
-          {/* Display the booking page heading. */}
+          {/* Booking heading */}
           <p className="eyebrow mt-7">
             Book a session
           </p>
@@ -134,7 +134,7 @@ export default async function BookingPage({ params }) {
             what you want to achieve.
           </p>
 
-          {/* Display the booking form with the tutor's available slots. */}
+          {/* Booking form */}
           <div className="mt-8">
             <BookingForm
               tutor={tutor}
@@ -144,7 +144,7 @@ export default async function BookingPage({ params }) {
         </div>
       </main>
 
-      {/* Display the mobile navigation menu. */}
+      {/* Mobile navigation */}
       <MobileNav />
     </>
   );

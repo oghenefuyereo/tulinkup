@@ -66,12 +66,12 @@ function positiveInteger(value, fallback, maximum) {
   return number;
 }
 
-// Escape search characters so they are treated as literal text.
+// Escape SQL search wildcards.
 function escapeSearch(value) {
   return value.replace(/[!%_]/g, character => "!" + character);
 }
 
-// Validate the filters supported by each monitoring endpoint.
+// Validate endpoint-specific filters.
 function getFilters(query, mode) {
   const allowed = [
     "page",

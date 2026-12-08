@@ -5,7 +5,7 @@ const pool = require("../config/db");
 // Track active administrator transactions and their verified actors.
 const activeTransactions = new WeakMap();
 
-// Create an error that administrator controllers can handle.
+// Create an administrator service error.
 function adminTransactionError(message, statusCode = 500) {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -49,7 +49,7 @@ function validateAdminId(value) {
   return id;
 }
 
-// Make sure the client belongs to an active administrator transaction.
+// Require an active administrator transaction.
 function validateAdminTransactionClient(client, adminId) {
   const id = validateAdminId(adminId);
 
@@ -99,7 +99,7 @@ async function lockActiveAdministrator(client, adminId) {
   }
 }
 
-// Run administrator operations using a single database transaction.
+// Run administrator operations in one transaction.
 async function withAdminTransaction(
   adminId,
   callback,

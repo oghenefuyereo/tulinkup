@@ -111,7 +111,7 @@ async function recordAdminAudit(client, input) {
     ]
   );
 
-  // Make sure PostgreSQL returned the expected audit record.
+  // Verify the returned audit record.
   if (
     !result ||
     result.command !== "INSERT" ||

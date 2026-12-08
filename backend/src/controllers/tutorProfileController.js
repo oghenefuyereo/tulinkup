@@ -1,4 +1,4 @@
-// Import the database connection to manage tutor profiles.
+
 const pool = require("../config/db");
 
 // Import the platform pricing configuration.
@@ -80,7 +80,7 @@ const getTutorProfiles = async (req, res) => {
   res.set("Cache-Control", "no-store");
 
   try {
-    // Retrieve the current platform pricing rules.
+    // Load current pricing rules.
     const pricing = await getPricingConfig();
 
     // Get tutor details and combine each tutor's subjects into a list.
@@ -136,7 +136,7 @@ const getTutorProfiles = async (req, res) => {
       tutors,
     });
   } catch (error) {
-    // Log any errors that happen while loading tutor profiles.
+
     console.error(
       "Get tutor profiles error:",
       error.message
@@ -175,7 +175,7 @@ const getTutorProfileBySlug = async (req, res) => {
       });
     }
 
-    // Retrieve the current platform pricing rules.
+    // Load current pricing rules.
     const pricing = await getPricingConfig();
 
     // Prepare the tutor's profile and pricing information.
@@ -190,7 +190,7 @@ const getTutorProfileBySlug = async (req, res) => {
       tutor,
     });
   } catch (error) {
-    // Log any errors that happen while retrieving the tutor profile.
+
     console.error(
       "Get tutor profile error:",
       error.message
@@ -203,7 +203,7 @@ const getTutorProfileBySlug = async (req, res) => {
   }
 };
 
-// Allow a tutor to create a profile with their professional details.
+// Create a tutor's professional profile.
 const createTutorProfile = async (req, res) => {
   let client;
   let transactionStarted = false;
@@ -266,7 +266,7 @@ const createTutorProfile = async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Retrieve the current platform pricing rules.
+    // Load current pricing rules.
     const pricing = await getPricingConfig(client);
 
     // Validate the tutor's hourly rate.
@@ -369,14 +369,14 @@ const createTutorProfile = async (req, res) => {
           : "Unable to create tutor profile",
     });
   } finally {
-    // Release the database connection after the request is finished.
+    // Release the database connection.
     if (client) {
       client.release();
     }
   }
 };
 
-// Allow tutors to update their existing profile information.
+// Update a tutor's professional profile.
 const updateTutorProfile = async (req, res) => {
   let client;
   let transactionStarted = false;
@@ -431,7 +431,7 @@ const updateTutorProfile = async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Retrieve the current platform pricing rules.
+    // Load current pricing rules.
     const pricing = await getPricingConfig(client);
 
     // Validate the new hourly rate when one is provided.
@@ -522,7 +522,7 @@ const updateTutorProfile = async (req, res) => {
       }
     }
 
-    // Log any errors that happen while updating the profile.
+
     console.error(
       "Update tutor profile error:",
       error.message
@@ -533,17 +533,17 @@ const updateTutorProfile = async (req, res) => {
       message: "Unable to update tutor profile",
     });
   } finally {
-    // Release the database connection after the request is finished.
+    // Release the database connection.
     if (client) {
       client.release();
     }
   }
 };
 
-// Allow tutors to delete their own profiles.
+// Delete the authenticated tutor's profile.
 const deleteTutorProfile = async (req, res) => {
   try {
-    // Make sure the logged-in user is a tutor.
+    // Restrict access to tutors.
     if (
       !req.user?.userId ||
       req.user?.role !== "tutor"
@@ -576,7 +576,7 @@ const deleteTutorProfile = async (req, res) => {
       message: "Tutor profile deleted successfully",
     });
   } catch (error) {
-    // Log any errors that happen while deleting the tutor profile.
+
     console.error(
       "Delete tutor profile error:",
       error.message
@@ -589,7 +589,7 @@ const deleteTutorProfile = async (req, res) => {
   }
 };
 
-// Export the functions so they can be used in the tutor profile routes.
+
 module.exports = {
   getTutorProfiles,
   getTutorProfileBySlug,

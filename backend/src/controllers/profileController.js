@@ -1,4 +1,4 @@
-// Import the database connection to update student and tutor profiles.
+
 const pool = require("../config/db");
 
 // Import the platform pricing rules.
@@ -38,7 +38,7 @@ function validateHourlyRate(hourlyRate, pricing) {
   return hourlyRateCents;
 }
 
-// Allow authenticated users to update their own profile information.
+// Update the authenticated user's profile.
 async function updateProfile(req, res) {
   // Get the user's ID and role from their authentication details.
   const userId = req.user?.userId;
@@ -337,14 +337,14 @@ async function updateProfile(req, res) {
       error: "Unable to update profile.",
     });
   } finally {
-    // Release the database connection after the request is finished.
+    // Release the database connection.
     if (client) {
       client.release();
     }
   }
 }
 
-// Export the function so it can be used in the profile routes.
+
 module.exports = {
   updateProfile,
 };

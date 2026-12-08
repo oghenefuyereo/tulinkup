@@ -1,5 +1,5 @@
 
-// Import Link to navigate between pages in Next.js.
+
 import Link from "next/link";
 
 // Create the page displayed when a requested page cannot be found.

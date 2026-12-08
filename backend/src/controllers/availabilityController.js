@@ -1,9 +1,9 @@
 
-// Import the database connection so we can manage tutor availability.
+
 const pool = require("../config/db");
 const { UPCOMING_AVAILABILITY_SQL } = require("../utils/schedulingConflict");
 
-// Check that a date is real and follows the YYYY-MM-DD format.
+// Validate the calendar date and YYYY-MM-DD format.
 function isValidDate(value) {
   if (typeof value !== "string") return false;
 
@@ -21,7 +21,7 @@ function isValidDate(value) {
   );
 }
 
-// Check that the time is written in a valid 24-hour format.
+// Validate the 24-hour time format.
 function isValidTime(value) {
   return (
     typeof value === "string" &&
@@ -29,7 +29,7 @@ function isValidTime(value) {
   );
 }
 
-// Keep only the hours and minutes from a time value.
+// Extract hours and minutes.
 function normalizeTime(value) {
   return value.slice(0, 5);
 }
@@ -60,7 +60,7 @@ async function hasTutorProfile(userId) {
   return result.rowCount > 0;
 }
 
-// Get all availability slots created by the logged-in tutor.
+// List the authenticated tutor's availability.
 async function getMyAvailability(req, res) {
   try {
     // Only tutors should be able to access their availability dashboard.
@@ -94,10 +94,10 @@ async function getMyAvailability(req, res) {
   }
 }
 
-// Allow a tutor to add a new available date and time.
+// Create an availability slot.
 async function createAvailability(req, res) {
   try {
-    // Make sure the logged-in user is a tutor.
+    // Restrict access to tutors.
     if (req.user?.role !== "tutor") {
       return res.status(403).json({
         error: "Tutor access required.",
@@ -179,7 +179,7 @@ async function createAvailability(req, res) {
   }
 }
 
-// Allow a tutor to make changes to an existing availability slot.
+// Update an availability slot.
 async function updateAvailability(req, res) {
   try {
     // Prevent users who are not tutors from updating availability.
@@ -260,7 +260,7 @@ async function updateAvailability(req, res) {
   }
 }
 
-// Allow a tutor to remove an availability slot.
+// Delete an availability slot.
 async function deleteAvailability(req, res) {
   try {
     // Only tutors can delete their availability.
@@ -292,7 +292,7 @@ async function deleteAvailability(req, res) {
       message: "Availability deleted successfully.",
     });
   } catch (error) {
-    // Log any errors that happen while deleting availability.
+
     console.error("Delete availability error:", error);
 
     return res.status(500).json({
@@ -301,7 +301,7 @@ async function deleteAvailability(req, res) {
   }
 }
 
-// Get a tutor's available time slots for students to view.
+// List a tutor's public availability.
 async function getTutorAvailability(req, res) {
   res.set("Cache-Control", "no-store");
 
@@ -340,7 +340,7 @@ async function getTutorAvailability(req, res) {
       availability: result.rows.map(formatSlot),
     });
   } catch (error) {
-    // Log any errors while loading the tutor's public availability.
+
     console.error("Public availability error:", error);
 
     return res.status(500).json({
@@ -349,7 +349,7 @@ async function getTutorAvailability(req, res) {
   }
 }
 
-// Export the functions so they can be used in the availability routes.
+
 module.exports = {
   getMyAvailability,
   createAvailability,

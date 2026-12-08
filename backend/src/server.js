@@ -21,7 +21,7 @@ const { createAccountEmailWorker } = require("./workers/accountEmailWorker");
 
 const { handleStripeWebhook } = require("./controllers/stripeWebhookController");
 
-// Routes for the main features of TuLinkUp.
+// Core platform routes.
 const authRoutes = require("./routes/authRoutes");
 const tutorRoutes = require("./routes/tutorRoutes");
 const tutorVerificationRoutes = require("./routes/tutorVerificationRoutes");
@@ -79,7 +79,7 @@ app.use("/api/live-sessions/webhook", createLiveKitWebhookRouter());
 // Allow Express to read JSON sent from the frontend.
 app.use(express.json({ limit: "1mb" }));
 
-// Check that the backend is running.
+// Backend health check.
 app.get("/api", (req, res) => {
   res.json({
     success: true,
@@ -87,7 +87,7 @@ app.get("/api", (req, res) => {
   });
 });
 
-// Another simple way to check if the server is working.
+// Additional health check endpoint.
 app.get("/health", (req, res) => {
   res.json({
     success: true,
@@ -97,7 +97,7 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Health check using the API path.
+// API health check.
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
@@ -107,7 +107,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Check if the backend can connect to Supabase.
+// Check database connectivity.
 app.get("/api/db-test", async (req, res) => {
   try {
     const result = await pool.query(
@@ -129,7 +129,7 @@ app.get("/api/db-test", async (req, res) => {
   }
 });
 
-// Connect the routes to their API paths.
+// Register API routes.
 app.use("/api/auth", authRoutes);
 
 // Register protected administrator endpoints.
@@ -158,7 +158,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/messages", messagingRoutes);
 app.use("/api/realtime", realtimeRoutes);
 
-// Return a 404 response if the requested route does not exist.
+// Handle unknown routes.
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -190,7 +190,7 @@ app.use((error, req, res, next) => {
     });
   }
 
-  // Let the user know if the JSON they sent is invalid.
+  // Return an invalid JSON response.
   if (
     error instanceof SyntaxError &&
     error.status === 400 &&

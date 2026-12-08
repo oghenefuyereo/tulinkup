@@ -119,7 +119,7 @@ async function withTutorVerificationTransaction(
   }
 }
 
-// Retrieve a tutor's verification history.
+// Load the tutor's verification history.
 async function listTutorVerifications(
   tutorUserId,
   database = pool
@@ -161,7 +161,7 @@ async function listTutorVerifications(
   );
 }
 
-// Retrieve one verification belonging to the authenticated tutor.
+// Load a verification owned by the authenticated tutor.
 async function getTutorVerification(
   tutorUserId,
   verificationId,

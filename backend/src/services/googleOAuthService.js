@@ -39,7 +39,7 @@ function createOAuthChallenge() {
   };
 }
 
-// Generate the Google authorization URL.
+// Build the Google authorization URL.
 function createAuthorizationUrl(challenge) {
   const client = createGoogleClient();
 

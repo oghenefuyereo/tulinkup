@@ -1,8 +1,8 @@
 
-// Import Link to navigate to the homepage.
+
 import Link from "next/link";
 
-// Import Image to display the TuLinkUp logo.
+
 import Image from "next/image";
 
 // Create a reusable logo component for the website.

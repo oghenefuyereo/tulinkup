@@ -4,11 +4,11 @@ import AdminOverviewRefresh from "@/components/AdminOverviewRefresh";
 import Link from "next/link";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
-// Import the tools needed to read cookies and redirect users.
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-// Always load fresh dashboard data instead of using cached data.
+// Load dashboard data without caching.
 export const dynamic = "force-dynamic";
 
 export const metadata = {
@@ -53,7 +53,7 @@ function VerificationError() {
   );
 }
 
-// Check who is signed in and load the administrator dashboard.
+// Authenticate and load the administrator dashboard.
 export default async function AdminDashboard() {
   const cookieStore = await cookies();
 
@@ -120,7 +120,7 @@ export default async function AdminDashboard() {
   let adminResponse;
 
   // Get the dashboard data and confirm administrator access.
-  // Use try and catch to handle errors from the backend request.
+
   try {
     adminResponse = await getProtectedData(
       "/api/admin/dashboard",
@@ -140,7 +140,7 @@ export default async function AdminDashboard() {
 
   let dashboard;
 
-  // Convert the backend response into a JavaScript object.
+
   try {
     dashboard = await adminResponse.json();
   } catch {
@@ -149,12 +149,12 @@ export default async function AdminDashboard() {
 
   const statistics = dashboard?.statistics;
 
-  // Check that a count is a safe whole number and is not negative.
+  // Require a non-negative safe integer.
   function validCount(value) {
     return Number.isSafeInteger(value) && value >= 0;
   }
 
-  // Group related statistics so they can be displayed together.
+
   const statisticGroups = [
     {
       title: "Platform users",
@@ -212,7 +212,7 @@ export default async function AdminDashboard() {
 
   const users = statistics?.users;
 
-  // Make sure the account counts match the total number of users.
+  // Verify that account counts match the user total.
   if (
     users && (users.students + users.tutors + users.administrators !== users.total ||
     users.active + users.suspended + users.removed !== users.total)
@@ -268,14 +268,14 @@ export default async function AdminDashboard() {
   // Format numbers to make large counts easier to read.
   const numberFormat = new Intl.NumberFormat("en-CA");
 
-  // Display the last updated date and time in Toronto time.
+  // Format the last update in Toronto time.
   const updatedAt = new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "America/Toronto",
   }).format(new Date(dashboard.generatedAt));
 
-  // Display the dashboard information in the browser.
+
   return (
     <AdminDashboardShell name={fullName} access={user.adminAccess} activePage="overview">
       <div className="min-w-0">
@@ -310,7 +310,7 @@ export default async function AdminDashboard() {
           </h2>
 
           <div className="mt-4 grid gap-5 xl:grid-cols-2">
-            {/* Use map() to create a card for each group of statistics. */}
+            {/* Statistics cards */}
             {statisticGroups.map(group => (
               <article key={group.title} className="panel p-5">
                 <div className="flex items-center justify-between gap-3">
@@ -365,7 +365,7 @@ export default async function AdminDashboard() {
           </h2>
 
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {/* Create a navigation card for each module in the array. */}
+            {/* Administration modules */}
             {modules.filter(module => canVisitAdminPage(user.adminAccess, module.href)).map(module => (
               <Link
                 key={module.href}

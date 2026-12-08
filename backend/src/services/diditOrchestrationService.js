@@ -22,7 +22,7 @@ const {
   markDiditReservationUncertain,
 } = require("./diditReservationService");
 
-// Return only the verification information needed by the caller.
+// Return only required verification details.
 function summarizeVerification(record) {
   return {
     id: record.id,

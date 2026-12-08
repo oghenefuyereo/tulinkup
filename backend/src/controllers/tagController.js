@@ -1,8 +1,8 @@
 
-// Import the database connection to retrieve tags.
+
 const pool = require("../config/db");
 
-// Get all available tags from the database.
+// List available tags.
 const getTags = async (req, res) => {
   try {
     // Get the tags and arrange them in alphabetical order.
@@ -18,7 +18,7 @@ const getTags = async (req, res) => {
       tags: result.rows,
     });
   } catch (error) {
-    // Log any errors that happen while loading tags.
+
     console.error("Get tags error:", error.message);
 
     res.status(500).json({
@@ -28,7 +28,7 @@ const getTags = async (req, res) => {
   }
 };
 
-// Get a specific tag using its ID.
+// Find a tag by ID.
 const getTagById = async (req, res) => {
   try {
     // Get the tag ID from the URL.
@@ -64,7 +64,7 @@ const getTagById = async (req, res) => {
       tag: result.rows[0],
     });
   } catch (error) {
-    // Log any errors that happen while retrieving the tag.
+
     console.error("Get tag error:", error.message);
 
     res.status(500).json({
@@ -74,7 +74,7 @@ const getTagById = async (req, res) => {
   }
 };
 
-// Export both functions so they can be used in the tag routes.
+
 module.exports = {
   getTags,
   getTagById,

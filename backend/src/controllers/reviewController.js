@@ -2,7 +2,7 @@ const { transaction } = require("../services/accountEmailService");
 const { verifyAdminActor, recordAdminSecurityEvent } = require("../services/adminPermissions");
 
 
-// Import the database connection to manage tutor reviews.
+
 const pool = require("../config/db");
 
 // Get all reviews for a specific tutor.
@@ -34,7 +34,7 @@ const getTutorReviews = async (req, res) => {
       reviews: result.rows,
     });
   } catch (error) {
-    // Log any errors that happen while loading reviews.
+
     console.error("Get reviews error:", error.message);
 
     res.status(500).json({
@@ -44,7 +44,7 @@ const getTutorReviews = async (req, res) => {
   }
 };
 
-// Allow a student to submit a review for a tutor.
+// Create a tutor review.
 const createReview = async (req, res) => {
   try {
     // Get the logged-in student's ID and the submitted review details.
@@ -89,7 +89,7 @@ const createReview = async (req, res) => {
       review: result.rows[0],
     });
   } catch (error) {
-    // Log any errors that happen while creating a review.
+
     console.error("Create review error:", error.message);
 
     res.status(500).json({
@@ -99,7 +99,7 @@ const createReview = async (req, res) => {
   }
 };
 
-// Allow a student to update a review they previously submitted.
+// Update a student's own review.
 const updateReview = async (req, res) => {
   try {
     // Get the review ID and the updated rating and comment.
@@ -147,7 +147,7 @@ const updateReview = async (req, res) => {
       review: result.rows[0],
     });
   } catch (error) {
-    // Log any errors that happen while updating the review.
+
     console.error("Update review error:", error.message);
 
     res.status(500).json({
@@ -157,7 +157,7 @@ const updateReview = async (req, res) => {
   }
 };
 
-// Allow an administrator to remove a review.
+// Delete a review as an administrator.
 const deleteReview = async (req, res) => {
   try {
     const result = await transaction(async client => {
@@ -186,7 +186,7 @@ const deleteReview = async (req, res) => {
     if (error.statusCode === 403) {
       return res.status(403).json({ success: false, message: "Administrator permission required." });
     }
-    // Log any errors that happen while deleting a review.
+
     console.error("Delete review error:", error.message);
 
     res.status(500).json({
@@ -196,7 +196,7 @@ const deleteReview = async (req, res) => {
   }
 };
 
-// Export the functions so they can be used in the review routes.
+
 module.exports = {
   getTutorReviews,
   createReview,

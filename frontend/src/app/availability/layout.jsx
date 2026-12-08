@@ -16,6 +16,6 @@ export const metadata = {
 
 // Create the layout for the tutor availability page.
 export default function AvailabilityLayout({ children }) {
-  // Display the page content inside this layout.
+
   return children;
 }

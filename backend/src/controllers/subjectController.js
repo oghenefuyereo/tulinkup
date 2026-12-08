@@ -1,8 +1,8 @@
 
-// Import the database connection to retrieve subjects.
+
 const pool = require("../config/db");
 
-// Get the list of subjects, with optional category and search filters.
+// List subjects with optional search and category filters.
 const getSubjects = async (req, res) => {
   try {
     // Get the category and search term from the URL.
@@ -44,7 +44,7 @@ const getSubjects = async (req, res) => {
       subjects: result.rows,
     });
   } catch (error) {
-    // Log any errors that happen while loading subjects.
+
     console.error("Get subjects error:", error.message);
 
     res.status(500).json({
@@ -54,7 +54,7 @@ const getSubjects = async (req, res) => {
   }
 };
 
-// Get a single subject using its unique URL slug.
+// Find a subject by slug.
 const getSubjectBySlug = async (req, res) => {
   try {
     // Search the database for the requested subject.
@@ -79,7 +79,7 @@ const getSubjectBySlug = async (req, res) => {
       subject: result.rows[0],
     });
   } catch (error) {
-    // Log any errors that happen while retrieving the subject.
+
     console.error("Get subject error:", error.message);
 
     res.status(500).json({
@@ -89,7 +89,7 @@ const getSubjectBySlug = async (req, res) => {
   }
 };
 
-// Export both functions so they can be used in the subject routes.
+
 module.exports = {
   getSubjects,
   getSubjectBySlug,

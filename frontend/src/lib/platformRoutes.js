@@ -35,7 +35,7 @@ export function isPlatformRoute(pathname) {
   );
 }
 
-// Determine whether a navigation item is active.
+// Check the active navigation item.
 export function isPlatformLinkActive(pathname, href) {
   if (!href || typeof pathname !== "string") {
     return false;
