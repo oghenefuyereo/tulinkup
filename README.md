@@ -21,7 +21,7 @@ I also continued improving the student, tutor, and administrator dashboards, mes
 
 My purpose for developing this software is to deepen my understanding of networking, improve my problem-solving skills, and gain practical experience building secure, maintainable, and connected software that solves real-world problems.
 
-[Software Demo Video](VIDEO_LINK)
+[Software Demo Video](https://youtu.be/NNiWus8NXgo)
 
 [TuLinkUp Staging Application](https://tulinkup-staging.vercel.app)
 
