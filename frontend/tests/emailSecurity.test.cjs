@@ -16,7 +16,17 @@ function compile(file, globals = {}, imports = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   });
   const exports = {};
-  vm.runInNewContext(outputText, { exports, require: id => imports[id] ?? require(id), ...globals });
+  vm.runInNewContext(outputText, {
+    exports,
+    require: id => {
+      if (Object.hasOwn(imports, id)) return imports[id];
+      if (file === "components/AccountEmailForm.js" && id === "./PasswordField") {
+        return compile("components/PasswordField.jsx");
+      }
+      return require(id);
+    },
+    ...globals,
+  });
   return exports;
 }
 
@@ -268,4 +278,67 @@ test("requirements proxy forwards only the token and strips identity fields", as
   request.headers.set("Origin", "https://outside.example");
   assert.equal((await forwardAccountEmail(request, "reset-password/requirements")).status, 403);
   assert.equal(calls.length, 1);
+});
+
+test("password field starts masked, toggles without submission and preserves input", () => {
+  const { default: PasswordField } = compile("components/PasswordField.jsx");
+  const html = renderToStaticMarkup(React.createElement(PasswordField, {
+    label: "New password", autoComplete: "new-password", required: true, minLength: 8,
+    value: "Example-only-123!", onChange() {},
+  }));
+  assert.match(html, /type="password"/);
+  assert.match(html, /type="button"/);
+  assert.match(html, /aria-label="Show password"/);
+  assert.match(html, /autocomplete="new-password"/i);
+
+  function createField(label) {
+    let visible = false;
+    let initialized = false;
+    let value = "Example-only-123!";
+    const { default: Field } = compile("components/PasswordField.jsx", {}, {
+      react: {
+        useId: () => label.replaceAll(" ", "-"),
+        useState(initial) {
+          if (!initialized) {
+            visible = initial;
+            initialized = true;
+          }
+          return [visible, update => {
+            visible = typeof update === "function" ? update(visible) : update;
+          }];
+        },
+      },
+    });
+    function find(element, type) {
+      if (!React.isValidElement(element)) return undefined;
+      if (element.type === type) return element;
+      return React.Children.toArray(element.props.children)
+        .map(child => find(child, type)).find(Boolean);
+    }
+    function render() {
+      const tree = Field({
+        label, value, autoComplete: "new-password",
+        onChange: event => { value = event.target.value; },
+      });
+      return { input: find(tree, "input").props, button: find(tree, "button").props };
+    }
+    return { render };
+  }
+
+  const first = createField("New password");
+  const second = createField("Confirm password");
+  assert.equal(first.render().input.type, "password");
+  assert.equal(second.render().input.type, "password");
+  first.render().input.onChange({ target: { value: "Edited-example-123!" } });
+  assert.equal(first.render().button.type, "button");
+  first.render().button.onClick();
+  assert.equal(first.render().input.type, "text");
+  assert.equal(first.render().button["aria-label"], "Hide password");
+  assert.equal(first.render().input.value, "Edited-example-123!");
+  assert.equal(second.render().input.type, "password");
+
+  first.render().button.onClick();
+  assert.equal(first.render().input.type, "password");
+  assert.equal(first.render().button["aria-label"], "Show password");
+  assert.equal(first.render().input.value, "Edited-example-123!");
 });

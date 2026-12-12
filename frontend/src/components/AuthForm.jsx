@@ -3,6 +3,7 @@
 "use client";
 
 // Import Link for navigation between login and registration pages.
+import PasswordField from "./PasswordField";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { termsOfService } from "@/content/termsOfService";
@@ -436,18 +437,17 @@ export function AuthForm({
               />
             </label>
 
-            {!register && <label className="block">
-              <span className="form-label">Password</span>
-              <input
+            {!register && (
+              <PasswordField
+                label="Password"
                 required
                 minLength={8}
-                type="password"
-                className="form-input"
+                autoComplete="current-password"
                 value={form.password}
                 onChange={(e) => set("password", e.target.value)}
                 placeholder="At least 8 characters"
               />
-            </label>}
+            )}
 
             {register && <p className="text-sm text-[#68758c]">You’ll choose a password after verifying your email.</p>}
 

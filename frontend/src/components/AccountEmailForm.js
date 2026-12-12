@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordField from "./PasswordField";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
@@ -286,16 +287,10 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                 </label>
               )}
               {showPassword && <>
-                <label className="block">
-                  <span className="form-label">New password</span>
-                  <input className="form-input" type="password" autoComplete="new-password" required minLength={8}
-                    maxLength={72} value={password} onChange={event => setPassword(event.target.value)} />
-                </label>
-                <label className="block">
-                  <span className="form-label">Confirm password</span>
-                  <input className="form-input" type="password" autoComplete="new-password" required minLength={8}
-                    maxLength={72} value={confirm} onChange={event => setConfirm(event.target.value)} />
-                </label>
+                <PasswordField label="New password" autoComplete="new-password" required minLength={8}
+                  maxLength={72} value={password} onChange={event => setPassword(event.target.value)} />
+                <PasswordField label="Confirm password" autoComplete="new-password" required minLength={8}
+                  maxLength={72} value={confirm} onChange={event => setConfirm(event.target.value)} />
               </>}
               {reset && requiresRecoveryProof && (
                 <div>
