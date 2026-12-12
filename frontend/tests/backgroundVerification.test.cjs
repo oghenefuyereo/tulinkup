@@ -34,22 +34,46 @@ test("only an explicit empty successful status can establish that background ver
   assert.equal(helpers.backgroundStatusLabel("verified"), "Approved (sandbox)");
 });
 
-test("tutor panel shows loading or unavailability rather than Not started without confirmed background status", () => {
+test("tutor identity panel and application fail closed while status is loading or unavailable", () => {
   const compilePanel = react => load("components/verification/TutorVerificationPanel.js", {
     react,
     "@/components/Icons": { Icon: () => null },
     "@/components/TutorApplicationDraft": () => null,
     "@/lib/backgroundVerification": helpers,
   }).TutorVerificationPanel;
-  assert.match(renderToStaticMarkup(React.createElement(compilePanel(React))), /Loading background status/);
-  const mock = {
+  const identityLoading = renderToStaticMarkup(React.createElement(compilePanel(React)));
+  assert.match(identityLoading, /Loading verification history/);
+  assert.match(identityLoading, /disabled[^>]*>Verify my identity/);
+  assert.doesNotMatch(identityLoading, /Not started|No verification records|Approved/);
+
+  let index = 0;
+  const identityErrorReact = {
+    ...React, useEffect() {},
+    useState(initial) {
+      const slot = index++;
+      return [slot === 1 ? false : slot === 3
+        ? "Unable to load verification history. Please refresh." : initial, () => {}];
+    },
+  };
+  const identityError = renderToStaticMarkup(React.createElement(compilePanel(identityErrorReact)));
+  assert.match(identityError, /Unable to load verification history/);
+  assert.match(identityError, /disabled[^>]*>Verify my identity/);
+  assert.doesNotMatch(identityError, /Not started|No verification records|Approved/);
+
+  const compileApplication = react => load("components/TutorApplicationDraft.js", {
+    react,
+  }).default;
+  const loading = renderToStaticMarkup(React.createElement(compileApplication(React)));
+  assert.match(loading, /Loading application status/);
+  assert.doesNotMatch(loading, /Not started|Application successfully submitted|has been approved|Start application|Continue application|Submit application|Submit sample document/i);
+  const unavailableReact = {
     ...React, useEffect() {},
     useState(initial) { return [initial === "loading" ? "unavailable" : initial, () => {}]; },
   };
-  const html = renderToStaticMarkup(React.createElement(compilePanel(mock)));
-  assert.match(html, /Background status unavailable/);
-  assert.doesNotMatch(html, /Not started/);
-  assert.match(html, /disabled[^>]*>Submit sample document/);
+  const unavailable = renderToStaticMarkup(React.createElement(compileApplication(unavailableReact)));
+  assert.match(unavailable, /Application status is unavailable/);
+  assert.match(unavailable, /Refresh application status/);
+  assert.doesNotMatch(unavailable, /Not started|Application successfully submitted|has been approved|Start application|Continue application|Submit application|Submit sample document/i);
 });
 
 test("conflicts and ambiguous review responses never claim that the local action succeeded", () => {

@@ -18,7 +18,9 @@ function loadSource(file) {
 
 const source = loadSource("lib/adminNavigation.js") + loadSource("lib/session.js") + loadSource("proxy.js");
 const origin = "https://tulinkup.example";
-const verification = "/dashboard/admin/background-verifications";
+// The active tutor review route replaces the retired background review page.
+const verification = "/dashboard/admin/tutor-approvals";
+const retiredBackgroundReview = "/dashboard/admin/background-verifications";
 const guestPages = ["/login", "/register", "/forgot-password"];
 
 function setup(fetch) {
@@ -171,5 +173,18 @@ test("administrator dashboard paths require the assigned permission or Super Adm
   for (const page of ["/dashboard/admin/administrators", "/dashboard/admin/audit-logs", verification]) {
     const denied = await proxy(request(page, "session"));
     assert.equal(denied.headers.get("location"), origin + "/dashboard/admin");
+  }
+});
+
+test("retired administrator background review route cannot be entered even by a Super Admin", async () => {
+  for (const role of ["admin", "student", "tutor"]) {
+    const { proxy } = setup(async () => Response.json({
+      user: { role, adminAccess: { tier: "super_admin" } },
+    }));
+    const response = await proxy(request(retiredBackgroundReview + "?next=https://other.example", "session"));
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get("location"), origin + "/dashboard/" + role);
+    assert.equal(response.headers.get("x-middleware-next"), null);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
   }
 });
