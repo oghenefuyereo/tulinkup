@@ -21,7 +21,8 @@ function getHourlyRateCents(value, pricing) {
 
   if (
     !Number.isFinite(rate) ||
-    rate < pricing.MIN_PRIVATE_HOURLY_RATE_CENTS / 100 ||
+    rate < 0 ||
+    (rate > 0 && rate < pricing.MIN_PRIVATE_HOURLY_RATE_CENTS / 100) ||
     rate > pricing.MAX_PRIVATE_HOURLY_RATE_CENTS / 100
   ) {
     return null;
@@ -267,7 +268,7 @@ const createTutorProfile = async (req, res) => {
     transactionStarted = true;
 
     // Retrieve the current platform pricing rules.
-    const pricing = await getPricingConfig(client);
+    const pricing = await getPricingConfig(client, { lock: true });
 
     // Validate the tutor's hourly rate.
     const hourlyRateCents = getHourlyRateCents(
@@ -432,7 +433,7 @@ const updateTutorProfile = async (req, res) => {
     transactionStarted = true;
 
     // Retrieve the current platform pricing rules.
-    const pricing = await getPricingConfig(client);
+    const pricing = await getPricingConfig(client, { lock: true });
 
     // Validate the new hourly rate when one is provided.
     let normalizedHourlyRate = null;

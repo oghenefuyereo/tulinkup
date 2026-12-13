@@ -1,3 +1,5 @@
+const { LIMITS } = require('./adminPricingPolicy');
+
 // Convert and validate the database configuration.
 function normalizePlatformSettings(row) {
   if (!row) {
@@ -6,6 +8,8 @@ function normalizePlatformSettings(row) {
 
   const settings = {
     id: row.id,
+    pricingVersion: row.pricing_version ?? null,
+    pricingEditingReady: row.pricing_editing_ready === true,
     currency: row.currency,
 
     minPrivateHourlyRateCents:
@@ -74,6 +78,11 @@ function validatePlatformSettings(settings) {
     throw new Error("Invalid platform settings ID.");
   }
 
+  if (settings.pricingVersion !== null && settings.pricingVersion !== undefined &&
+      (!Number.isSafeInteger(settings.pricingVersion) || settings.pricingVersion < 1)) {
+    throw new Error("Invalid pricing version.");
+  }
+
   if (settings.currency !== "CAD") {
     throw new Error("Unsupported platform currency.");
   }
@@ -81,14 +90,14 @@ function validatePlatformSettings(settings) {
   validateInteger(
     settings.minPrivateHourlyRateCents,
     0,
-    2500,
+    LIMITS.privateRateCents,
     "minimum private hourly rate"
   );
 
   validateInteger(
     settings.maxPrivateHourlyRateCents,
     settings.minPrivateHourlyRateCents,
-    2500,
+    LIMITS.privateRateCents,
     "maximum private hourly rate"
   );
 
@@ -101,35 +110,35 @@ function validatePlatformSettings(settings) {
   validateInteger(
     settings.minGroupPriceCents,
     0,
-    1000,
+    LIMITS.groupPriceCents,
     "minimum group price"
   );
 
   validateInteger(
     settings.maxGroupPriceCents,
     settings.minGroupPriceCents,
-    1000,
+    LIMITS.groupPriceCents,
     "maximum group price"
   );
 
   validateInteger(
     settings.minGroupCapacity,
     2,
-    20,
+    LIMITS.groupStudents,
     "minimum group capacity"
   );
 
   validateInteger(
     settings.maxGroupStudents,
     settings.minGroupCapacity,
-    20,
+    LIMITS.groupStudents,
     "maximum group students"
   );
 
   validateInteger(
     settings.maxGroupRevenueCents,
     0,
-    10000,
+    LIMITS.groupRevenueCents,
     "maximum group revenue"
   );
 
@@ -143,17 +152,8 @@ function validatePlatformSettings(settings) {
     );
   }
 
-  if (settings.platformCommissionPercent !== 20) {
-    throw new Error(
-      "The platform commission must currently be 20 percent."
-    );
-  }
-
-  if (settings.tutorRevenuePercent !== 80) {
-    throw new Error(
-      "The tutor revenue share must currently be 80 percent."
-    );
-  }
+  validateInteger(settings.platformCommissionPercent, 0, LIMITS.commissionPercent, "platform commission");
+  validateInteger(settings.tutorRevenuePercent, 100 - LIMITS.commissionPercent, 100, "tutor share");
 
   if (
     settings.platformCommissionPercent +
@@ -181,12 +181,13 @@ function validatePlatformSettings(settings) {
 }
 
 // Retrieve the current platform settings from PostgreSQL.
-async function getPlatformSettings(db = require("../config/db")) {
+async function getPlatformSettings(db = require("../config/db"), { lock = false } = {}) {
   const result = await db.query(
     `
       SELECT *
       FROM public.platform_settings
       WHERE id = $1
+      ${lock ? "FOR SHARE" : ""}
     `,
     [1]
   );

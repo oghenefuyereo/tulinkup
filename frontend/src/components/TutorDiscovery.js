@@ -11,7 +11,7 @@ import { Icon } from "./Icons";
 import { TutorCard } from "./TutorCard";
 
 // Define the maximum hourly teaching rate in cents.
-const MAX_HOURLY_RATE_CENTS = 2500;
+const MAX_HOURLY_RATE_CENTS = 10000;
 
 // Define the available hourly price filters.
 const priceRanges = {
@@ -21,6 +21,7 @@ const priceRanges = {
   "Over $10–$15": [1001, 1500],
   "Over $15–$20": [1501, 2000],
   "Over $20–$25": [2001, 2500],
+  "Over $25": [2501, 10000],
 };
 
 // Validate and convert the tutor's hourly rate into cents.
@@ -427,8 +428,7 @@ export function TutorDiscovery({ tutors = [] }) {
           </p>
 
           <p className="mt-1 text-xs leading-5 text-[#68758c]">
-            Tutors can offer free sessions or charge up to
-            $25 CAD per hour. Your total session price
+            Tutors can offer free sessions or set a paid hourly rate within current platform limits. Your total session price
             depends on the selected duration.
           </p>
         </div>

@@ -9,7 +9,7 @@ import { Icon } from "./Icons";
 import MessageTutorButton from "./messaging/MessageTutorButton";
 
 // Define the maximum hourly teaching rate in cents.
-const MAX_HOURLY_RATE_CENTS = 2500;
+const MAX_HOURLY_RATE_CENTS = 10000;
 
 // Validate and convert the tutor's hourly rate into cents.
 function getHourlyRateCents(value) {

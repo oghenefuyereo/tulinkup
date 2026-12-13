@@ -1,4 +1,5 @@
 "use strict";
+const { getAgreementPricing } = require("../utils/pricing");
 
 // Call only inside the existing webhook transaction,
 // after locking the group class and target enrollment.
@@ -22,7 +23,7 @@ async function checkWebhookGroupCapacity({
 
   const maximum = Number(groupClass.maximum_students);
 
-  if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > 20) {
+  if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > getAgreementPricing(groupClass.platform_commission_percent).MAX_GROUP_STUDENTS) {
     throw new Error("Invalid group class capacity.");
   }
 

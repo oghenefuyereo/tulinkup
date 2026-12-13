@@ -102,7 +102,7 @@ export default function TutorProfileContent({
   const validRate =
     Number.isFinite(hourlyRate) &&
     hourlyRate >= 0 &&
-    hourlyRate <= 25 &&
+    hourlyRate <= 100 &&
     Math.abs(
       hourlyRate * 100 - Math.round(hourlyRate * 100)
     ) < 0.000001;

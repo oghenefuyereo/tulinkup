@@ -12,7 +12,8 @@ import { Icon } from "./Icons";
 import { expandBookingAvailability, availableForDuration } from "@/lib/bookingAvailability.mjs";
 
 // Define the private tutoring pricing rules.
-const MAX_HOURLY_RATE_CENTS = 2500;
+import { useMarketplacePricing } from "@/lib/useMarketplacePricing";
+import { LIMITS, validPrice } from "@/lib/marketplacePricing.mjs";
 const VALID_DURATIONS = [30, 60, 90];
 
 // Format Canadian currency.
@@ -39,7 +40,7 @@ function getHourlyRateCents(value) {
   if (
     !Number.isFinite(hourlyRate) ||
     hourlyRate < 0 ||
-    hourlyRate > MAX_HOURLY_RATE_CENTS / 100
+    hourlyRate > LIMITS.privateRateCents / 100
   ) {
     return null;
   }
@@ -122,6 +123,7 @@ function normalizeSlots(slots) {
 export function BookingForm({ tutor, slots = [] }) {
   // Initialize the router for navigation after booking.
   const router = useRouter();
+  const { rules, error: pricingError } = useMarketplacePricing();
 
   // Prepare the tutor's available time slots.
   const normalizedSlots = useMemo(
@@ -216,8 +218,9 @@ export function BookingForm({ tutor, slots = [] }) {
 
   // Check whether the tutor has valid pricing information.
   const hasValidPricing =
-    hourlyRateCents !== null &&
-    totalPriceCents !== null;
+    validPrice(hourlyRateCents, rules) &&
+    totalPriceCents !== null &&
+    (totalPriceCents > 0 || rules.freeTutoringEnabled);
 
   // Identify free sessions and sessions requiring payment.
   const isFree =
@@ -301,7 +304,7 @@ export function BookingForm({ tutor, slots = [] }) {
       setState({
         loading: false,
         error:
-          "This tutor has not configured a valid hourly rate.",
+          "Current pricing does not allow this booking. Refresh and try again.",
         success: false,
       });
       return;
@@ -760,9 +763,7 @@ export function BookingForm({ tutor, slots = [] }) {
             role="alert"
             className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-xs leading-5 text-red-700"
           >
-            This tutor has not configured a valid
-            hourly rate. Booking is currently
-            unavailable.
+            {!rules ? (pricingError ? "Pricing unavailable. Reload before booking." : "Loading current pricing rules…") : "Current pricing does not allow this booking."}
           </div>
         )}
 

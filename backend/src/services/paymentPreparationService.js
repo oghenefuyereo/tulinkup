@@ -19,6 +19,7 @@ const {
 
 const {
   getPricingConfig,
+  getAgreementPricing,
   validatePaymentAvailability,
   calculatePrivateSessionPrice,
   calculateRevenueSplit,
@@ -63,8 +64,7 @@ async function getLockedPricingConfig(client) {
   return pricing;
 }
 
-// Confirm that the payment still follows
-// the current platform pricing configuration.
+// Check current payment availability but preserve the source agreement.
 function validateCurrentPricing(
   snapshot,
   lockedSource,
@@ -81,14 +81,16 @@ function validateCurrentPricing(
     );
   }
 
+  const agreed = getAgreementPricing(snapshot.platform_commission_percent);
   if (snapshot.payment_type === "one_on_one") {
     const booking = lockedSource.booking;
+    if (getAgreementPricing(booking.platform_commission_percent).PLATFORM_COMMISSION_PERCENT !== agreed.PLATFORM_COMMISSION_PERCENT) throw paymentError("Booking commission mismatch.");
 
     const expectedAmount =
       calculatePrivateSessionPrice(
         booking.hourly_rate_cents,
         booking.duration_minutes,
-        pricing
+        agreed
       );
 
     if (expectedAmount !== snapshot.amount_cents) {
@@ -98,12 +100,13 @@ function validateCurrentPricing(
     }
   } else {
     const groupClass = lockedSource.groupClass;
+    if (getAgreementPricing(groupClass.platform_commission_percent).PLATFORM_COMMISSION_PERCENT !== agreed.PLATFORM_COMMISSION_PERCENT) throw paymentError("Class commission mismatch.");
 
     validateGroupPricing(
       groupClass.price_cents,
       groupClass.minimum_students,
       groupClass.maximum_students,
-      pricing
+      agreed
     );
 
     if (
@@ -115,10 +118,10 @@ function validateCurrentPricing(
     }
   }
 
-  // Recalculate the revenue split using current settings.
+  // Verify the agreed split instead of repricing an existing booking.
   const revenue = calculateRevenueSplit(
     snapshot.amount_cents,
-    pricing
+    agreed
   );
 
   if (
@@ -249,11 +252,12 @@ async function insertPendingPayment(snapshot, client) {
        currency,
        idempotency_key,
        payment_status,
-       livemode
+       livemode,
+       platform_commission_percent
      )
      VALUES (
        $1, $2, $3, $4, $5, $6,
-       $7, $8, $9, $10, $11, $12
+       $7, $8, $9, $10, $11, $12, $13
      )
      RETURNING *`,
     [
@@ -269,6 +273,7 @@ async function insertPendingPayment(snapshot, client) {
       idempotencyKey,
       "pending",
       LIVEMODE,
+      snapshot.platform_commission_percent,
     ]
   );
 

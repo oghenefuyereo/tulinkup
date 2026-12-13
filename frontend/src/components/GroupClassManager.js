@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 
 const BASE_PATH = "/dashboard/tutor/group-classes";
 
-const PLATFORM_COMMISSION_PERCENT = 20;
-const MAX_GROUP_PRICE_CENTS = 1000;
-const MAX_GROUP_STUDENTS = 20;
-const MAX_GROUP_REVENUE_CENTS = 10000;
+import { storedCommission, commissionCents, validPrice, allowedGroupCapacity } from "@/lib/marketplacePricing.mjs";
+import { useMarketplacePricing } from "@/lib/useMarketplacePricing";
+const MAX_GROUP_PRICE_CENTS = 5000;
+const MAX_GROUP_STUDENTS = 50;
+const MAX_GROUP_REVENUE_CENTS = 100000;
 
 const statusStyles = {
   draft: "bg-gray-100 text-gray-700",
@@ -42,6 +43,7 @@ function isValidGroupPricing(item) {
 
   return (
     item.price_cents != null &&
+    storedCommission(item) !== null &&
     Number.isInteger(priceCents) &&
     priceCents >= 0 &&
     priceCents <= MAX_GROUP_PRICE_CENTS &&
@@ -56,15 +58,13 @@ function isValidGroupPricing(item) {
 }
 
 // Calculate estimated earnings at full classroom capacity.
-function calculateClassRevenue(item) {
+function calculateClassRevenue(item, percent = storedCommission(item)) {
   const priceCents = Number(item.price_cents || 0);
   const capacity = Number(item.maximum_students || 0);
 
   const grossRevenue = priceCents * capacity;
 
-  const commissionPerStudent = Math.round(
-    (priceCents * PLATFORM_COMMISSION_PERCENT) / 100
-  );
+  const commissionPerStudent = commissionCents(priceCents, percent);
 
   const platformCommission =
     commissionPerStudent * capacity;
@@ -81,6 +81,10 @@ function calculateClassRevenue(item) {
 
 export default function GroupClassManager() {
   const router = useRouter();
+  const { rules } = useMarketplacePricing();
+  function canPublish(item) {
+    return isValidGroupPricing(item) && rules && validPrice(Number(item.price_cents), rules, "group") && Number(item.maximum_students) >= rules.minGroupCapacity && Number(item.maximum_students) <= allowedGroupCapacity(Number(item.price_cents), rules);
+  }
 
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -142,9 +146,9 @@ export default function GroupClassManager() {
         (item) => item.id === id
       );
 
-      if (!groupClass || !isValidGroupPricing(groupClass)) {
+      if (!groupClass || !canPublish(groupClass)) {
         setError(
-          "Update the class pricing and capacity before publishing."
+          "Current pricing rules are unavailable or the class needs a pricing or capacity update."
         );
         return;
       }
@@ -428,7 +432,7 @@ export default function GroupClassManager() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-[#dce6fa] bg-white p-4">
                 <p className="text-sm font-bold text-[#64748b]">
-                  Your estimated earnings (80%)
+                  Your estimated earnings
                 </p>
 
                 <p className="mt-2 text-2xl font-extrabold text-[#17233d]">
@@ -440,7 +444,7 @@ export default function GroupClassManager() {
 
               <div className="rounded-xl border border-[#dce6fa] bg-white p-4">
                 <p className="text-sm font-bold text-[#64748b]">
-                  TuLinkUp commission (20%)
+                  TuLinkUp commission
                 </p>
 
                 <p className="mt-2 text-2xl font-extrabold text-[#17233d]">
@@ -537,11 +541,11 @@ export default function GroupClassManager() {
                       )
                     : 0;
 
-                const validPricing =
-                  isValidGroupPricing(item);
+                const validPricing = item.status === "draft" ? canPublish(item) : isValidGroupPricing(item);
+                const percent = item.status === "draft" ? rules?.platformCommissionPercent : storedCommission(item);
 
                 const revenue =
-                  calculateClassRevenue(item);
+                  calculateClassRevenue(item, percent);
 
                 const showRevenue =
                   validPricing &&
@@ -672,7 +676,7 @@ export default function GroupClassManager() {
 
                           <div>
                             <p className="text-xs font-bold text-[#64748b]">
-                              YOUR EARNINGS (80%)
+                              YOUR EARNINGS ({100 - percent}%)
                             </p>
 
                             <p className="mt-1 text-xl font-extrabold text-[#17233d]">
@@ -684,7 +688,7 @@ export default function GroupClassManager() {
 
                           <div>
                             <p className="text-xs font-bold text-[#64748b]">
-                              TULINKUP COMMISSION (20%)
+                              TULINKUP COMMISSION ({percent}%)
                             </p>
 
                             <p className="mt-1 text-xl font-extrabold text-[#17233d]">
@@ -708,12 +712,7 @@ export default function GroupClassManager() {
                     {!validPricing &&
                       item.status === "draft" && (
                         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                          Update your class pricing before
-                          publishing. Group classes must
-                          charge no more than $10 per student,
-                          accommodate between 2 and 20
-                          students, and have a maximum
-                          potential revenue of $100 CAD.
+                          Refresh pricing rules or update the price and capacity before publishing.
                         </div>
                       )}
 

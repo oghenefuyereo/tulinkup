@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import AdminPricingEditor from "@/components/AdminPricingEditor";
 import {
   validateAdminSettingsResponse,
 } from "@/lib/adminSettingsResponse";
@@ -62,7 +63,9 @@ function ServiceStatus({ enabled }) {
   );
 }
 
-export default function AdminPlatformSettings() {
+export default function AdminPlatformSettings({ isSuperAdmin = false }) {
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -166,7 +169,7 @@ export default function AdminPlatformSettings() {
         <button
           type="button"
           onClick={refresh}
-          disabled={loading}
+          disabled={loading || saving}
           className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? "Refreshing..." : "Refresh"}
@@ -175,15 +178,15 @@ export default function AdminPlatformSettings() {
 
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
         <p className="text-sm font-medium text-blue-900">
-          Read-only configuration
+          {settings?.pricingEditingEnabled && isSuperAdmin ? "Pricing controls" : "Read-only configuration"}
         </p>
 
         <p className="mt-1 text-sm text-blue-800">
-          Settings can be reviewed here. Configuration changes
-          and payment activation are not available from this dashboard.
+          {settings?.pricingEditingEnabled && isSuperAdmin ? "Pricing changes require security key confirmation. Payment activation is not available from this dashboard." : "Settings can be reviewed here. Pricing saves and payment activation are currently unavailable."}
         </p>
       </div>
 
+      {savedNotice && <p role="status" className="text-sm text-green-700">{savedNotice}</p>}
       <div
         role="region"
         aria-live="polite"
@@ -224,6 +227,8 @@ export default function AdminPlatformSettings() {
               </p>
             )}
 
+            {isSuperAdmin && <AdminPricingEditor key={settings.pricingVersion ?? lastRetrieved?.getTime()} settings={settings} onBusy={setSaving}
+              onSaved={() => { setSavedNotice("Pricing saved. Retrieving the latest settings."); refresh(); }} />}
             <div className="grid gap-6 xl:grid-cols-2">
               <SettingsSection
                 title="Private tutoring"

@@ -1,6 +1,7 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
+const { LIMITS } = require("./adminPricingPolicy");
 
 // Define the actions supported by the administrator audit log.
 const ACTION_TARGETS = Object.freeze({
@@ -196,36 +197,36 @@ const SETTINGS_VALIDATORS = Object.freeze({
   currency: value => validateEnum(value, ["CAD"]),
 
   min_private_hourly_rate_cents: value =>
-    validateInteger(value, 0, 2500),
+    validateInteger(value, 0, LIMITS.privateRateCents),
 
   max_private_hourly_rate_cents: value =>
-    validateInteger(value, 0, 2500),
+    validateInteger(value, 0, LIMITS.privateRateCents),
 
   max_private_students: value =>
     validateInteger(value, 1, 1),
 
   min_group_price_cents: value =>
-    validateInteger(value, 0, 1000),
+    validateInteger(value, 0, LIMITS.groupPriceCents),
 
   max_group_price_cents: value =>
-    validateInteger(value, 0, 1000),
+    validateInteger(value, 0, LIMITS.groupPriceCents),
 
   min_group_capacity: value =>
-    validateInteger(value, 2, 20),
+    validateInteger(value, 2, LIMITS.groupStudents),
 
   max_group_students: value =>
-    validateInteger(value, 2, 20),
+    validateInteger(value, 2, LIMITS.groupStudents),
 
   max_group_revenue_cents: value =>
-    validateInteger(value, 0, 10000),
+    validateInteger(value, 0, LIMITS.groupRevenueCents),
 
   platform_commission_percent: value =>
-    validateInteger(value, 20, 20),
+    validateInteger(value, 0, LIMITS.commissionPercent),
 
   tutor_revenue_percent: value =>
     value === null
       ? null
-      : validateInteger(value, 80, 80),
+      : validateInteger(value, 100 - LIMITS.commissionPercent, 100),
 
   free_tutoring_enabled: validateBoolean,
   paid_tutoring_enabled: validateBoolean,

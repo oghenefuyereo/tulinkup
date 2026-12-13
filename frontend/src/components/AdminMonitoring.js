@@ -115,15 +115,15 @@ function validRecord(record, isBooking) {
     record.durationMinutes <= 180 &&
     classStatuses.includes(record.status) &&
     validCount(record.priceCents) &&
-    record.priceCents <= 1000 &&
+    record.priceCents <= 5000 &&
     record.currency === "CAD" &&
     Number.isInteger(record.minimumStudents) &&
     record.minimumStudents >= 1 &&
     Number.isInteger(record.maximumStudents) &&
     record.maximumStudents >= 2 &&
-    record.maximumStudents <= 20 &&
+    record.maximumStudents <= 50 &&
     record.minimumStudents <= record.maximumStudents &&
-    record.priceCents * record.maximumStudents <= 10000 &&
+    record.priceCents * record.maximumStudents <= 100000 &&
     validCount(record.totalEnrollments) &&
     validCount(record.enrolledStudents) &&
     validCount(record.confirmedStudents) &&

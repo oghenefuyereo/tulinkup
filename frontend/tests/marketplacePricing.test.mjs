@@ -1,0 +1,9 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {normalizeMarketplacePricing, validPrice, allowedGroupCapacity, commissionCents, storedCommission} from "../src/lib/marketplacePricing.mjs";
+const rules = {currency:"CAD",pricingVersion:2,minPrivateHourlyRateCents:1000,maxPrivateHourlyRateCents:6000,minGroupPriceCents:500,maxGroupPriceCents:2000,minGroupCapacity:3,maxGroupStudents:40,maxGroupRevenueCents:50000,platformCommissionPercent:27,tutorRevenuePercent:73,freeTutoringEnabled:true,paidTutoringEnabled:false};
+test("public pricing is validated and whitelisted",()=>{assert.deepEqual(normalizeMarketplacePricing({...rules,secret:"omitted"}),rules);});
+test("invalid settings fail closed",()=>{for (const patch of [{pricingVersion:null},{maxPrivateHourlyRateCents:10001},{maxGroupStudents:51},{minGroupCapacity:41},{maxGroupRevenueCents:100},{platformCommissionPercent:51},{tutorRevenuePercent:80}]) assert.equal(normalizeMarketplacePricing({...rules,...patch}),null);});
+test("free prices work independently of paid minimum",()=>{assert.equal(validPrice(0,rules),true);assert.equal(validPrice(999,rules),false);assert.equal(validPrice(6000,rules),true);assert.equal(validPrice(6001,rules),false);assert.equal(validPrice(0,null),false);});
+test("group revenue limits constrain capacity",()=>{assert.equal(allowedGroupCapacity(2000,rules),25);assert.equal(allowedGroupCapacity(0,rules),40);assert.equal(allowedGroupCapacity(499,rules),0);});
+test("snapshots preserve 20% legacy and different commissions",()=>{assert.equal(storedCommission({}),20);assert.equal(storedCommission({platform_commission_percent:"27.00"}),27);assert.equal(storedCommission({platformCommissionPercent:0}),0);assert.equal(storedCommission({platformCommissionPercent:51}),null);assert.equal(commissionCents(101,27),27);assert.equal(commissionCents(5,50),3);assert.equal(commissionCents(1000,0),0);});

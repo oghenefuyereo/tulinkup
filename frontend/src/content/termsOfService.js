@@ -1,7 +1,7 @@
 export const termsOfService = {
   title: "Terms of Service",
-  version: "1.0-draft",
-  updatedAt: "November 25, 2026",
+  version: "1.1-draft",
+  updatedAt: "December 13, 2026",
 
   sections: [
     {
@@ -92,17 +92,18 @@ export const termsOfService = {
       id: "pricing",
       title: "Tutoring Services and Pricing",
       paragraphs: [
-        "TuLinkUp supports free and paid tutoring services. All stated pricing limits are in Canadian dollars (CAD)."
+        "TuLinkUp supports free tutoring and, when enabled, paid tutoring services. Prices and applicable limits are expressed in Canadian dollars (CAD). Tutors may choose their own prices within the pricing rules published on the platform."
       ],
       items: [
-        "One-on-one tutoring: CAD $0 to $25 per hour.",
+        "One-on-one tutoring: tutors may offer free sessions or set an hourly rate within the applicable paid pricing limits.",
         "Private session prices may be prorated according to session duration.",
-        "Group classes: CAD $0 to $10 per student per class.",
-        "Maximum group class capacity: 20 students.",
-        "Maximum gross revenue per paid group class: CAD $100.",
+        "Group classes: tutors may offer free classes or set a price per student within the applicable paid pricing limits.",
+        "Group class capacity must comply with the current class size limits.",
+        "Paid group classes must comply with the applicable maximum gross revenue limit.",
         "Paid group class capacity is limited by the class price and maximum revenue.",
-        "Free group classes may accommodate up to 20 students.",
-        "Applicable prices and additional charges must be disclosed before payment."
+        "Free group classes are subject to the applicable class size limits but do not incur a platform commission.",
+        "Applicable prices and additional charges must be disclosed before a student commits to a paid booking or enrollment.",
+        "TuLinkUp may adjust pricing limits for future tutoring services. Changes to platform settings do not retroactively change recorded booking prices or published class pricing terms."
       ]
     },
     {
@@ -110,8 +111,9 @@ export const termsOfService = {
       title: "Payments and Platform Commission",
       paragraphs: [
         "When live payments are enabled, TuLinkUp will facilitate payments through Stripe or another authorized payment provider.",
-        "TuLinkUp's standard platform commission is 20 percent of the tutoring service price. Tutors receive the remaining 80 percent before applicable processing fees, taxes, refunds, chargebacks, or other disclosed adjustments.",
-        "For example, a CAD $25 tutoring session generates a CAD $5 platform commission and CAD $20 in gross tutor earnings.",
+        "TuLinkUp may charge a platform commission on paid tutoring services. The applicable commission rate and estimated tutor share are disclosed to tutors. Tutors receive the remaining share before applicable processing fees, taxes, refunds, chargebacks, or other disclosed adjustments.",
+        "Commission changes apply prospectively to new private booking requests and new group class publications. The commission recorded for an existing booking or published class is not changed by later settings updates. Free tutoring carries no platform commission.",
+        "For illustration, if the applicable commission is 20 percent, a CAD $25 tutoring session generates a CAD $5 platform commission and CAD $20 in gross tutor earnings. Actual amounts depend on the applicable rate and service price.",
         "Users must not use unauthorized payment information or manipulate payment transactions.",
         "During development and testing, Stripe test-mode transactions do not represent actual customer payments."
       ]

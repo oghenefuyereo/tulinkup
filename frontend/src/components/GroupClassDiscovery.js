@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import GroupClassCard from "./GroupClassCard";
 
-const MAX_GROUP_PRICE_CENTS = 1000;
-const MAX_GROUP_STUDENTS = 20;
+const MAX_GROUP_PRICE_CENTS = 5000;
+const MAX_GROUP_STUDENTS = 50;
 const MIN_GROUP_CAPACITY = 2;
-const MAX_GROUP_REVENUE_CENTS = 10000;
+const MAX_GROUP_REVENUE_CENTS = 100000;
 
 // Check whether a class follows the platform pricing rules.
 function hasValidClassPricing(groupClass) {
@@ -168,7 +168,7 @@ export default function GroupClassDiscovery() {
           priceCents <= 500) ||
         (price === "five-to-ten" &&
           priceCents > 500 &&
-          priceCents <= 1000);
+          priceCents <= 5000);
 
       const matchesAvailability =
         !availableOnly ||
@@ -320,7 +320,7 @@ export default function GroupClassDiscovery() {
               </option>
 
               <option value="five-to-ten">
-                $5.01 - $10 CAD
+                Over $5 CAD
               </option>
             </select>
           </label>
@@ -393,10 +393,7 @@ export default function GroupClassDiscovery() {
 
         <p className="mt-2 text-sm leading-6 text-[#64748b]">
           Explore free and affordable live group classes
-          for up to $10 CAD per student, per session.
-          Each class accommodates up to 20 students,
-          depending on the tutor&apos;s pricing and
-          selected class capacity.
+          with prices and capacity displayed for each class.
         </p>
 
         <p className="mt-2 text-xs font-semibold text-[#26469b]">

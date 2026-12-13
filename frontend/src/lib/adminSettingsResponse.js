@@ -29,6 +29,8 @@ export function validateAdminSettingsResponse(data) {
 
   const {
     currency,
+    pricingVersion = null,
+    pricingEditingEnabled = false,
     minPrivateHourlyRateCents,
     maxPrivateHourlyRateCents,
     maxPrivateStudents,
@@ -46,30 +48,33 @@ export function validateAdminSettingsResponse(data) {
 
   if (
     currency !== "CAD" ||
-    !integerBetween(minPrivateHourlyRateCents, 0, 2500) ||
+    (pricingVersion !== null && !integerBetween(pricingVersion, 1, 2147483647)) ||
+    typeof pricingEditingEnabled !== "boolean" ||
+    (pricingEditingEnabled && (pricingVersion === null || paidTutoringEnabled || tutorTransfersEnabled)) ||
+    !integerBetween(minPrivateHourlyRateCents, 0, 10000) ||
     !integerBetween(
       maxPrivateHourlyRateCents,
       minPrivateHourlyRateCents,
-      2500
+      10000
     ) ||
     maxPrivateStudents !== 1 ||
-    !integerBetween(minGroupPriceCents, 0, 1000) ||
+    !integerBetween(minGroupPriceCents, 0, 5000) ||
     !integerBetween(
       maxGroupPriceCents,
       minGroupPriceCents,
-      1000
+      5000
     ) ||
-    !integerBetween(minGroupCapacity, 2, 20) ||
+    !integerBetween(minGroupCapacity, 2, 50) ||
     !integerBetween(
       maxGroupStudents,
       minGroupCapacity,
-      20
+      50
     ) ||
-    !integerBetween(maxGroupRevenueCents, 0, 10000) ||
+    !integerBetween(maxGroupRevenueCents, 0, 100000) ||
     minGroupPriceCents * minGroupCapacity >
       maxGroupRevenueCents ||
-    platformCommissionPercent !== 20 ||
-    tutorRevenuePercent !== 80 ||
+    !integerBetween(platformCommissionPercent, 0, 50) ||
+    !integerBetween(tutorRevenuePercent, 50, 100) ||
     platformCommissionPercent + tutorRevenuePercent !== 100 ||
     typeof freeTutoringEnabled !== "boolean" ||
     typeof paidTutoringEnabled !== "boolean" ||
@@ -83,6 +88,8 @@ export function validateAdminSettingsResponse(data) {
     success: true,
     settings: {
       currency,
+      pricingVersion,
+      pricingEditingEnabled,
       minPrivateHourlyRateCents,
       maxPrivateHourlyRateCents,
       maxPrivateStudents,

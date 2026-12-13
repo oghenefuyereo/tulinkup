@@ -5,6 +5,7 @@ const { UPCOMING_AVAILABILITY_SQL } = require("../utils/schedulingConflict");
 // Import the platform pricing configuration.
 const {
   getPricingConfig,
+  getAgreementPricing,
   validatePrivatePricing,
 } = require("../utils/pricing");
 
@@ -22,7 +23,8 @@ function getHourlyRateCents(value, pricing) {
 
   if (
     !Number.isFinite(rate) ||
-    rate < pricing.MIN_PRIVATE_HOURLY_RATE_CENTS / 100 ||
+    rate < 0 ||
+    (rate > 0 && rate < pricing.MIN_PRIVATE_HOURLY_RATE_CENTS / 100) ||
     rate > pricing.MAX_PRIVATE_HOURLY_RATE_CENTS / 100
   ) {
     return null;
@@ -182,11 +184,8 @@ async function getMyTutorProfile(req, res) {
     // Retrieve the current platform pricing configuration.
     const pricingConfig = await getPricingConfig();
 
-    // Prepare the tutor's hourly pricing information.
-    const pricing = formatPricing(
-      row.hourly_rate,
-      pricingConfig
-    );
+    // Owners must see their stored rate even when it needs adjusting.
+    const pricing = formatPricing(row.hourly_rate, getAgreementPricing(pricingConfig.PLATFORM_COMMISSION_PERCENT));
 
     // Load the authenticated tutor's own upcoming
     // available times independently of public approval.

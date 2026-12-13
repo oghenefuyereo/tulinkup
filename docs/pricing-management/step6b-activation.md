@@ -1,0 +1,9 @@
+# Step 6B — secure pricing activation preparation
+
+Hosted privilege review confirmed existing backend table UPDATE grants on bookings, classes, enrollments and payments; this is why agreement guards are added. The backend has no table-level UPDATE on platform_settings, only UPDATE(id) for row locks. All six tables use RLS, and the backend role is not the owner, not a superuser, and does not bypass RLS.
+
+Migration 041 replaces only the settings lock's write check and grants the seven editable fields plus version, updated_by and updated_at. No payment, transfer, free-tutoring, currency, identity or readiness edits are granted. Its readiness marker and PLATFORM_PRICING_EDITING_ENABLED=true are both required by the application; the flag is disabled by default. App-level authorization and one-use WebAuthn step-up remain mandatory. The shared DB role is trusted by the application; the RLS rule itself does not authenticate individual administrators.
+
+Rollout ordering (separate explicit operator approval): 039 then 040, deploy compatible backend and frontend with editing disabled, verify all new writers and retire old instances, then 041 (removes legacy defaults). Confirm browser traffic uses current application, audit integrity, payment flags off and no unauthorized administration. Only then enable PLATFORM_PRICING_EDITING_ENABLED=true in the intended staging backend. Do not use production until launch approval. To disable, turn the flag off, and if necessary the schema owner can set pricing_editing_ready=false. After new agreements exist, do not redeploy code that assumes fixed 20% or restore legacy database constraints.
+
+Integration fixture uses synthetic session and proof rows, real service authorization and transactional queries, and an isolated local database. It does not test browser security-key ceremonies or directly verify hosted privileges at runtime. Those remain separate release gates.

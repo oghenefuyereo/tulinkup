@@ -10,7 +10,8 @@ const PAYMENT_TYPES = Object.freeze([
 // Validate a positive tutoring payment amount.
 function validatePaymentAmount(
   amountCents,
-  paymentType
+  paymentType,
+  pricing = PRICING
 ) {
   if (!PAYMENT_TYPES.includes(paymentType)) {
     throw new Error("Invalid payment type.");
@@ -33,11 +34,11 @@ function validatePaymentAmount(
     paymentType === "one_on_one"
       ? Math.round(
           (
-            PRICING.MAX_PRIVATE_HOURLY_RATE_CENTS *
+            pricing.MAX_PRIVATE_HOURLY_RATE_CENTS *
             90
           ) / 60
         )
-      : PRICING.MAX_GROUP_PRICE_CENTS;
+      : pricing.MAX_GROUP_PRICE_CENTS;
 
   if (amountCents > maximumAmount) {
     throw new Error(

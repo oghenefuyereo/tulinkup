@@ -101,7 +101,7 @@ function hasValidBookingPricing(booking) {
 
   // Make sure the booking follows the platform pricing rules.
   if (
-    hourlyRate > 2500 ||
+    hourlyRate > 10000 ||
     booking.currency !== "CAD"
   ) {
     return false;

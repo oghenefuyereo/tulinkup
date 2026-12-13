@@ -76,14 +76,14 @@ function hasValidClassPricing(groupClass) {
   return (
     Number.isInteger(price) &&
     price >= 0 &&
-    price <= 1000 &&
+    price <= 5000 &&
     Number.isInteger(capacity) &&
     capacity >= 2 &&
-    capacity <= 20 &&
+    capacity <= 50 &&
     Number.isInteger(minimum) &&
     minimum >= 1 &&
     minimum <= capacity &&
-    price * capacity <= 10000 &&
+    price * capacity <= 100000 &&
     groupClass.currency === "CAD"
   );
 }

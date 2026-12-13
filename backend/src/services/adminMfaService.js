@@ -254,14 +254,26 @@ function beginRecovery(token, code) {
   });
 }
 
+const pricingPolicy = require("./adminPricingPolicy");
 const GOVERNANCE = new Set(["admin_invite", "admin_invite_revoke", "admin_invite_resend", "admin_change",
   "admin_role_create", "admin_role_update", "admin_role_retire", "admin_staff"]);
 async function beginStepUp(actor, body) {
   const { action, target = null, payload = null } = body ?? {};
-  if (GOVERNANCE.has(action) ? actor.adminAccess?.tier !== "super_admin" : action !== "regenerate_codes") return invalid();
+  if (action === pricingPolicy.ACTION) {
+    if (!pricingPolicy.EDITING_ENABLED || actor.adminAccess?.tier !== "super_admin" || target !== pricingPolicy.TARGET) return invalid();
+    try { pricingPolicy.validatePricingBody(payload); } catch { return invalid(); }
+  } else if (GOVERNANCE.has(action) ? actor.adminAccess?.tier !== "super_admin" : action !== "regenerate_codes") return invalid();
   const result = await atomic(async client => {
     const user = await lockAdmin(client, actor.userId, actor.sessionVersion);
     if (!user || !await activeSession(client, actor)) return invalid();
+    if (action === pricingPolicy.ACTION) {
+      if (user.tier !== "super_admin") return invalid();
+      const { rows } = await client.query("SELECT * FROM public.platform_settings WHERE id=1 FOR SHARE");
+      const current = rows[0];
+      if (rows.length !== 1 || current.pricing_editing_ready !== true ||
+          current.paid_tutoring_enabled !== false || current.tutor_transfers_enabled !== false ||
+          current.pricing_version !== payload.expectedVersion) return invalid();
+    }
     await client.query("DELETE FROM public.admin_mfa_challenges WHERE session_digest = $1", [actor.sessionDigest]);
     const challenge = await newChallenge(client, user, "step_up", actor.sessionDigest, intentDigest(action, target, payload));
     return { challenge: challenge.pendingToken };

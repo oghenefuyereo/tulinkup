@@ -9,6 +9,8 @@ import { Icon } from "./Icons";
 import { ProfileAvatar } from "./UserAvatar";
 import MessageTutorButton from "./messaging/MessageTutorButton";
 
+import { storedCommission, commissionCents } from "@/lib/marketplacePricing.mjs";
+
 // Define the payment statuses supported by the platform.
 const paymentLabels = {
   unpaid: "Unpaid",
@@ -65,6 +67,7 @@ function formatCurrency(amountCents) {
 // Get the stored pricing information for a booking.
 function getBookingPricing(booking) {
   return {
+    commissionPercent: storedCommission(booking),
     hourlyRateCents:
       booking.hourlyRateCents ??
       booking.hourly_rate_cents ??
@@ -108,7 +111,7 @@ function hasValidPricing(pricing, duration) {
   if (
     !Number.isSafeInteger(hourlyRateCents) ||
     hourlyRateCents < 0 ||
-    hourlyRateCents > 2500 ||
+    hourlyRateCents > 10000 ||
     !Number.isSafeInteger(totalPriceCents) ||
     totalPriceCents < 0 ||
     currency !== "CAD" ||
@@ -150,6 +153,7 @@ function hasValidRevenueSplit(pricing) {
   return (
     Number.isSafeInteger(platformCommissionCents) &&
     platformCommissionCents >= 0 &&
+    platformCommissionCents === commissionCents(totalPriceCents, pricing.commissionPercent) &&
     Number.isSafeInteger(tutorEarningsCents) &&
     tutorEarningsCents >= 0 &&
     platformCommissionCents + tutorEarningsCents ===
@@ -613,7 +617,7 @@ export function DashboardBookings({
                         <>
                           <div>
                             <p className="text-xs text-[#71809a]">
-                              Estimated tutor earnings (80%)
+                              Estimated tutor earnings ({100 - pricing.commissionPercent}%)
                             </p>
 
                             <p className="mt-1 text-sm font-extrabold text-green-700">
@@ -626,7 +630,7 @@ export function DashboardBookings({
 
                           <div>
                             <p className="text-xs text-[#71809a]">
-                              Platform commission (20%)
+                              Platform commission ({pricing.commissionPercent}%)
                             </p>
 
                             <p className="mt-1 text-sm font-bold text-[#26334f]">

@@ -70,10 +70,12 @@ router.get("/group-classes", requirePermission("classes.read"), getAdminGroupCla
 
 const {
   getAdminPlatformSettings,
+  changeAdminPricing,
 } = require("../controllers/adminPlatformSettingsController");
 
 // Allow administrators to review the current platform configuration.
 router.get("/settings", requirePermission("settings.read"), getAdminPlatformSettings);
+router.patch("/settings", requireSuperAdmin, changeAdminPricing);
 
 
 // Administrator message reporting and moderation.

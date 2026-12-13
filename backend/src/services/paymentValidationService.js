@@ -8,6 +8,7 @@ const {
 
 const {
   PRICING,
+  getAgreementPricing,
   calculatePrivateSessionPrice,
   calculateRevenueSplit,
   validateGroupPricing,
@@ -162,6 +163,7 @@ function validateRevenueSnapshot({
   tutorEarningsCents,
   currency,
   paymentType,
+  commissionPercent,
 }) {
   if (currency !== PRICING.CURRENCY) {
     throw paymentError(
@@ -169,14 +171,10 @@ function validateRevenueSnapshot({
     );
   }
 
-  validatePaymentAmount(
-    amountCents,
-    paymentType
-  );
+  const agreed = getAgreementPricing(commissionPercent);
+  validatePaymentAmount(amountCents, paymentType, agreed);
 
-  const revenue = calculateRevenueSplit(
-    amountCents
-  );
+  const revenue = calculateRevenueSplit(amountCents, agreed);
 
   if (
     platformCommissionCents !==
@@ -266,13 +264,14 @@ async function validateBookingPayment(
     );
   }
 
+  const agreed = getAgreementPricing(booking.platform_commission_percent);
   if (
     !Number.isSafeInteger(
       booking.hourly_rate_cents
     ) ||
     booking.hourly_rate_cents <= 0 ||
     booking.hourly_rate_cents >
-      PRICING.MAX_PRIVATE_HOURLY_RATE_CENTS
+      agreed.MAX_PRIVATE_HOURLY_RATE_CENTS
   ) {
     throw paymentError(
       "Invalid stored hourly rate."
@@ -292,7 +291,8 @@ async function validateBookingPayment(
   const expectedPrice =
     calculatePrivateSessionPrice(
       booking.hourly_rate_cents,
-      booking.duration_minutes
+      booking.duration_minutes,
+      agreed
     );
 
   if (
@@ -311,6 +311,7 @@ async function validateBookingPayment(
       booking.tutor_earnings_cents,
     currency: booking.currency,
     paymentType: "one_on_one",
+    commissionPercent: booking.platform_commission_percent,
   });
 
   await validateTutorPaymentAccount(
@@ -326,6 +327,7 @@ async function validateBookingPayment(
     booking_id: String(booking.id),
     enrollment_id: null,
     amount_cents: booking.total_price_cents,
+    platform_commission_percent: agreed.PLATFORM_COMMISSION_PERCENT,
     platform_commission_cents:
       booking.platform_commission_cents,
     tutor_earnings_cents:
@@ -357,6 +359,7 @@ async function validateGroupPayment(
        c.tutor_id,
        c.status AS class_status,
        c.price_cents AS class_price_cents,
+       c.platform_commission_percent AS class_commission_percent,
        c.currency AS class_currency,
        c.minimum_students,
        c.maximum_students,
@@ -435,12 +438,18 @@ async function validateGroupPayment(
     );
   }
 
+  const agreed = getAgreementPricing(enrollment.platform_commission_percent);
+  const classAgreement = getAgreementPricing(enrollment.class_commission_percent);
+  if (classAgreement.PLATFORM_COMMISSION_PERCENT !== agreed.PLATFORM_COMMISSION_PERCENT) {
+    throw paymentError("Class and enrollment commission mismatch.");
+  }
+
   // Verify the class's stored pricing and capacity.
   validateGroupPricing(
     enrollment.class_price_cents,
     enrollment.minimum_students,
     enrollment.maximum_students,
-    PRICING
+    classAgreement
   );
 
   validateRevenueSnapshot({
@@ -451,6 +460,7 @@ async function validateGroupPayment(
       enrollment.tutor_earnings_cents,
     currency: enrollment.currency,
     paymentType: "group",
+    commissionPercent: enrollment.platform_commission_percent,
   });
 
   // Reject changed prices until the enrollment is reconciled.
@@ -498,6 +508,7 @@ async function validateGroupPayment(
     booking_id: null,
     enrollment_id: String(enrollment.id),
     amount_cents: enrollment.price_cents,
+    platform_commission_percent: agreed.PLATFORM_COMMISSION_PERCENT,
     platform_commission_cents:
       enrollment.platform_commission_cents,
     tutor_earnings_cents:
@@ -613,6 +624,10 @@ async function validatePaymentSource(
         `Payment source mismatch: ${field}.`
       );
     }
+  }
+
+  if (getAgreementPricing(payment.platform_commission_percent).PLATFORM_COMMISSION_PERCENT !== source.platform_commission_percent) {
+    throw paymentError("Payment source commission mismatch.");
   }
 
   // Compare the stored financial and payment information.

@@ -9,7 +9,7 @@ import { fetchSessionUser } from "@/lib/session";
 const API_URL = process.env.API_URL || "http://localhost:5001";
 
 // Define the maximum private tutoring hourly rate.
-const MAX_HOURLY_RATE_CENTS = 2500;
+const MAX_HOURLY_RATE_CENTS = 10000;
 
 // Restrict account profile requests to small text forms.
 const MAX_PROFILE_REQUEST_BYTES = 64 * 1024;
@@ -408,12 +408,12 @@ export async function POST(request) {
       const hourlyRateCents =
         getHourlyRateCents(hourlyRateRaw);
 
-      // Allow free tutoring and hourly rates up to $25 CAD.
+      // The backend enforces current pricing; this proxy checks absolute bounds.
       if (hourlyRateCents === null) {
         return profileJson(
           {
             error:
-              "Enter a valid hourly rate between $0 and $25 CAD, with no more than two decimal places.",
+              "Enter a valid hourly rate in CAD with no more than two decimal places.",
           },
           { status: 400 }
         );

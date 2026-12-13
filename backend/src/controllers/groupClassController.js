@@ -28,6 +28,7 @@ const {
 // Import shared pricing rules.
 const {
   getPricingConfig,
+  getAgreementPricing,
   getMaximumGroupStudents,
   validateGroupPricing,
   calculateRevenueSplit,
@@ -319,7 +320,7 @@ async function createGroupClass(req, res) {
     );
 
     // Retrieve the current platform pricing configuration.
-    const pricing = await getPricingConfig(client);
+    const pricing = await getPricingConfig(client, { lock: true });
 
     let values;
 
@@ -358,15 +359,16 @@ async function createGroupClass(req, res) {
           duration_minutes,
           price_cents,
           minimum_students,
-          maximum_students
+          maximum_students,
+          platform_commission_percent
         )
         VALUES (
           $1, $2, $3, $4, $5,
-          $6, $7, $8, $9, $10
+          $6, $7, $8, $9, $10, $11
         )
         RETURNING *
       `,
-      [req.user.userId, ...values]
+      [req.user.userId, ...values, pricing.PLATFORM_COMMISSION_PERCENT]
     );
 
     // Verify the database write before committing.
@@ -432,7 +434,7 @@ async function updateGroupClass(req, res) {
     );
 
     // Retrieve the current platform pricing configuration.
-    const pricing = await getPricingConfig(client);
+    const pricing = await getPricingConfig(client, { lock: true });
 
     let values;
 
@@ -456,13 +458,14 @@ async function updateGroupClass(req, res) {
           price_cents = $7,
           minimum_students = $8,
           maximum_students = $9,
+          platform_commission_percent = $12,
           updated_at = NOW()
         WHERE id = $10
         AND tutor_id = $11
         AND status = 'draft'
         RETURNING *
       `,
-      [...values, id, req.user.userId]
+      [...values, id, req.user.userId, pricing.PLATFORM_COMMISSION_PERCENT]
     );
 
     if (!result.rows.length) {
@@ -557,6 +560,7 @@ async function updateGroupClassStatus(req, res) {
       return fail(res, 404, "Group class not found.");
     }
 
+    let publicationCommission = null;
     if (status === "published") {
       // Only approved tutors can publish classes.
       await lockEligibleTutor(req.user.userId, client);
@@ -570,7 +574,9 @@ async function updateGroupClassStatus(req, res) {
       }
 
       // Retrieve the latest platform pricing rules.
-      const pricing = await getPricingConfig(client);
+      const pricing = await getPricingConfig(client, { lock: true });
+
+      publicationCommission = pricing.PLATFORM_COMMISSION_PERCENT;
 
       // Check pricing again before publishing the class.
       try {
@@ -674,11 +680,12 @@ async function updateGroupClassStatus(req, res) {
     const updated = await client.query(
       `
         UPDATE public.group_classes
-        SET status = $1, updated_at = NOW()
+        SET status = $1, updated_at = NOW(),
+            platform_commission_percent = CASE WHEN $1 = 'published' THEN $3::smallint ELSE platform_commission_percent END
         WHERE id = $2
         RETURNING *
       `,
-      [status, id]
+      [status, id, publicationCommission]
     );
 
     // Verify the database write before committing.
@@ -778,10 +785,11 @@ async function enrollInGroupClass(req, res) {
     await lockEligibleTutor(groupClass.tutor_id, client);
 
     // Retrieve the current platform pricing configuration.
-    const pricing = await getPricingConfig(client);
+    const pricing = await getPricingConfig(client, { lock: true });
 
     // Use the price stored in the database.
     const priceCents = Number(groupClass.price_cents);
+    const agreedPricing = getAgreementPricing(groupClass.platform_commission_percent);
 
     let paymentStatus;
     let revenue;
@@ -791,7 +799,7 @@ async function enrollInGroupClass(req, res) {
         priceCents,
         Number(groupClass.minimum_students),
         Number(groupClass.maximum_students),
-        pricing
+        agreedPricing
       );
 
       if (groupClass.currency !== pricing.CURRENCY) {
@@ -807,7 +815,7 @@ async function enrollInGroupClass(req, res) {
       // Calculate the commission and tutor earnings.
       revenue = calculateRevenueSplit(
         priceCents,
-        pricing
+        agreedPricing
       );
     } catch (error) {
       await rollbackBookingTransaction(client);
@@ -898,6 +906,7 @@ async function enrollInGroupClass(req, res) {
             price_cents = $2,
             platform_commission_cents = $3,
             tutor_earnings_cents = $4,
+            platform_commission_percent = $7,
             currency = $5,
             enrolled_at = NOW(),
             updated_at = NOW()
@@ -911,6 +920,7 @@ async function enrollInGroupClass(req, res) {
           revenue.tutorEarningsCents,
           revenue.currency,
           paymentStatus,
+          agreedPricing.PLATFORM_COMMISSION_PERCENT,
         ]
       );
     } else {
@@ -926,7 +936,8 @@ async function enrollInGroupClass(req, res) {
             price_cents,
             platform_commission_cents,
             tutor_earnings_cents,
-            currency
+            currency,
+            platform_commission_percent
           )
           VALUES (
             $1,
@@ -937,7 +948,8 @@ async function enrollInGroupClass(req, res) {
             $3,
             $4,
             $5,
-            $6
+            $6,
+            $8
           )
           RETURNING *
         `,
@@ -949,6 +961,7 @@ async function enrollInGroupClass(req, res) {
           revenue.tutorEarningsCents,
           revenue.currency,
           paymentStatus,
+          agreedPricing.PLATFORM_COMMISSION_PERCENT,
         ]
       );
     }

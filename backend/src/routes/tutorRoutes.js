@@ -19,6 +19,9 @@ const router = express.Router();
 // Private tutor dashboard profile.
 router.get("/me/profile", protect, getMyTutorProfile);
 
+const { getPublicPricing } = require("../controllers/publicPricingController");
+router.get("/pricing", getPublicPricing);
+
 // Public tutor marketplace.
 router.get("/", getTutors);
 

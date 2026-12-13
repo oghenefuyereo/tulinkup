@@ -3,6 +3,8 @@
 const {
   PRICING: ORIGINAL_PRICING,
   calculatePrivateSessionPrice,
+  getAgreementPricing,
+  calculateRevenueSplit,
   validateGroupPricing,
 } = require("./pricing");
 
@@ -43,7 +45,7 @@ function hasValidPrivatePayment(booking) {
       calculatePrivateSessionPrice(
         hourly_rate_cents,
         duration_minutes,
-        ORIGINAL_PRICING
+        getAgreementPricing(booking.platform_commission_percent)
       );
 
     if (expectedPrice !== total_price_cents) {
@@ -51,6 +53,15 @@ function hasValidPrivatePayment(booking) {
     }
   } catch {
     return false;
+  }
+
+  // New rows include the agreement percentage; retain legacy validation only
+  // for callers that have not yet supplied the snapshot column.
+  if (booking.platform_commission_percent !== undefined) {
+    try {
+      const revenue=calculateRevenueSplit(total_price_cents,getAgreementPricing(booking.platform_commission_percent));
+      if (revenue.platformCommissionCents!==platform_commission_cents || revenue.tutorEarningsCents!==tutor_earnings_cents) return false;
+    } catch { return false; }
   }
 
   // Verify the stored revenue breakdown.
@@ -85,7 +96,7 @@ function hasValidGroupPricing(classroom) {
       classroom.price_cents,
       classroom.minimum_students,
       classroom.maximum_students,
-      ORIGINAL_PRICING
+      getAgreementPricing(classroom.platform_commission_percent)
     );
 
     return true;
@@ -122,11 +133,23 @@ function hasValidGroupPayment(
   }
 
   // Reject missing or invalid enrolment prices.
+  let agreed;
+  try { agreed = getAgreementPricing(enrollment.platform_commission_percent); } catch { return false; }
   if (
     !validAmount(priceCents) ||
-    priceCents > ORIGINAL_PRICING.MAX_GROUP_PRICE_CENTS
+    priceCents > agreed.MAX_GROUP_PRICE_CENTS
   ) {
     return false;
+  }
+
+  if (enrollment.platform_commission_percent !== undefined && enrollment.price_cents !== null) {
+    try {
+      const revenue=calculateRevenueSplit(priceCents,agreed);
+      if (revenue.platformCommissionCents!==enrollment.platform_commission_cents ||
+          revenue.tutorEarningsCents!==enrollment.tutor_earnings_cents ||
+          priceCents!==classroom.price_cents ||
+          agreed.PLATFORM_COMMISSION_PERCENT!==getAgreementPricing(classroom.platform_commission_percent).PLATFORM_COMMISSION_PERCENT) return false;
+    } catch { return false; }
   }
 
   // Free enrolments must not contain a payment.

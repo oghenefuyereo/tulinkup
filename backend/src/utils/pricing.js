@@ -26,12 +26,13 @@ const PRICING = Object.freeze({
 });
 
 // Retrieve the current pricing configuration from the database.
-async function getPricingConfig(db) {
+async function getPricingConfig(db, options) {
   const { getPlatformSettings } = require("../services/platformSettingsService");
-  const settings = await getPlatformSettings(db);
+  const settings = await getPlatformSettings(db, options);
 
   return Object.freeze({
     CURRENCY: settings.currency,
+    PRICING_VERSION: settings.pricingVersion,
 
     MIN_PRIVATE_HOURLY_RATE_CENTS:
       settings.minPrivateHourlyRateCents,
@@ -104,7 +105,7 @@ function validatePrivatePricing(
   validateAmount(
     hourlyRateCents,
     pricing.MAX_PRIVATE_HOURLY_RATE_CENTS,
-    pricing.MIN_PRIVATE_HOURLY_RATE_CENTS
+    hourlyRateCents === 0 ? 0 : pricing.MIN_PRIVATE_HOURLY_RATE_CENTS
   );
 
   return true;
@@ -118,7 +119,7 @@ function getMaximumGroupStudents(
   validateAmount(
     priceCents,
     pricing.MAX_GROUP_PRICE_CENTS,
-    pricing.MIN_GROUP_PRICE_CENTS
+    priceCents === 0 ? 0 : pricing.MIN_GROUP_PRICE_CENTS
   );
 
   // Free classes can use the maximum configured capacity.
@@ -195,6 +196,25 @@ function calculatePrivateSessionPrice(
   );
 }
 
+// Historical agreements use their stored rate and absolute safety limits,
+// never today's editable marketplace limits. Undefined is the legacy schema.
+function getAgreementPricing(percent) {
+  if (percent === undefined) return PRICING;
+  const { LIMITS } = require("../services/adminPricingPolicy");
+  if (!Number.isInteger(percent) || percent < 0 || percent > LIMITS.commissionPercent) {
+    throw new Error("Invalid stored commission percentage.");
+  }
+  return Object.freeze({
+    ...PRICING,
+    MAX_PRIVATE_HOURLY_RATE_CENTS: LIMITS.privateRateCents,
+    MAX_GROUP_PRICE_CENTS: LIMITS.groupPriceCents,
+    MAX_GROUP_STUDENTS: LIMITS.groupStudents,
+    MAX_GROUP_REVENUE_CENTS: LIMITS.groupRevenueCents,
+    PLATFORM_COMMISSION_PERCENT: percent,
+    TUTOR_REVENUE_PERCENT: 100 - percent,
+  });
+}
+
 // Calculate the commission and tutor earnings before fees and taxes.
 function calculateRevenueSplit(
   grossAmountCents,
@@ -214,16 +234,21 @@ function calculateRevenueSplit(
     pricing.TUTOR_REVENUE_PERCENT;
 
   if (
-    commissionPercent !== 20 ||
-    tutorPercent !== 80
+    !Number.isInteger(commissionPercent) ||
+    commissionPercent < 0 ||
+    commissionPercent > 100 ||
+    !Number.isInteger(tutorPercent) ||
+    tutorPercent !== 100 - commissionPercent
   ) {
     throw new Error("Invalid platform revenue split.");
   }
 
-  // Calculate commission without multiplying large integers.
-  const platformCommissionCents =
-    Math.floor(grossAmountCents / 5) +
-    Math.round((grossAmountCents % 5) / 5);
+  // Money is integer CAD cents. Use exact integer arithmetic and
+  // round half a cent up, matching PostgreSQL ROUND on positive amounts.
+  // The tutor receives the remainder, so the two shares always add up.
+  const platformCommissionCents = Number(
+    (BigInt(grossAmountCents) * BigInt(commissionPercent) + 50n) / 100n
+  );
 
   const tutorEarningsCents =
     grossAmountCents - platformCommissionCents;
@@ -346,6 +371,7 @@ function validateTransferAvailability(pricing) {
 module.exports = {
   PRICING,
   getPricingConfig,
+  getAgreementPricing,
   validateAmount,
   validatePrivatePricing,
   getMaximumGroupStudents,

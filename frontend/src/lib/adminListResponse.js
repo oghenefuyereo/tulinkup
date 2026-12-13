@@ -154,7 +154,7 @@ function validateTutor(account, record, query) {
     typeof record.hasProfile !== "boolean" ||
     !validCount(record.totalBookings) ||
     !validCount(record.totalGroupClasses) ||
-    !validNullableNumber(record.hourlyRate, 25) ||
+    !validNullableNumber(record.hourlyRate, 100) ||
     !validNullableNumber(record.rating, 5) ||
     (
       record.reviewCount !== null &&

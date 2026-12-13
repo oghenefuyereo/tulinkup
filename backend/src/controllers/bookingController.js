@@ -82,7 +82,8 @@ function getHourlyRateCents(hourlyRate, pricing) {
 
   if (
     !Number.isFinite(rate) ||
-    rate < pricing.MIN_PRIVATE_HOURLY_RATE_CENTS / 100 ||
+    rate < 0 ||
+    (rate > 0 && rate < pricing.MIN_PRIVATE_HOURLY_RATE_CENTS / 100) ||
     rate > pricing.MAX_PRIVATE_HOURLY_RATE_CENTS / 100
   ) {
     throw new Error(
@@ -160,6 +161,7 @@ function formatBooking(row) {
     // Include the pricing information stored when the booking was created.
     hourlyRateCents: row.hourly_rate_cents ?? null,
     totalPriceCents: row.total_price_cents ?? null,
+    platformCommissionPercent: row.platform_commission_percent ?? null,
     platformCommissionCents:
       row.platform_commission_cents ?? null,
     tutorEarningsCents:
@@ -371,7 +373,7 @@ async function createBooking(req, res) {
     tutor = pricingResult.rows[0];
 
     // Retrieve the current platform pricing configuration.
-    const pricing = await getPricingConfig(client);
+    const pricing = await getPricingConfig(client, { lock: true });
 
     // Store the validated hourly rate and session price.
     let hourlyRateCents;
@@ -579,7 +581,8 @@ async function createBooking(req, res) {
           platform_commission_cents,
           tutor_earnings_cents,
           currency,
-          payment_status
+          payment_status,
+          platform_commission_percent
         )
        VALUES (
          $1,
@@ -595,7 +598,8 @@ async function createBooking(req, res) {
          $10,
          $11,
          $12,
-         $13
+         $13,
+         $14
        )
        RETURNING *`,
       [
@@ -612,6 +616,7 @@ async function createBooking(req, res) {
         revenue.tutorEarningsCents,
         revenue.currency,
         paymentStatus,
+        pricing.PLATFORM_COMMISSION_PERCENT,
       ]
     );
 

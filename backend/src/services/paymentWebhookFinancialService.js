@@ -9,6 +9,7 @@ const {
 
 const {
   calculateRevenueSplit,
+  getAgreementPricing,
 } = require("../utils/pricing");
 
 function verifyWebhookFinancialSnapshot(
@@ -47,10 +48,8 @@ function verifyWebhookFinancialSnapshot(
     );
   }
 
-  validatePaymentAmount(
-    payment.amount_cents,
-    payment.payment_type
-  );
+  const agreed = getAgreementPricing(payment.platform_commission_percent);
+  validatePaymentAmount(payment.amount_cents, payment.payment_type, agreed);
 
   if (
     session.amount_total !== payment.amount_cents
@@ -60,9 +59,7 @@ function verifyWebhookFinancialSnapshot(
     );
   }
 
-  const revenue = calculateRevenueSplit(
-    payment.amount_cents
-  );
+  const revenue = calculateRevenueSplit(payment.amount_cents, agreed);
 
   if (
     payment.platform_commission_cents !==
@@ -93,6 +90,7 @@ function verifyWebhookFinancialSnapshot(
   }
 
   if (
+    getAgreementPricing(source.platform_commission_percent).PLATFORM_COMMISSION_PERCENT !== agreed.PLATFORM_COMMISSION_PERCENT ||
     source.platform_commission_cents !==
       payment.platform_commission_cents ||
     source.tutor_earnings_cents !==

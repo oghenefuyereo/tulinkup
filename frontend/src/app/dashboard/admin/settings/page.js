@@ -119,7 +119,7 @@ export default async function AdministratorSettingsPage() {
       name={fullName}
       activePage="settings"
     >
-      <AdminPlatformSettings />
+      <AdminPlatformSettings isSuperAdmin={user.adminAccess?.tier === "super_admin"} />
     </AdminDashboardShell>
   );
 }

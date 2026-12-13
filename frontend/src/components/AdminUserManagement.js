@@ -62,7 +62,7 @@ function validTutorStatistics(user) {
         user.approvalStatus === null) &&
     (user.availabilityStatus === null ||
       typeof user.availabilityStatus === "string") &&
-    validNullableNumber(user.hourlyRate, 25) &&
+    validNullableNumber(user.hourlyRate, 100) &&
     validNullableNumber(user.rating, 5) &&
     (user.reviewCount === null || validCount(user.reviewCount)) &&
     validCount(user.totalBookings) &&

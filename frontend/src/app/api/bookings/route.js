@@ -15,7 +15,7 @@ const API_URL =
 const allowedDurations = new Set([30, 60, 90]);
 
 // Define the platform's maximum private tutoring hourly rate.
-const MAX_HOURLY_RATE_CENTS = 2500;
+const MAX_HOURLY_RATE_CENTS = 10000;
 
 // Check whether the selected booking date is valid.
 function validDate(value) {

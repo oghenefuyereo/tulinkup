@@ -120,3 +120,12 @@ test("assigned permissions grant only the corresponding administrator routes", a
   assert.equal((await request("GET", "/bookings", sign("5"))).status, 401);
   assert.equal((await request("GET", "/bookings", sign("5", { sessionVersion: 2 }))).status, 403);
 });
+
+test("settings reader can read but only a Super Administrator can reach pricing writes", async () => {
+  const account={id:"6",role:"admin",account_status:"active",session_version:1,email_verified_at:"2026-01-01",
+    admin_tier:"admin",admin_permissions:["settings.read"]};
+  accounts.set("6",account);
+  assert.equal((await request("GET","/settings",sign("6"))).status,200);
+  assert.equal((await request("PATCH","/settings",sign("6"))).status,403);
+  assert.equal((await request("PATCH","/settings",sign("1"))).status,200);
+});

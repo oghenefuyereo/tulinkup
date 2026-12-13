@@ -226,7 +226,7 @@ async function updateProfile(req, res) {
 
     // Retrieve the current pricing rules and validate the tutor's hourly rate.
     if (role === "tutor" && !accountOnly) {
-      const pricing = await getPricingConfig(client);
+      const pricing = await getPricingConfig(client, { lock: true });
 
       try {
         hourlyRateCents = validateHourlyRate(

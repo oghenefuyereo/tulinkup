@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-const MAX_GROUP_PRICE_CENTS = 1000;
-const MAX_GROUP_STUDENTS = 20;
-const MAX_GROUP_REVENUE_CENTS = 10000;
+const MAX_GROUP_PRICE_CENTS = 5000;
+const MAX_GROUP_STUDENTS = 50;
+const MAX_GROUP_REVENUE_CENTS = 100000;
 const MIN_GROUP_CAPACITY = 2;
 
 function formatCurrency(cents) {

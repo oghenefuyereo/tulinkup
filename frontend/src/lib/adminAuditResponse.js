@@ -119,33 +119,33 @@ const settingsValidators = {
   currency: value => value === "CAD",
 
   min_private_hourly_rate_cents: value =>
-    integerBetween(value, 0, 2500),
+    integerBetween(value, 0, 10000),
 
   max_private_hourly_rate_cents: value =>
-    integerBetween(value, 0, 2500),
+    integerBetween(value, 0, 10000),
 
   max_private_students: value => value === 1,
 
   min_group_price_cents: value =>
-    integerBetween(value, 0, 1000),
+    integerBetween(value, 0, 5000),
 
   max_group_price_cents: value =>
-    integerBetween(value, 0, 1000),
+    integerBetween(value, 0, 5000),
 
   min_group_capacity: value =>
-    integerBetween(value, 2, 20),
+    integerBetween(value, 2, 50),
 
   max_group_students: value =>
-    integerBetween(value, 2, 20),
+    integerBetween(value, 2, 50),
 
   max_group_revenue_cents: value =>
-    integerBetween(value, 0, 10000),
+    integerBetween(value, 0, 100000),
 
   platform_commission_percent: value =>
-    value === 20,
+    integerBetween(value, 0, 50),
 
   tutor_revenue_percent: value =>
-    value === 80 || value === null,
+    integerBetween(value, 50, 100) || value === null,
 
   free_tutoring_enabled: value =>
     typeof value === "boolean",

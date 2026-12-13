@@ -7,10 +7,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 
-// Define the platform pricing rules.
-const MAX_HOURLY_RATE_CENTS = 2500;
-const PLATFORM_COMMISSION_PERCENT = 20;
-const TUTOR_REVENUE_PERCENT = 80;
+import { useMarketplacePricing } from "@/lib/useMarketplacePricing";
+import { LIMITS, validPrice, commissionCents } from "@/lib/marketplacePricing.mjs";
 
 // Define the default subjects tutors can select.
 const DEFAULT_SUBJECTS = [
@@ -40,7 +38,7 @@ function toRateCents(value) {
   if (
     !Number.isFinite(amount) ||
     amount < 0 ||
-    amount > MAX_HOURLY_RATE_CENTS / 100
+    amount > LIMITS.privateRateCents / 100
   ) {
     return null;
   }
@@ -65,10 +63,8 @@ function formatCurrency(cents) {
 }
 
 // Calculate estimated earnings for a one-hour session.
-function calculateRevenue(hourlyRateCents) {
-  const platformCommissionCents = Math.round(
-    (hourlyRateCents * PLATFORM_COMMISSION_PERCENT) / 100
-  );
+function calculateRevenue(hourlyRateCents, percent) {
+  const platformCommissionCents = commissionCents(hourlyRateCents, percent);
 
   const tutorEarningsCents =
     hourlyRateCents - platformCommissionCents;
@@ -101,13 +97,15 @@ export function ProfileForm({
 
   const isTutor = user.role === "tutor" && !accountOnly;
   const professionalOnly = isTutor && returnToProfile;
+  const { rules, error: pricingError } = useMarketplacePricing(isTutor);
+  const pricingHelp = rules ? `Enter $0 for free tutoring or a paid rate from ${formatCurrency(rules.minPrivateHourlyRateCents)} to ${formatCurrency(rules.maxPrivateHourlyRateCents)} CAD per hour.` : pricingError ? "Pricing is unavailable. Reload before saving." : "Loading current pricing rules…";
 
   // Store the tutor's current hourly rate.
   const [hourlyRate, setHourlyRate] = useState(
     String(
       profile?.hourlyRate ??
       profile?.hourly_rate ??
-      25
+      ""
     )
   );
 
@@ -115,10 +113,10 @@ export function ProfileForm({
   const hourlyRateCents = toRateCents(hourlyRate);
 
   const isValidHourlyRate =
-    hourlyRateCents !== null;
+    validPrice(hourlyRateCents, rules);
 
   const revenue = isValidHourlyRate
-    ? calculateRevenue(hourlyRateCents)
+    ? calculateRevenue(hourlyRateCents, rules.platformCommissionPercent)
     : null;
 
   // Use subjects from the database or the default subject list.
@@ -181,7 +179,7 @@ export function ProfileForm({
         loading: false,
         message: "",
         error:
-          "Enter a valid hourly rate between $0 and $25 CAD, with no more than two decimal places.",
+          pricingHelp,
       });
       return;
     }
@@ -361,28 +359,26 @@ export function ProfileForm({
                 required
                 type="number"
                 min="0"
-                max={MAX_HOURLY_RATE_CENTS / 100}
+                max={rules ? rules.maxPrivateHourlyRateCents / 100 : undefined}
                 step="0.01"
                 value={hourlyRate}
                 onChange={handleRateChange}
                 aria-invalid={!isValidHourlyRate}
                 aria-describedby="hourly-rate-help"
                 className="form-input"
-                placeholder="25.00"
+                placeholder="0.00"
               />
 
               <span
                 id="hourly-rate-help"
                 className="mt-1 block text-xs text-[#71809a]"
               >
-                Set your rate between $0 and $25 CAD per
-                hour for one-on-one tutoring. Enter $0
-                to offer free tutoring sessions.
+                {pricingHelp}
               </span>
 
-              {!isValidHourlyRate && (
+              {rules && !isValidHourlyRate && (
                 <span className="mt-1 block text-xs font-semibold text-red-600">
-                  Enter a valid rate between $0 and $25 CAD.
+                  Enter a valid rate within the current limits, with up to two decimal places.
                 </span>
               )}
             </label>
@@ -432,7 +428,7 @@ export function ProfileForm({
                   </p>
 
                   <p className="mt-1 text-xs text-green-700">
-                    {TUTOR_REVENUE_PERCENT}% tutor share
+                    {rules.tutorRevenuePercent}% tutor share
                   </p>
                 </div>
 
@@ -448,7 +444,7 @@ export function ProfileForm({
                   </p>
 
                   <p className="mt-1 text-xs text-[#26469b]">
-                    {PLATFORM_COMMISSION_PERCENT}% platform fee
+                    {rules.platformCommissionPercent}% platform fee
                   </p>
                 </div>
               </div>

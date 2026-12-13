@@ -1,4 +1,5 @@
 "use strict";
+const { LIMITS } = require("./adminPricingPolicy");
 
 // Pure SQL builder for recording a paid group enrollment.
 // Does not connect to PostgreSQL or Stripe.
@@ -22,7 +23,7 @@ function validateAmount(value) {
   if (
     !Number.isSafeInteger(value) ||
     value <= 0 ||
-    value > 1000
+    value > LIMITS.groupPriceCents
   ) {
     throw new Error("Invalid group payment amount.");
   }

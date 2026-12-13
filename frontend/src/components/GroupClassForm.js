@@ -7,12 +7,8 @@ import Link from "next/link";
 
 const BASE_PATH = "/dashboard/tutor/group-classes";
 
-// Group class pricing rules.
-const MAX_PRICE_CENTS = 1000;
-const MIN_GROUP_CAPACITY = 2;
-const MAX_GROUP_STUDENTS = 20;
-const MAX_GROUP_REVENUE_CENTS = 10000;
-const PLATFORM_COMMISSION_PERCENT = 20;
+import { useMarketplacePricing } from "@/lib/useMarketplacePricing";
+import { LIMITS, validPrice, allowedGroupCapacity, commissionCents } from "@/lib/marketplacePricing.mjs";
 
 // Convert a date to the user's local time zone.
 function toLocalDateTime(value) {
@@ -38,7 +34,7 @@ function toPriceCents(value) {
   if (
     !Number.isFinite(price) ||
     price < 0 ||
-    price > MAX_PRICE_CENTS / 100
+    price > LIMITS.groupPriceCents / 100
   ) {
     return null;
   }
@@ -50,18 +46,6 @@ function toPriceCents(value) {
   }
 
   return cents;
-}
-
-// Calculate the maximum capacity for the selected price.
-function getMaximumGroupStudents(priceCents) {
-  if (priceCents === null || priceCents === 0) {
-    return MAX_GROUP_STUDENTS;
-  }
-
-  return Math.min(
-    MAX_GROUP_STUDENTS,
-    Math.floor(MAX_GROUP_REVENUE_CENTS / priceCents)
-  );
 }
 
 // Format monetary amounts as Canadian dollars.
@@ -77,6 +61,10 @@ export default function GroupClassForm({
 }) {
   const router = useRouter();
   const isEditing = Boolean(initialClass);
+  const { rules, error: pricingError } = useMarketplacePricing();
+  const MIN_GROUP_CAPACITY = rules?.minGroupCapacity ?? 2;
+  const getMaximumGroupStudents = cents => allowedGroupCapacity(cents, rules);
+  const pricingHelp = rules ? `Enter $0 for free or a paid price from ${formatCurrency(rules.minGroupPriceCents)} to ${formatCurrency(rules.maxGroupPriceCents)} per student.` : pricingError ? "Pricing is unavailable. Reload before saving." : "Loading current pricing rules…";
 
   const [form, setForm] = useState({
     title: initialClass?.title || "",
@@ -97,7 +85,8 @@ export default function GroupClassForm({
     "w-full rounded-xl border border-[#dce3ee] bg-white px-4 py-3 text-sm outline-none focus:border-[#26469b] focus:ring-2 focus:ring-[#26469b]/10";
 
   // Calculate the allowed capacity and estimated earnings.
-  const priceCents = toPriceCents(form.price);
+  const candidatePrice = toPriceCents(form.price);
+  const priceCents = validPrice(candidatePrice, rules, "group") ? candidatePrice : null;
 
   const allowedMaximum =
     getMaximumGroupStudents(priceCents);
@@ -128,9 +117,7 @@ export default function GroupClassForm({
   const commissionPerStudentCents =
     priceCents === null
       ? 0
-      : Math.round(
-          (priceCents * PLATFORM_COMMISSION_PERCENT) / 100
-        );
+      : commissionCents(priceCents, rules.platformCommissionPercent);
 
   const platformCommissionCents = validPricing
     ? commissionPerStudentCents * maximumStudents
@@ -154,12 +141,12 @@ export default function GroupClassForm({
       if (name === "price") {
         const nextPriceCents = toPriceCents(value);
 
-        if (nextPriceCents !== null) {
+        if (validPrice(nextPriceCents, rules, "group")) {
           const nextMaximum =
             getMaximumGroupStudents(nextPriceCents);
 
           if (
-            Number(updated.maximumStudents) > nextMaximum
+            nextMaximum >= MIN_GROUP_CAPACITY && Number(updated.maximumStudents) > nextMaximum
           ) {
             updated.maximumStudents = nextMaximum;
           }
@@ -201,7 +188,7 @@ export default function GroupClassForm({
     // Validate the participation fee.
     if (priceCents === null) {
       setError(
-        "Enter a valid price between $0 and $10 CAD."
+        pricingHelp
       );
       return;
     }
@@ -221,13 +208,13 @@ export default function GroupClassForm({
       return;
     }
 
-    // Ensure potential revenue does not exceed $100.
+    // Ensure potential revenue respects the current cap.
     if (
       priceCents * maximumStudents >
-      MAX_GROUP_REVENUE_CENTS
+      rules.maxGroupRevenueCents
     ) {
       setError(
-        "Potential group class revenue cannot exceed $100 CAD."
+        `Potential group class revenue cannot exceed ${formatCurrency(rules.maxGroupRevenueCents)} CAD.`
       );
       return;
     }
@@ -472,19 +459,18 @@ export default function GroupClassForm({
             value={form.price}
             onChange={updateField}
             min="0"
-            max={MAX_PRICE_CENTS / 100}
+            max={rules ? rules.maxGroupPriceCents / 100 : undefined}
             step="0.01"
             required
             className={inputClass}
           />
 
           <span className="block text-xs text-[#64748b]">
-            Enter a price between $0 and $10 per student.
-            Enter 0 for a free class.
+            {pricingHelp}
           </span>
 
           <span className="block text-xs text-[#64748b]">
-            The maximum potential revenue per class is $100 CAD.
+            {rules && `The maximum potential revenue per class is ${formatCurrency(rules.maxGroupRevenueCents)} CAD.`}
           </span>
         </label>
 
@@ -544,7 +530,7 @@ export default function GroupClassForm({
               value={form.maximumStudents}
               onChange={updateField}
               min={MIN_GROUP_CAPACITY}
-              max={allowedMaximum}
+              max={allowedMaximum || undefined}
               step="1"
               required
               className={inputClass}
@@ -577,7 +563,7 @@ export default function GroupClassForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-[#dce6fa] bg-white p-4">
                   <p className="text-sm font-bold text-[#64748b]">
-                    Your estimated earnings (80%)
+                    Your estimated earnings ({rules.tutorRevenuePercent}%)
                   </p>
 
                   <p className="mt-2 text-2xl font-extrabold text-[#17233d]">
@@ -587,7 +573,7 @@ export default function GroupClassForm({
 
                 <div className="rounded-xl border border-[#dce6fa] bg-white p-4">
                   <p className="text-sm font-bold text-[#64748b]">
-                    TuLinkUp commission (20%)
+                    TuLinkUp commission ({rules.platformCommissionPercent}%)
                   </p>
 
                   <p className="mt-2 text-2xl font-extrabold text-[#17233d]">

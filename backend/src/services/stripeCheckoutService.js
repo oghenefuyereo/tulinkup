@@ -5,6 +5,7 @@ const {
   PRICING,
   getPricingConfig,
   calculateRevenueSplit,
+  getAgreementPricing,
   validatePaymentAvailability,
 } = require("../utils/pricing");
 
@@ -123,15 +124,11 @@ function validatePaymentRecord(payment) {
     );
   }
 
-  validatePaymentAmount(
-    payment.amount_cents,
-    payment.payment_type
-  );
+  const agreed = getAgreementPricing(payment.platform_commission_percent);
+  validatePaymentAmount(payment.amount_cents, payment.payment_type, agreed);
 
   // Verify the stored revenue distribution.
-  const revenue = calculateRevenueSplit(
-    payment.amount_cents
-  );
+  const revenue = calculateRevenueSplit(payment.amount_cents, agreed);
 
   if (
     payment.platform_commission_cents !==

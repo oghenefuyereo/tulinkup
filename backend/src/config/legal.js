@@ -1,7 +1,7 @@
 "use strict";
 
 // Versions must match the documents displayed to users.
-const TERMS_VERSION = "1.0-draft";
+const TERMS_VERSION = "1.1-draft";
 const PRIVACY_VERSION = "1.0-draft";
 
 const REGISTRATION_METHODS = Object.freeze([
