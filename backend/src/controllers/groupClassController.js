@@ -680,8 +680,8 @@ async function updateGroupClassStatus(req, res) {
     const updated = await client.query(
       `
         UPDATE public.group_classes
-        SET status = $1, updated_at = NOW(),
-            platform_commission_percent = CASE WHEN $1 = 'published' THEN $3::smallint ELSE platform_commission_percent END
+        SET status = $1::varchar, updated_at = NOW(),
+            platform_commission_percent = CASE WHEN $1::varchar = 'published'::varchar THEN $3::smallint ELSE platform_commission_percent END
         WHERE id = $2
         RETURNING *
       `,
