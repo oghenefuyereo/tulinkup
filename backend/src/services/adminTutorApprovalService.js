@@ -111,7 +111,7 @@ function validateApprovalInput(input, internal = false) {
 async function updateTutorApproval(input, database) {
   const decision = validateApprovalInput(input, true);
 
-  return withAdminTransaction(
+  const result = await withAdminTransaction(
     decision.adminId,
     async (client, adminId) => {
       await verifyAdminActor(client, input.authorization, "tutors.approve");
@@ -271,6 +271,15 @@ async function updateTutorApproval(input, database) {
     },
     database
   );
+
+  try {
+    require("../realtime/socketServer")
+      .notifyTutorEligibilityChanged(result.userId);
+  } catch {
+    console.error("Public tutor eligibility refresh failed.");
+  }
+
+  return result;
 }
 
 module.exports = {

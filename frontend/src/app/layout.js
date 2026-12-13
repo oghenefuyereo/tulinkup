@@ -3,6 +3,7 @@
 import { Header } from "@/components/Header";
 import { AuthProvider } from "@/context/AuthContext";
 import { RealtimeProvider } from "@/context/RealtimeContext";
+import { PublicPresenceProvider } from "@/context/PublicPresenceContext";
 import { UnreadMessagesProvider } from "@/context/UnreadMessagesContext";
 
 // Import the global styles used throughout TuLinkUp.
@@ -90,7 +91,8 @@ export default function RootLayout({ children }) {
         {/* Share authenticated account information across all pages. */}
         <AuthProvider>
           <RealtimeProvider>
-            <UnreadMessagesProvider>
+            <PublicPresenceProvider>
+              <UnreadMessagesProvider>
               {/* Display the main navigation header on every page. */}
               <Header />
 
@@ -98,7 +100,8 @@ export default function RootLayout({ children }) {
               <div id="main-content" tabIndex={-1}>
                 {children}
               </div>
-            </UnreadMessagesProvider>
+              </UnreadMessagesProvider>
+            </PublicPresenceProvider>
           </RealtimeProvider>
         </AuthProvider>
       </body>

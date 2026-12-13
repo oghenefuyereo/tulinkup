@@ -1,6 +1,10 @@
 // Import the database connection to manage tutor profiles.
 const pool = require("../config/db");
 
+const {
+  tutorPresenceService
+} = require("../services/tutorPresenceService");
+
 // Import the platform pricing configuration.
 const {
   getPricingConfig,
@@ -127,9 +131,13 @@ const getTutorProfiles = async (req, res) => {
     `);
 
     // Format the pricing information for each tutor.
-    const tutors = result.rows.map((tutor) =>
-      formatTutorPricing(tutor, pricing)
-    );
+    const tutors = result.rows.map((tutor) => ({
+      ...formatTutorPricing(tutor, pricing),
+
+      presenceStatus: tutorPresenceService.getPresence(
+        tutor.user_id
+      ),
+    }));
 
     // Send the tutor profiles back to the frontend.
     return res.json({
@@ -180,10 +188,16 @@ const getTutorProfileBySlug = async (req, res) => {
     const pricing = await getPricingConfig();
 
     // Prepare the tutor's profile and pricing information.
-    const tutor = formatTutorPricing(
-      result.rows[0],
-      pricing
-    );
+    const tutor = {
+      ...formatTutorPricing(
+        result.rows[0],
+        pricing
+      ),
+
+      presenceStatus: tutorPresenceService.getPresence(
+        result.rows[0].user_id
+      ),
+    };
 
     // Send the tutor's profile information to the frontend.
     return res.json({

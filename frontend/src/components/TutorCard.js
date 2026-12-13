@@ -1,4 +1,6 @@
 // Import Image to display tutor profile pictures.
+import { TutorPresenceBadge } from "@/components/TutorPresenceBadge";
+
 import Image from "next/image";
 
 // Import Link to navigate to tutor profile pages.
@@ -107,9 +109,6 @@ export function TutorCard({
   // Check whether the tutor has been verified.
   const verified = tutor.verified === true;
 
-  // Check whether the tutor is currently marked as available.
-  const available = tutor.availabilityStatus === "available";
-
   // Use the actual tutor user ID for private messaging.
   const tutorUserId =
     typeof tutor.userId === "string"
@@ -143,20 +142,12 @@ export function TutorCard({
           </div>
         )}
 
-        {/* Display the tutor's current availability status. */}
-        <span
-          className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-xs font-bold ${
-            available
-              ? "bg-[#e7f7ed] text-[#118447]"
-              : "bg-[#fff7dc] text-[#9f7500]"
-          }`}
-        >
-          {/* Display a small status indicator. */}
-          <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-current" />
-
-          {/* Show the appropriate availability message. */}
-          {available ? "Available now" : "By appointment"}
-        </span>
+        {/* Display automatic tutor presence. */}
+        <TutorPresenceBadge
+          tutorUserId={tutorUserId}
+          initialStatus={tutor.presenceStatus}
+          variant="card"
+        />
       </div>
 
       {/* Display the tutor's details below the image. */}

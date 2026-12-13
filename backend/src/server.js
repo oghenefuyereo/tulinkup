@@ -8,6 +8,14 @@ const cors = require("cors");
 const pool = require("./config/db");
 
 const {
+  createLiveKitPresenceService
+} = require("./services/liveKitPresenceService");
+
+const {
+  createTutorPresenceWorker
+} = require("./workers/tutorPresenceWorker");
+
+const {
   getDiditConfig,
 } = require("./config/didit");
 
@@ -73,8 +81,33 @@ app.use(
   require("./routes/diditWebhookRoutes")
 );
 
+// Classroom presence can be enabled independently.
+const liveKitPresenceEnabled =
+  process.env.LIVEKIT_PRESENCE_ENABLED === "true";
+
+const liveKitPresenceService = liveKitPresenceEnabled
+  ? createLiveKitPresenceService({
+      database: pool,
+      roomService: require("./config/livekit").roomService
+    })
+  : null;
+
+const tutorPresenceWorker = liveKitPresenceService
+  ? createTutorPresenceWorker({
+      service: liveKitPresenceService,
+      intervalMs: 60000
+    })
+  : null;
+
 // LiveKit signatures cover the raw request body.
-app.use("/api/live-sessions/webhook", createLiveKitWebhookRouter());
+app.use(
+  "/api/live-sessions/webhook",
+  createLiveKitWebhookRouter(
+    pool,
+    undefined,
+    liveKitPresenceService
+  )
+);
 
 // Allow Express to read JSON sent from the frontend.
 app.use(express.json({ limit: "1mb" }));
@@ -286,6 +319,7 @@ async function shutdown(signal, exitCode = 0) {
       bookingEmailWorker?.stop(),
       accountEmailWorker.stop(),
       sessionReminderWorker.stop(),
+      tutorPresenceWorker?.stop(),
       serverClosed,
     ]);
 
@@ -352,6 +386,19 @@ function startWorkers() {
 
   sessionReminderWorker.start();
   accountEmailWorker.start();
+
+  if (tutorPresenceWorker) {
+    try {
+      tutorPresenceWorker.start();
+      console.log("Tutor presence worker started.");
+    } catch {
+      console.error("Tutor presence worker startup failed.");
+      void shutdown("presence_worker_startup_error", 1);
+      return;
+    }
+  } else {
+    console.log("LiveKit presence worker disabled.");
+  }
 
   if (bookingEmailWorker) {
     bookingEmailWorker.start();

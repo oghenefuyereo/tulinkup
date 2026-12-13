@@ -1,3 +1,5 @@
+import { TutorPresenceBadge } from "@/components/TutorPresenceBadge";
+
 import TutorProfileSections from "@/components/TutorProfileSections";
 import MessageTutorButton from "@/components/messaging/MessageTutorButton";
 
@@ -108,9 +110,6 @@ export default function TutorProfileContent({
     ) < 0.000001;
 
   const isFree = validRate && hourlyRate === 0;
-
-  const available =
-    tutor.availabilityStatus === "available";
 
   // Format the stored calendar date.
   function formatDate(value) {
@@ -482,19 +481,11 @@ export default function TutorProfileContent({
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
 
-              <span className={`flex items-center gap-2 text-xs font-semibold ${
-                available
-                  ? "text-[#118447]"
-                  : "text-[#9b7300]"
-              }`}>
-
-                <span aria-hidden="true">●</span>
-
-                {available
-                  ? "Available now"
-                  : "By appointment"}
-
-              </span>
+              <TutorPresenceBadge
+                tutorUserId={tutor.userId ?? tutor.user_id}
+                initialStatus={tutor.presenceStatus}
+                variant="profile"
+              />
 
               {tutor.rating != null && (
                 <span className="flex items-center gap-1 text-sm font-bold">

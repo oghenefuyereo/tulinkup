@@ -378,9 +378,11 @@ async function consume({ purpose, token, code, email, password, recoveryProof },
   });
   if (outcome instanceof Error) throw outcome;
   try {
-    require("../realtime/socketServer").getSocketServer()
-      .in("user:" + String(outcome.id)).disconnectSockets(true);
-  } catch { /* no local socket server */ }
+    await require("../realtime/socketServer")
+      .refreshAccountConnections(outcome.id);
+  } catch {
+    console.error("Real-time session refresh failed.");
+  }
   if (purpose === "reset") {
     // This notification carries no credential and does not affect recovery success.
     void sendEmail({

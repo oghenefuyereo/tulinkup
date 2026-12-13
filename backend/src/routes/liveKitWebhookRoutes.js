@@ -8,13 +8,17 @@ const {
   recordVerifiedAttendance,
 } = require("../services/sessionAttendanceService");
 
-function requireWebhookContentType(req, res, next) {
+function requireWebhookContentType(presenceService) {
+  return function(req, res, next) {
   res.set("Cache-Control", "no-store");
 
-  if (!attendanceEnabled()) return res.sendStatus(404);
+  if (!attendanceEnabled() && !presenceService) {
+    return res.sendStatus(404);
+  }
   if (!req.is("application/webhook+json")) return res.sendStatus(415);
 
   next();
+  };
 }
 
 function createLiveKitWebhookRouter(
@@ -22,7 +26,8 @@ function createLiveKitWebhookRouter(
   receiver = new WebhookReceiver(
     process.env.LIVEKIT_API_KEY,
     process.env.LIVEKIT_API_SECRET
-  )
+  ),
+  presenceService = null
 ) {
   const router = express.Router();
 
@@ -40,18 +45,30 @@ function createLiveKitWebhookRouter(
     }
 
     try {
-      await recordVerifiedAttendance(database, event);
-      return res.sendStatus(204);
+      if (attendanceEnabled()) {
+        await recordVerifiedAttendance(database, event);
+      }
     } catch {
       console.error("Unable to record LiveKit attendance.");
       return res.sendStatus(503);
     }
+
+    try {
+      if (presenceService) {
+        await presenceService.handleVerifiedEvent(event);
+      }
+    } catch {
+      console.error("Unable to reconcile LiveKit presence.");
+      return res.sendStatus(503);
+    }
+
+    return res.sendStatus(204);
   }
 
   // LiveKit verifies the signature against the original body.
   router.post(
     "/",
-    requireWebhookContentType,
+    requireWebhookContentType(presenceService),
     express.raw({
       type: "application/webhook+json",
       limit: "256kb",

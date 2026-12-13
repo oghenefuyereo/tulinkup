@@ -21,6 +21,13 @@ async function logout(req, res) {
         if (result.rowCount) await recordAdminSecurityEvent(client, "logout", userId);
       }
     });
+    try {
+      require("../realtime/socketServer")
+        .disconnectAuthSession(userId, sessionDigest);
+    } catch {
+      console.error("Real-time session disconnection failed.");
+    }
+
     return res.status(204).end();
   } catch {
     console.error("Session revocation failed.");

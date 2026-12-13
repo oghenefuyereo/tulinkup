@@ -1,5 +1,9 @@
 // Import the database connection to retrieve tutor information.
 const pool = require("../config/db");
+
+const {
+  tutorPresenceService
+} = require("../services/tutorPresenceService");
 const { UPCOMING_AVAILABILITY_SQL } = require("../utils/schedulingConflict");
 
 // Import the platform pricing configuration.
@@ -85,6 +89,10 @@ function formatTutor(row, pricingConfig) {
   return {
     id: String(row.id),
     userId: String(row.user_id),
+
+    presenceStatus: tutorPresenceService.getPresence(
+      row.user_id
+    ),
     slug: row.slug,
     name: row.full_name,
     title: row.title || "",

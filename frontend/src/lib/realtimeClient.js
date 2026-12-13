@@ -15,7 +15,7 @@ const MAX_RECONNECT_ATTEMPTS = 8;
 const MAX_RECONNECT_DELAY = 30000;
 const CONNECTION_TIMEOUT = 15000;
 
-function getRealtimeUrl() {
+export function getRealtimeUrl() {
   const configured =
     process.env.NEXT_PUBLIC_REALTIME_URL;
 

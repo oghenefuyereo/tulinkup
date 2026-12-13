@@ -8,12 +8,20 @@ const {
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
+
+const {
+  registerPublicPresenceNamespace
+} = require("./publicPresenceNamespace");
+const {
+  tutorPresenceService
+} = require("../services/tutorPresenceService");
 const { emailVerificationRequired } = require("../middleware/authMiddleware");
 const {
   verifySocketTicket
 } = require("./socketTicketService");
 
 let io = null;
+let publicPresenceRegistration = null;
 
 // Track consumed tickets until they expire.
 const consumedTickets = new Map();
@@ -50,7 +58,14 @@ function consumeSocketTicket(identity) {
 }
 
 // Initialize Socket.IO using the existing HTTP server.
-function initializeSocketServer(httpServer, frontendUrl) {
+function initializeSocketServer(
+  httpServer,
+  frontendUrl,
+  {
+    publicPresenceEnabled =
+      process.env.PUBLIC_PRESENCE_ENABLED === "true"
+  } = {}
+) {
   if (io) {
     throw new Error("Socket.IO server already initialized.");
   }
@@ -93,10 +108,16 @@ function initializeSocketServer(httpServer, frontendUrl) {
       );
 
       const result = await pool.query(
-        `SELECT id, role, account_status, session_version, password_reset_at, email_verified_at
+        `SELECT id, role, account_status, session_version,
+                password_reset_at, email_verified_at,
+                EXISTS (
+                  SELECT 1
+                  FROM public.revoked_auth_sessions
+                  WHERE session_digest = $2
+                ) AS session_revoked
          FROM public.users
          WHERE id = $1`,
-        [identity.userId]
+        [identity.userId, identity.sessionDigest]
       );
 
       const user = result.rows[0];
@@ -104,6 +125,7 @@ function initializeSocketServer(httpServer, frontendUrl) {
       if (
         !user ||
         user.account_status !== "active" ||
+        user.session_revoked ||
         emailVerificationRequired(user) ||
         user.role !== identity.role ||
         user.session_version !== identity.sessionVersion ||
@@ -129,7 +151,9 @@ function initializeSocketServer(httpServer, frontendUrl) {
       socket.data.user = {
         userId: String(user.id),
         role: user.role,
-        sessionVersion: user.session_version
+        sessionVersion: user.session_version,
+        sessionDigest: identity.sessionDigest,
+        sessionExpires: identity.sessionExpires
       };
 
       return next();
@@ -168,6 +192,8 @@ function initializeSocketServer(httpServer, frontendUrl) {
     let accountTimer = null;
     let lifetimeTimer = null;
     let checkingAccount = false;
+    let presenceRegistered = false;
+    let immediatePresenceDisconnect = false;
 
     // Release connection resources on disconnect.
     socket.once("disconnect", () => {
@@ -175,6 +201,19 @@ function initializeSocketServer(httpServer, frontendUrl) {
       clearTimeout(lifetimeTimer);
 
       connections.delete(socket.id);
+
+      if (presenceRegistered) {
+        tutorPresenceService.disconnectSocket(
+          userId,
+          socket.id,
+          {
+            immediate: immediatePresenceDisconnect ||
+              socket.data.sessionRevoked === true
+          }
+        );
+
+        presenceRegistered = false;
+      }
 
       if (connections.size === 0) {
         activeConnections.delete(userId);
@@ -191,10 +230,16 @@ function initializeSocketServer(httpServer, frontendUrl) {
 
       try {
         const result = await pool.query(
-          `SELECT id, role, account_status, session_version, password_reset_at, email_verified_at
+          `SELECT id, role, account_status, session_version,
+                password_reset_at, email_verified_at,
+                EXISTS (
+                  SELECT 1
+                  FROM public.revoked_auth_sessions
+                  WHERE session_digest = $2
+                ) AS session_revoked
            FROM public.users
            WHERE id = $1`,
-          [userId]
+          [userId, socket.data.user.sessionDigest]
         );
 
         const user = result.rows[0];
@@ -202,14 +247,19 @@ function initializeSocketServer(httpServer, frontendUrl) {
         if (
           !user ||
           user.account_status !== "active" ||
+          user.session_revoked ||
+          socket.data.user.sessionExpires <=
+            Math.floor(Date.now() / 1000) ||
           emailVerificationRequired(user) ||
           user.role !== role ||
           user.session_version !== socket.data.user.sessionVersion
         ) {
+          immediatePresenceDisconnect = true;
           socket.disconnect(true);
         }
       } catch {
         // Fail closed when authorization cannot be verified.
+        immediatePresenceDisconnect = true;
         socket.disconnect(true);
       } finally {
         checkingAccount = false;
@@ -228,13 +278,43 @@ function initializeSocketServer(httpServer, frontendUrl) {
         ACCOUNT_RECHECK_INTERVAL_MS
       );
 
-      // Require a new authentication ticket periodically.
+      const remainingSessionMs =
+        socket.data.user.sessionExpires * 1000 -
+        Date.now();
+
       lifetimeTimer = setTimeout(() => {
-        socket.disconnect(true);
-      }, MAX_CONNECTION_LIFETIME_MS);
+        if (
+          socket.data.user.sessionExpires <=
+            Math.floor(Date.now() / 1000)
+        ) {
+          immediatePresenceDisconnect = true;
+        }
+
+        socket.disconnect(false);
+      }, Math.max(0, Math.min(
+        MAX_CONNECTION_LIFETIME_MS,
+        remainingSessionMs
+      )));
+
+      await revalidateAccount();
+
+      if (!socket.connected) {
+        return;
+      }
 
       // Register authorized typing events.
       registerTypingEvents(io, socket);
+
+      // Register only authenticated tutor connections.
+      // Public eligibility is checked separately.
+      if (role === "tutor" && socket.connected) {
+        tutorPresenceService.connectSocket(
+          userId,
+          socket.id
+        );
+
+        presenceRegistered = true;
+      }
 
       socket.emit("realtime:ready", {
         connected: true
@@ -244,9 +324,115 @@ function initializeSocketServer(httpServer, frontendUrl) {
     }
   });
 
+  // Public presence does not share private authentication
+  // handlers or private messaging rooms.
+  if (publicPresenceEnabled) {
+    publicPresenceRegistration =
+      registerPublicPresenceNamespace(io, {
+        database: pool,
+        presence: tutorPresenceService
+      });
+
+    httpServer.once("close", () => {
+      publicPresenceRegistration?.dispose();
+      publicPresenceRegistration = null;
+    });
+
+    console.log(
+      "TuLinkUp public presence namespace initialized."
+    );
+  }
+
   console.log("TuLinkUp real-time server initialized.");
 
   return io;
+}
+
+// Disconnect only the revoked authentication session.
+function disconnectAuthSession(userId, sessionDigest) {
+  if (!io) {
+    return;
+  }
+
+  for (const socket of io.sockets.sockets.values()) {
+    const identity = socket.data.user;
+
+    if (
+      identity?.userId === String(userId) &&
+      identity.sessionDigest === sessionDigest
+    ) {
+      socket.data.sessionRevoked = true;
+      socket.disconnect(false);
+    }
+  }
+}
+
+// Invalidate public status visibility after eligibility changes.
+function notifyTutorEligibilityChanged(userId) {
+  publicPresenceRegistration?.invalidateTutor(userId);
+}
+
+// Revalidate existing account connections after committed changes.
+// Preserve newer valid sessions rather than blindly disconnecting
+// every socket associated with the user.
+async function refreshAccountConnections(
+  userId,
+  { invalidatePublic = false } = {}
+) {
+  const id = String(userId);
+
+  if (invalidatePublic) {
+    notifyTutorEligibilityChanged(id);
+  }
+
+  if (!io) {
+    return;
+  }
+
+  const sockets = [...io.sockets.sockets.values()]
+    .filter(socket => socket.data.user?.userId === id);
+
+  if (sockets.length === 0) {
+    return;
+  }
+
+  const result = await pool.query(
+    `SELECT id, role, account_status,
+            session_version, email_verified_at
+     FROM public.users
+     WHERE id = $1`,
+    [id]
+  );
+
+  const current = result.rows[0];
+
+  for (const socket of sockets) {
+    if (!socket.connected) {
+      continue;
+    }
+
+    const identity = socket.data.user;
+
+    // A newer session must not be disconnected using
+    // an older account-version snapshot.
+    if (
+      current &&
+      identity.sessionVersion > current.session_version
+    ) {
+      continue;
+    }
+
+    if (
+      !current ||
+      current.account_status !== "active" ||
+      current.role !== identity.role ||
+      current.session_version !== identity.sessionVersion ||
+      emailVerificationRequired(current)
+    ) {
+      socket.data.sessionRevoked = true;
+      socket.disconnect(false);
+    }
+  }
 }
 
 // Retrieve the initialized Socket.IO instance.
@@ -260,5 +446,8 @@ function getSocketServer() {
 
 module.exports = {
   initializeSocketServer,
-  getSocketServer
+  getSocketServer,
+  disconnectAuthSession,
+  notifyTutorEligibilityChanged,
+  refreshAccountConnections
 };

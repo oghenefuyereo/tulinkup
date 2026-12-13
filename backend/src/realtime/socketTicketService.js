@@ -47,25 +47,43 @@ function createSocketTicket(user) {
     throw new Error("Invalid session version.");
   }
 
+  const now = Math.floor(Date.now() / 1000);
+
+  if (
+    typeof user.sessionDigest !== "string" ||
+    !/^[A-Za-z0-9_-]{32,128}$/.test(user.sessionDigest) ||
+    !Number.isSafeInteger(user.sessionExpires) ||
+    user.sessionExpires <= now
+  ) {
+    throw new Error("Invalid authentication session.");
+  }
+
+  const lifetime = Math.min(
+    TICKET_LIFETIME_SECONDS,
+    user.sessionExpires - now
+  );
+
   const ticket = jwt.sign(
     {
       ...identity,
       purpose: "realtime",
-      sessionVersion: user.sessionVersion
+      sessionVersion: user.sessionVersion,
+      sessionDigest: user.sessionDigest,
+      sessionExpires: user.sessionExpires
     },
     getTicketSecret(),
     {
       algorithm: "HS256",
       issuer: TICKET_ISSUER,
       audience: TICKET_AUDIENCE,
-      expiresIn: TICKET_LIFETIME_SECONDS,
+      expiresIn: lifetime,
       jwtid: crypto.randomUUID()
     }
   );
 
   return {
     ticket,
-    expiresIn: TICKET_LIFETIME_SECONDS
+    expiresIn: lifetime
   };
 }
 
@@ -96,7 +114,12 @@ function verifySocketTicket(ticket) {
     typeof decoded.jti !== "string" ||
     !Number.isInteger(decoded.exp) ||
     !Number.isInteger(decoded.sessionVersion) ||
-    decoded.sessionVersion < 0
+    decoded.sessionVersion < 0 ||
+    typeof decoded.sessionDigest !== "string" ||
+    !/^[A-Za-z0-9_-]{32,128}$/.test(decoded.sessionDigest) ||
+    !Number.isSafeInteger(decoded.sessionExpires) ||
+    decoded.sessionExpires <= Math.floor(Date.now() / 1000) ||
+    decoded.exp > decoded.sessionExpires
   ) {
     throw new Error("Invalid socket ticket.");
   }
@@ -107,6 +130,8 @@ function verifySocketTicket(ticket) {
       decoded.role
     ),
     sessionVersion: decoded.sessionVersion,
+    sessionDigest: decoded.sessionDigest,
+    sessionExpires: decoded.sessionExpires,
     ticketId: decoded.jti,
     expiresAt: decoded.exp
   };

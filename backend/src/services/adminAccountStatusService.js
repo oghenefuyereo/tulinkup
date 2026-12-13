@@ -143,7 +143,7 @@ function validateAccountStatusInput(input, internal = false) {
 async function updateAccountStatus(input, database) {
   const decision = validateAccountStatusInput(input, true);
 
-  return withAdminTransaction(
+  const result = await withAdminTransaction(
     decision.adminId,
     async (client, adminId) => {
       await verifyAdminActor(client, input.authorization, "users.status");
@@ -287,6 +287,17 @@ async function updateAccountStatus(input, database) {
     },
     database
   );
+
+  try {
+    await require("../realtime/socketServer")
+      .refreshAccountConnections(result.userId, {
+        invalidatePublic: result.role === "tutor"
+      });
+  } catch {
+    console.error("Real-time account refresh failed.");
+  }
+
+  return result;
 }
 
 module.exports = {
