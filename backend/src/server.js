@@ -282,6 +282,11 @@ const server = http.createServer(app);
 // Attach real-time messaging to the shared HTTP server.
 const io = initializeSocketServer(server, FRONTEND_URL);
 
+const {
+  startCampusCleanupWorker,
+  stopCampusCleanupWorker,
+} = require("./services/campusCleanupService");
+
 const SHUTDOWN_TIMEOUT_MS = 25000;
 
 let shuttingDown = false;
@@ -330,6 +335,7 @@ async function shutdown(signal, exitCode = 0) {
       accountEmailWorker.stop(),
       sessionReminderWorker.stop(),
       tutorPresenceWorker?.stop(),
+      stopCampusCleanupWorker(),
       serverClosed,
     ]);
 
@@ -396,6 +402,7 @@ function startWorkers() {
 
   sessionReminderWorker.start();
   accountEmailWorker.start();
+  startCampusCleanupWorker();
 
   if (tutorPresenceWorker) {
     try {

@@ -42,4 +42,6 @@ router.put(
   updateStudentPresencePreference
 );
 
+router.use("/campus", require("./campusRoutes"));
+
 module.exports = router;

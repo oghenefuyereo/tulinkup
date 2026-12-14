@@ -1,6 +1,16 @@
 "use client";
 
 import { Icon } from "@/components/Icons";
+import CampusMembership from "./CampusMembership";
+
+const campusMembershipEnabled =
+  process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true";
+
+function openCampusMembership() {
+  const section = document.getElementById("campus-membership");
+  section?.scrollIntoView({ block: "start" });
+  section?.focus({ preventScroll: true });
+}
 
 // Define the two institution-managed tutoring programs.
 const programs = [
@@ -121,7 +131,9 @@ export default function CampusContent() {
           </div>
 
           <span className="rounded-full bg-[#f5c518] px-3 py-1 text-xs font-bold text-[#173472]">
-            Coming soon
+            {campusMembershipEnabled
+              ? "Campus tutoring coming soon"
+              : "Coming soon"}
           </span>
         </div>
 
@@ -145,15 +157,20 @@ export default function CampusContent() {
 
         <button
             type="button"
-            disabled
-            title="Institutional registration is coming soon"
+            disabled={!campusMembershipEnabled}
+            onClick={openCampusMembership}
+            title={
+              campusMembershipEnabled
+                ? "Join your campus"
+                : "Institutional registration is coming soon"
+            }
             className="inline-flex items-center justify-center rounded-xl bg-[#f5c518] px-5 py-3 text-sm font-extrabold text-[#173472] disabled:cursor-not-allowed"
           >
             Join your campus
           </button>
       </section>
 
-      {/* Institutional membership preview */}
+      {campusMembershipEnabled && <CampusMembership />}
 
 
       {/* Campus feature navigation */}
@@ -249,14 +266,17 @@ export default function CampusContent() {
 
           <button
             type="button"
-            disabled
+            disabled={!campusMembershipEnabled}
+            onClick={openCampusMembership}
             className="mt-5 rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed"
           >
             Join your campus
           </button>
 
           <p className="mt-3 text-xs text-[#68758c]">
-            Campus membership and tutor search are coming soon.
+            {campusMembershipEnabled
+              ? "Institution-approved tutor search is coming soon."
+              : "Campus membership and tutor search are coming soon."}
           </p>
         </div>
       </section>
@@ -342,9 +362,9 @@ export default function CampusContent() {
       </section>
 
       <p className="px-2 text-center text-xs leading-5 text-[#68758c]">
-        TuLinkUp Campus is currently a frontend preview.
-        Institutional partnerships, verification, applications,
-        bookings and funding are not yet available.
+        {campusMembershipEnabled
+          ? "Campus email verification is available. Institutional partnerships, tutor applications, bookings and funding are not yet available."
+          : "TuLinkUp Campus is currently a frontend preview. Institutional partnerships, verification, applications, bookings and funding are not yet available."}
       </p>
     </main>
   );
