@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import CommunityNetwork from "./CommunityNetwork";
+import CommunityFollowActions from "./CommunityFollowActions";
 
 const filters = [
   { value: "all", label: "For you" },
@@ -18,7 +20,7 @@ const emptyMessages = {
   alumni: "No alumni match your search."
 };
 
-function StudentCard({ student }) {
+function StudentCard({ student, onChanged }) {
   const initials = student.displayName
     .trim()
     .split(/\s+/)
@@ -39,6 +41,12 @@ function StudentCard({ student }) {
         <h3 className="break-words text-base font-bold text-[#17233d]">
           {student.displayName}
         </h3>
+
+        {student.affiliations.length === 0 && (
+          <p className="mt-1 text-sm text-[#68758c]">
+            Learner
+          </p>
+        )}
 
         {student.affiliations.map(affiliation => (
           <div
@@ -75,6 +83,12 @@ function StudentCard({ student }) {
             </span>
           )}
         </div>
+
+        <CommunityFollowActions
+          student={student}
+          context="discover"
+          onChanged={onChanged}
+        />
       </div>
     </article>
   );
@@ -277,6 +291,7 @@ function CommunityDirectory() {
               <StudentCard
                 key={student.userId}
                 student={student}
+                onChanged={() => changeQuery({})}
               />
             ))
           )}
@@ -313,6 +328,42 @@ function CommunityDirectory() {
         </section>
       )}
     </>
+  );
+}
+
+function CommunityWorkspace() {
+  const [view, setView] = useState("discover");
+
+  return (
+    <div className="space-y-4">
+      <nav
+        aria-label="Community sections"
+        className="panel flex flex-wrap gap-2 p-3"
+      >
+        {[
+          { value: "discover", label: "Discover" },
+          { value: "network", label: "My network" }
+        ].map(item => (
+          <button
+            key={item.value}
+            type="button"
+            aria-pressed={view === item.value}
+            onClick={() => setView(item.value)}
+            className={`rounded-xl px-4 py-2 text-sm font-bold ${
+              view === item.value
+                ? "bg-[#edf1fa] text-[#26469b]"
+                : "text-[#52617b] hover:bg-[#f5f7fb]"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      {view === "discover"
+        ? <CommunityDirectory />
+        : <CommunityNetwork />}
+    </div>
   );
 }
 
@@ -368,7 +419,7 @@ export default function CommunityContent() {
           to student accounts.
         </section>
       ) : (
-        <CommunityDirectory key={String(
+        <CommunityWorkspace key={String(
           user.userId ?? user.id ?? "student"
         )} />
       )}

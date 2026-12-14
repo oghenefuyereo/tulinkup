@@ -35,6 +35,14 @@ function cleanStudent(student) {
     !/^[1-9]\d{0,18}$/.test(student.userId) ||
     typeof student.displayName !== "string" ||
     typeof student.privateAccount !== "boolean" ||
+    !["none", "pending", "accepted"].includes(
+      student.incomingStatus
+    ) ||
+    !["none", "pending", "accepted"].includes(
+      student.outgoingStatus
+    ) ||
+    typeof student.canFollow !== "boolean" ||
+    typeof student.canAccept !== "boolean" ||
     typeof student.sameCampus !== "boolean" ||
     typeof student.sameProgram !== "boolean" ||
     typeof student.hasAlumniAffiliation !== "boolean" ||
@@ -69,6 +77,10 @@ function cleanStudent(student) {
     userId: student.userId,
     displayName: student.displayName,
     privateAccount: student.privateAccount,
+    incomingStatus: student.incomingStatus,
+    outgoingStatus: student.outgoingStatus,
+    canFollow: student.canFollow,
+    canAccept: student.canAccept,
     sameCampus: student.sameCampus,
     sameProgram: student.sameProgram,
     hasAlumniAffiliation: student.hasAlumniAffiliation,

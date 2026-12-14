@@ -1,5 +1,9 @@
 "use strict";
 
+const {
+  mapFollowState
+} = require("./studentCommunityFollowService");
+
 const filters = new Set([
   "all",
   "campus",
@@ -110,7 +114,8 @@ function mapStudent(value) {
     sameCampus: value.sameCampus,
     sameProgram: value.sameProgram,
     hasAlumniAffiliation: value.hasAlumniAffiliation,
-    affiliations: value.affiliations.map(mapAffiliation)
+    affiliations: value.affiliations.map(mapAffiliation),
+    ...mapFollowState(value)
   };
 }
 

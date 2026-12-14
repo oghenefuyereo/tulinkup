@@ -71,6 +71,24 @@ router.get(
   discoverCommunityStudents
 );
 
+
+const {
+  listCommunityFollows,
+  actOnCommunityFollow
+} = require("../controllers/studentCommunityFollowController");
+
+router.get(
+  "/student/community/follows",
+  protect,
+  listCommunityFollows
+);
+
+router.post(
+  "/student/community/follows",
+  protect,
+  actOnCommunityFollow
+);
+
 router.use("/campus", require("./campusRoutes"));
 
 module.exports = router;
