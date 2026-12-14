@@ -10,6 +10,11 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import CommunityStudentAvatar from "@/components/community/CommunityStudentAvatar";
 
+import CommunityPostInteractions from "./CommunityPostInteractions";
+
+const interactionsEnabled =
+  process.env.NEXT_PUBLIC_COMMUNITY_INTERACTIONS_ENABLED === "true";
+
 const API = "/api/community/posts";
 
 const visibilityLabels = {
@@ -375,6 +380,12 @@ function PostCard({
         <p role="alert" className="text-sm text-red-600">
           {error}
         </p>
+      )}
+      {interactionsEnabled && !editing && (
+        <CommunityPostInteractions
+          key={`${post.postId}:${post.editedAt || ""}:${post.visibility}`}
+          postId={post.postId}
+        />
       )}
     </article>
   );
