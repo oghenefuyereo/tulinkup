@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 import CampusMembership from "./CampusMembership";
+import CampusVolunteerApplication from "./CampusVolunteerApplication";
 
 const campusMembershipEnabled =
   process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true";
@@ -104,7 +105,11 @@ function SectionHeading({ title, description }) {
 }
 
 // Display an individual tutoring program.
-function ProgramCard({ program }) {
+function ProgramCard({ program, showVolunteerStatus = false }) {
+  if (program.volunteer && showVolunteerStatus) {
+    return <CampusVolunteerApplication summary />;
+  }
+
   return (
     <article className="flex h-full flex-col rounded-2xl border border-[#e3e7ef] bg-white p-5">
       <div className="mb-4 grid h-12 w-12 place-items-center rounded-xl bg-[#edf1fa] text-[#26469b]">
@@ -184,6 +189,15 @@ export default function CampusContent() {
     membershipSnapshot?.accountId === accountId &&
     Array.isArray(membershipSnapshot.memberships)
   );
+
+  const canManageVolunteer =
+    campusVolunteerEnabled &&
+    membershipLoaded &&
+    membershipSnapshot.memberships.some(
+      membership =>
+        membership.affiliationType === "student" &&
+        membership.institutionEnabled === true
+    );
 
   const partnerMemberships = membershipLoaded
     ? membershipSnapshot.memberships.filter(
@@ -268,7 +282,7 @@ export default function CampusContent() {
             membership.institutionEnabled === true
         ) && (
           <section className="panel p-5">
-            <ProgramCard program={programs[0]} />
+            <ProgramCard program={programs[0]} showVolunteerStatus />
           </section>
         )}
 
@@ -317,7 +331,11 @@ export default function CampusContent() {
 
         <div className="grid gap-3 @min-[560px]/platform:grid-cols-2">
           {programs.map((program) => (
-            <ProgramCard key={program.title} program={program} />
+            <ProgramCard
+              key={program.title}
+              program={program}
+              showVolunteerStatus={canManageVolunteer}
+            />
           ))}
         </div>
       </section>

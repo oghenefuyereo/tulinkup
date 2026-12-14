@@ -55,7 +55,7 @@ async function request(path, options = {}) {
   return data;
 }
 
-function VolunteerForm() {
+function VolunteerForm({ summary = false }) {
   const [memberships, setMemberships] = useState([]);
   const [applications, setApplications] = useState([]);
   const [guidelines, setGuidelines] = useState([]);
@@ -305,7 +305,22 @@ function VolunteerForm() {
         </div>
       )}
 
-      {!loading && guidelinesVersion && memberships.length > 0 && (
+      {summary && !loading && guidelinesVersion && memberships.length > 0 && (
+        <Link
+          href="/campus/volunteer"
+          className="inline-flex rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b]"
+        >
+          {applications.length === 0
+            ? "Join as a Volunteer"
+            : applications.some(application =>
+                ["pending", "approved"].includes(application.status)
+              )
+              ? "Apply for another subject"
+              : "Apply again"}
+        </Link>
+      )}
+
+      {!summary && !loading && guidelinesVersion && memberships.length > 0 && (
         <form onSubmit={submit} className="space-y-4">
           <fieldset
             disabled={busy}
@@ -492,15 +507,19 @@ function VolunteerForm() {
   );
 }
 
-export default function CampusVolunteerApplication() {
+export default function CampusVolunteerApplication({ summary = false }) {
   const { user, loading } = useAuth();
 
+  const Heading = summary ? "h3" : "h1";
+
   return (
-    <section className="panel space-y-5 p-5">
+    <section className={summary
+      ? "space-y-5 rounded-2xl border border-[#e3e7ef] bg-white p-5"
+      : "panel space-y-5 p-5"}>
       <div>
-        <h1 className="text-2xl font-extrabold text-[#173472]">
+        <Heading className="text-xl font-extrabold text-[#173472]">
           Volunteer Peer Tutoring
-        </h1>
+        </Heading>
 
         <p className="mt-2 text-sm leading-6 text-slate-600">
           Share your knowledge and support fellow students.
@@ -522,7 +541,7 @@ export default function CampusVolunteerApplication() {
           Volunteer applications are for verified student accounts.
         </p>
       ) : (
-        <VolunteerForm key={user.id || user.userId} />
+        <VolunteerForm key={user.id || user.userId} summary={summary} />
       )}
     </section>
   );
