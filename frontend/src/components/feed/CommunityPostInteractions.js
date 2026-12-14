@@ -9,6 +9,7 @@ import {
 
 import { UserAvatar } from "@/components/UserAvatar";
 import CommunityStudentAvatar from "@/components/community/CommunityStudentAvatar";
+import { FeedIcon, RelativeTime, OwnerActions } from "./CommunityPostUI";
 
 const REACTIONS = [
   { type: "like", emoji: "👍", label: "Like" },
@@ -101,27 +102,48 @@ function CommentEditor({
   }
 
   return (
-    <form onSubmit={submit} className="min-w-0 space-y-2">
-      <textarea
-        aria-label={placeholder}
-        placeholder={placeholder}
-        value={content}
-        disabled={busy || disabled}
-        rows={2}
-        onChange={event => setContent(event.target.value)}
-        className="w-full resize-y rounded-xl border border-[#dce3ee] bg-[#f7f9fd] px-4 py-3 text-sm text-[#17233d] outline-none focus:border-[#26469b]"
-      />
+    <form onSubmit={submit} className="min-w-0 space-y-1">
+      <div className="flex min-w-0 items-end gap-2 rounded-[24px] border border-[#e5e9f0] bg-[#f5f7fa] p-1.5 pl-3 focus-within:border-[#26469b]">
+        <textarea
+          aria-label={placeholder}
+          placeholder={placeholder}
+          value={content}
+          disabled={busy || disabled}
+          rows={1}
+          onChange={event => setContent(event.target.value)}
+          className="min-h-9 max-h-40 min-w-0 flex-1 resize-y border-0 bg-transparent py-2 text-sm leading-5 text-[#17233d] placeholder:text-[#68758c] focus:shadow-none"
+        />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={
-          length > 2000
-            ? "text-xs text-red-600"
-            : "text-xs text-[#68758c]"
-        }>
-          {length}/2000
-        </span>
+        <button
+          type="submit"
+          aria-label={submitLabel === "Post" ? "Send comment" : submitLabel}
+          title={submitLabel === "Post" ? "Send comment" : submitLabel}
+          disabled={
+            disabled ||
+            busy ||
+            !content.trim() ||
+            length > 2000
+          }
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#26469b] text-white transition hover:bg-[#173472] disabled:bg-transparent disabled:text-[#9aa4b5]"
+        >
+          <FeedIcon name="send" className="h-4 w-4" />
+        </button>
+      </div>
 
-        <div className="flex gap-2">
+      {(length >= 1800 || onCancel || busy) && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {length >= 1800 && (
+            <span className={length > 2000 ? "text-xs text-red-600" : "text-xs text-[#68758c]"}>
+              {length}/2000
+            </span>
+          )}
+
+          {busy && (
+            <span role="status" className="text-xs text-[#68758c]">
+              Saving...
+            </span>
+          )}
+
           {onCancel && (
             <button
               type="button"
@@ -132,21 +154,8 @@ function CommentEditor({
               Cancel
             </button>
           )}
-
-          <button
-            type="submit"
-            disabled={
-              disabled ||
-              busy ||
-              !content.trim() ||
-              length > 2000
-            }
-            className="rounded-full bg-[#26469b] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-          >
-            {busy ? "Saving..." : submitLabel}
-          </button>
         </div>
-      </div>
+      )}
 
       {error && (
         <p role="alert" className="text-xs text-red-600">
@@ -223,10 +232,21 @@ function CommentCard({
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="rounded-2xl bg-[#f3f6fb] px-4 py-3">
-            <p className="break-words text-xs font-bold text-[#17233d]">
-              {comment.authorName}
-            </p>
+          <div className="rounded-2xl rounded-tl-md bg-[#f3f5f8] px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 break-words text-sm font-semibold text-[#17233d]">
+                {comment.authorName}
+              </p>
+
+              {comment.isOwner && !editing && !confirmDelete && (
+                <OwnerActions
+                  label="Comment options"
+                  disabled={busy}
+                  onEdit={() => setEditing(true)}
+                  onDelete={() => setConfirmDelete(true)}
+                />
+              )}
+            </div>
 
             {editing ? (
               <CommentEditor
@@ -244,47 +264,23 @@ function CommentCard({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-4 px-2 pt-1 text-xs text-[#68758c]">
+            <span>
+              <RelativeTime value={comment.createdAt} />
+              {comment.editedAt ? " · Edited" : ""}
+            </span>
+
             {!isReply && !editing && (
               <button
                 type="button"
                 disabled={busy}
+                aria-expanded={replying}
                 onClick={() => setReplying(value => !value)}
-                className={actionClass}
+                className="py-1 font-semibold hover:text-[#26469b] hover:underline disabled:opacity-50"
               >
                 Reply
               </button>
             )}
-
-            {comment.isOwner && !editing && (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setEditing(true)}
-                  className={actionClass}
-                >
-                  Edit
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setConfirmDelete(true)}
-                  className="px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-50"
-                >
-                  Delete
-                </button>
-              </>
-            )}
-
-            <time
-              dateTime={comment.createdAt}
-              className="text-[11px] text-[#68758c]"
-            >
-              {new Date(comment.createdAt).toLocaleString()}
-              {comment.editedAt ? " · Edited" : ""}
-            </time>
           </div>
 
           {confirmDelete && (
@@ -641,21 +637,24 @@ export default function CommunityPostInteractions({
     <section
       aria-label="Post interactions"
       aria-busy={busy}
-      className="min-w-0 space-y-3 border-t border-[#e7eaf1] pt-3"
+      className="min-w-0 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68758c]">
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center -space-x-1">
           {REACTIONS.filter(
             reaction => summary.reactions[reaction.type] > 0
           ).map(reaction => (
             <span
               key={reaction.type}
               title={`${reaction.label}: ${summary.reactions[reaction.type]}`}
+              className="relative grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-[#edf1f7] text-sm"
             >
               {reaction.emoji}
             </span>
           ))}
 
+          </div>
           <span>
             {summary.reactionCount} {
               summary.reactionCount === 1
@@ -679,59 +678,76 @@ export default function CommunityPostInteractions({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 border-y border-[#e7eaf1] py-1">
-        <button
-          type="button"
-          disabled={busy}
-          aria-expanded={showReactions}
-          onClick={() => setShowReactions(value => !value)}
-          className={`${actionClass} ${
-            selected ? "bg-[#eaf0ff]" : ""
-          }`}
-        >
-          {selected
-            ? `${selected.emoji} ${selected.label}`
-            : "👍 Like"}
-        </button>
+      <div
+        className="relative grid grid-cols-2 gap-1 border-y border-[#e7eaf1] py-1"
+        onKeyDown={event => {
+          if (event.key === "Escape") {
+            setShowReactions(false);
+          }
+        }}
+      >
+        <div className="relative min-w-0">
+          <button
+            type="button"
+            disabled={busy}
+            aria-expanded={showReactions}
+            onClick={() => setShowReactions(value => !value)}
+            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition hover:bg-[#f3f6fb] disabled:opacity-50 ${
+              selected ? "text-[#26469b]" : "text-[#68758c]"
+            }`}
+          >
+            <span className="text-lg">{selected?.emoji || "👍"}</span>
+            <span className="min-w-0 break-words text-center">
+              {selected?.label || "Like"}
+            </span>
+          </button>
+
+          {showReactions && (
+            <div
+              aria-label="Choose a reaction"
+              className="absolute bottom-full left-0 z-30 mb-2 w-[min(320px,calc(100vw-64px))] rounded-2xl border border-[#e5e9f0] bg-white p-2 shadow-xl"
+            >
+              <div className="grid grid-cols-3 gap-1 sm:grid-cols-6">
+                {REACTIONS.map(reaction => (
+                  <button
+                    type="button"
+                    key={reaction.type}
+                    disabled={busy}
+                    aria-pressed={summary.myReaction === reaction.type}
+                    onClick={() => react(reaction.type)}
+                    title={reaction.label}
+                    className={`flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 transition hover:bg-[#f0f4fb] disabled:opacity-50 ${
+                      summary.myReaction === reaction.type
+                        ? "bg-[#eaf0ff] ring-1 ring-[#26469b]"
+                        : ""
+                    }`}
+                  >
+                    <span className="text-2xl">{reaction.emoji}</span>
+                    <span className="break-words text-center text-[10px] font-medium leading-tight text-[#17233d] [overflow-wrap:anywhere]">
+                      {reaction.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
           aria-expanded={showComments}
-          onClick={() => setShowComments(value => !value)}
-          className={actionClass}
+          onClick={() => {
+            setShowReactions(false);
+            setShowComments(value => !value);
+          }}
+          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition hover:bg-[#f3f6fb] ${
+            showComments ? "text-[#26469b]" : "text-[#68758c]"
+          }`}
         >
+          <FeedIcon name="comment" />
           Comment
         </button>
       </div>
-
-      {showReactions && (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {REACTIONS.map(reaction => (
-            <button
-              type="button"
-              key={reaction.type}
-              disabled={busy}
-              aria-pressed={
-                summary.myReaction === reaction.type
-              }
-              onClick={() => react(reaction.type)}
-              className={`min-w-0 rounded-xl border p-2 text-center disabled:opacity-50 ${
-                summary.myReaction === reaction.type
-                  ? "border-[#26469b] bg-[#eaf0ff]"
-                  : "border-[#e7eaf1] hover:bg-[#f3f6fb]"
-              }`}
-            >
-              <span className="block text-2xl">
-                {reaction.emoji}
-              </span>
-
-              <span className="mt-1 block break-words text-[10px] font-semibold text-[#17233d]">
-                {reaction.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
 
       {error && (
         <p role="alert" className="text-xs text-red-600">
@@ -740,9 +756,16 @@ export default function CommunityPostInteractions({
       )}
 
       {showComments && (
-        <div className="space-y-4">
+        <div className="space-y-4 pt-1">
+          <CommentList
+            postId={postId}
+            mutate={mutate}
+            revision={revision}
+            busy={busy}
+          />
+
           <div className="flex items-start gap-2">
-            <UserAvatar size={32} />
+            <UserAvatar size={34} />
 
             <div className="min-w-0 flex-1">
               <CommentEditor
@@ -751,13 +774,6 @@ export default function CommunityPostInteractions({
               />
             </div>
           </div>
-
-          <CommentList
-            postId={postId}
-            mutate={mutate}
-            revision={revision}
-            busy={busy}
-          />
         </div>
       )}
     </section>

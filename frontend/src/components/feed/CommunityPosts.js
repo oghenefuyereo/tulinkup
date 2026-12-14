@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import CommunityStudentAvatar from "@/components/community/CommunityStudentAvatar";
 
 import CommunityPostInteractions from "./CommunityPostInteractions";
+import { FeedIcon, RelativeTime, OwnerActions } from "./CommunityPostUI";
 
 const interactionsEnabled =
   process.env.NEXT_PUBLIC_COMMUNITY_INTERACTIONS_ENABLED === "true";
@@ -283,7 +284,7 @@ function PostCard({
   }
 
   return (
-    <article className="panel min-w-0 space-y-4 p-4 sm:p-5">
+    <article className="relative min-w-0 space-y-4 rounded-2xl border border-[#e5e9f0] bg-white p-4 shadow-sm sm:p-5">
       <header className="flex items-start gap-3">
         {post.isOwner ? (
           <UserAvatar size={44} />
@@ -301,17 +302,26 @@ function PostCard({
             {post.authorName}
           </p>
 
-          <p className="mt-1 text-xs leading-5 text-[#68758c]">
-            <time dateTime={post.createdAt}>
-              {new Date(post.createdAt).toLocaleString()}
-            </time>
-
-            {" · "}
-            {visibilityLabels[post.visibility]}
-
-            {post.editedAt ? " · Edited" : ""}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#68758c]">
+            <RelativeTime value={post.createdAt} />
+            <span aria-hidden="true">·</span>
+            <FeedIcon
+              name={post.visibility === "only_me" ? "lock" : post.visibility === "community" ? "globe" : "users"}
+              className="h-3.5 w-3.5"
+            />
+            <span>{visibilityLabels[post.visibility]}</span>
+            {post.editedAt && <span>· Edited</span>}
+          </div>
         </div>
+
+        {post.isOwner && !editing && !confirmDelete && (
+          <OwnerActions
+            label="Post options"
+            disabled={busy}
+            onEdit={onEdit}
+            onDelete={() => setConfirmDelete(true)}
+          />
+        )}
       </header>
 
       {editing ? (
@@ -328,51 +338,29 @@ function PostCard({
         </p>
       )}
 
-      {post.isOwner && !editing && (
-        <div className="flex flex-wrap gap-2 border-t border-[#e7eaf1] pt-3">
-          {confirmDelete ? (
-            <>
-              <p className="w-full text-sm text-[#68758c]">
-                Delete this post? It will no longer appear in the feed.
-              </p>
+      {post.isOwner && !editing && confirmDelete && (
+        <div className="flex flex-wrap gap-2 rounded-xl border border-red-100 bg-red-50/50 p-3">
+          <p className="w-full text-sm text-[#68758c]">
+            Delete this post? It will no longer appear in the feed.
+          </p>
 
-              <button
-                type="button"
-                disabled={busy}
-                onClick={deletePost}
-                className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {busy ? "Deleting..." : "Confirm delete"}
-              </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={deletePost}
+            className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {busy ? "Deleting..." : "Confirm delete"}
+          </button>
 
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmDelete(false)}
-                className={secondaryButton}
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={onEdit}
-                className={secondaryButton}
-              >
-                Edit
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="px-4 py-2 text-sm font-semibold text-red-600"
-              >
-                Delete
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setConfirmDelete(false)}
+            className={secondaryButton}
+          >
+            Cancel
+          </button>
         </div>
       )}
 
