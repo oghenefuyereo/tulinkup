@@ -45,6 +45,7 @@ for (const name of [
   "adminTutorPrivateNotesController",
   "adminTutorReviewHistoryController",
   "adminTutorInformationRequestController",
+  "adminCampusVolunteerController",
 ]) {
   mockModule("../src/controllers/" + name, new Proxy({}, { get: () => controller }));
 }
@@ -110,6 +111,9 @@ test("assigned permissions grant only the corresponding administrator routes", a
   accounts.set("5", account);
   assert.equal((await request("GET", "/bookings", sign("5"))).status, 200);
   for (const [method, path] of [
+    ["GET", "/campus/volunteer-applications"],
+    ["PATCH", "/campus/volunteer-applications/1/decision"],
+    ["GET", "/campus/volunteer-applications/1/review-history"],
     ["GET", "/dashboard"], ["GET", "/audit-logs"], ["GET", "/security-events"],
     ["GET", "/administrators"], ["POST", "/administrator-invitations"],
     ["PATCH", "/administrators/1"], ["PATCH", "/users/2/status"],

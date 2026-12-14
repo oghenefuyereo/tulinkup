@@ -1381,7 +1381,7 @@ async function getAdminTutors(req, res) {
         hourlyRate: parseNullableNumber(
           tutor.hourly_rate,
           0,
-          25
+          100
         ),
 
         rating: parseNullableNumber(
