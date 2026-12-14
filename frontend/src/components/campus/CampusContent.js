@@ -1,11 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
-import CampusMembership from "./CampusMembership";
-import CampusVolunteerApplication from "./CampusVolunteerApplication";
 import CampusVolunteerDirectory from "./CampusVolunteerDirectory";
 
 const campusMembershipEnabled =
@@ -106,10 +104,7 @@ function SectionHeading({ title, description }) {
 }
 
 // Display an individual tutoring program.
-function ProgramCard({ program, showVolunteerStatus = false }) {
-  if (program.volunteer && showVolunteerStatus) {
-    return <CampusVolunteerApplication summary />;
-  }
+function ProgramCard({ program, manageVolunteer = false }) {
 
   return (
     <article className="flex h-full flex-col rounded-2xl border border-[#e3e7ef] bg-white p-5">
@@ -133,10 +128,14 @@ function ProgramCard({ program, showVolunteerStatus = false }) {
         {program.volunteer ? (
           campusVolunteerEnabled ? (
             <Link
-              href="/campus/volunteer"
+              href={manageVolunteer
+                ? "/dashboard/student/volunteering"
+                : "/campus/volunteer"}
               className="flex w-full justify-center rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b]"
             >
-              Join as a Volunteer
+              {manageVolunteer
+                ? "Manage volunteering"
+                : "Join as a Volunteer"}
             </Link>
           ) : (
             <button
@@ -173,15 +172,54 @@ export default function CampusContent() {
   const [selectedPartnerId, setSelectedPartnerId] =
     useState("");
 
-  const onMembershipsChange = useCallback(
-    memberships => {
-      setMembershipSnapshot({
-        accountId,
-        memberships,
-      });
-    },
-    [accountId]
-  );
+  const [membershipRefresh, setMembershipRefresh] = useState(0);
+  const role = user?.role;
+
+  useEffect(() => {
+    if (!campusMembershipEnabled || loading ||
+        role !== "student" || !accountId) return;
+
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch("/api/profile/campus/memberships", {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.success !== true ||
+            !Array.isArray(data.memberships)) {
+          throw new Error(data.message || "Unable to retrieve campuses.");
+        }
+
+        if (!controller.signal.aborted) {
+          setMembershipSnapshot({
+            accountId,
+            memberships: data.memberships
+          });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setMembershipSnapshot({
+            accountId,
+            error: error.message
+          });
+        }
+      }
+    }
+
+    void load();
+    return () => controller.abort();
+  }, [accountId, loading, role, membershipRefresh]);
+
+  const membershipError =
+    membershipSnapshot?.accountId === accountId
+      ? membershipSnapshot?.error
+      : null;
 
   const membershipLoaded = Boolean(
     !loading &&
@@ -232,7 +270,7 @@ export default function CampusContent() {
   return (
     <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
 
-      {showTutoring && (
+      {showTutoring && !showMembership && (
         <>
       {/* Campus introduction */}
       <section className="overflow-hidden rounded-2xl bg-[#173472] p-6 text-white @min-[600px]/platform:p-9">
@@ -266,26 +304,74 @@ export default function CampusContent() {
         </>
       )}
 
-      {campusMembershipEnabled && (
-        <div hidden={!showMembership}>
-          <CampusMembership
-            onMembershipsChange={onMembershipsChange}
-          />
-        </div>
+      {campusMembershipEnabled && role === "student" && !membershipLoaded && (
+        <section className="panel p-5">
+          {membershipError ? (
+            <>
+              <p role="alert" className="text-sm text-red-700">
+                {membershipError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setMembershipRefresh(value => value + 1)}
+                className="mt-3 text-sm font-bold text-[#26469b]"
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <p role="status" className="text-sm text-slate-600">
+              Checking your campus membership...
+            </p>
+          )}
+        </section>
       )}
 
-      {campusVolunteerEnabled &&
-        showMembership &&
-        !showTutoring &&
-        membershipSnapshot.memberships.some(
-          membership =>
-            membership.affiliationType === "student" &&
-            membership.institutionEnabled === true
-        ) && (
-          <section className="panel p-5">
-            <ProgramCard program={programs[0]} showVolunteerStatus />
-          </section>
-        )}
+      {showMembership && (
+        <section className="panel space-y-4 p-5">
+          <h1 className="text-xl font-extrabold text-[#173472]">
+            Your campuses
+          </h1>
+
+          {membershipSnapshot.memberships.map(membership => (
+            <div key={membership.institutionId} className="flex items-start gap-3">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#edf1fa] text-[#26469b]">
+                <Icon name="courses" className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="font-bold text-[#173472]">
+                  {membership.institutionName}
+                </h2>
+                <p className="text-sm text-slate-600">
+                  {membership.programName ? membership.programName + " · " : ""}
+                  <span className="capitalize">{membership.affiliationType}</span>
+                </p>
+                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                  Verified institutional email
+                </p>
+              </div>
+            </div>
+          ))}
+
+          <div className="flex flex-wrap gap-4 border-t border-[#e3e7ef] pt-3">
+            <Link
+              href="/dashboard/student/campuses"
+              className="text-sm font-bold text-[#26469b]"
+            >
+              Manage campuses
+            </Link>
+
+            {canManageVolunteer && (
+              <Link
+                href="/dashboard/student/volunteering"
+                className="text-sm font-bold text-[#26469b]"
+              >
+                Volunteer tutoring
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {canManageVolunteer && (
         <CampusVolunteerDirectory
@@ -342,7 +428,7 @@ export default function CampusContent() {
             <ProgramCard
               key={program.title}
               program={program}
-              showVolunteerStatus={canManageVolunteer}
+              manageVolunteer={canManageVolunteer}
             />
           ))}
         </div>

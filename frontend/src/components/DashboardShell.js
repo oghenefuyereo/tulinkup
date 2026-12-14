@@ -53,6 +53,15 @@ export function DashboardShell({
             "/dashboard/student/group-classes",
           ],
 
+          ...(process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true"
+            ? [["courses", "My campuses", "/dashboard/student/campuses"]]
+            : []),
+
+          ...(process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true" &&
+              process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED === "true"
+            ? [["user", "Volunteer tutoring", "/dashboard/student/volunteering"]]
+            : []),
+
           // Manage the student's personal profile.
           [
             "user",
@@ -151,6 +160,27 @@ export function DashboardShell({
 
           {/* Display the content of the selected dashboard page. */}
           <div className="min-w-0">
+            {role === "student" &&
+              process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true" && (
+                <nav
+                  aria-label="Campus dashboard navigation"
+                  className="mb-5 flex flex-wrap gap-2 lg:hidden"
+                >
+                  {items.filter(([, , href]) =>
+                    ["/dashboard/student/campuses",
+                     "/dashboard/student/volunteering"].includes(href)
+                  ).map(([icon, label, href]) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#dce2ec] bg-white px-3 py-2 text-sm font-semibold text-[#26469b]"
+                    >
+                      <Icon name={icon} className="h-4 w-4" />
+                      {label}
+                    </Link>
+                  ))}
+                </nav>
+              )}
             {children}
           </div>
         </div>
