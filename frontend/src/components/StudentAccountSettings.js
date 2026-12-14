@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import StudentPresenceSettings from "./StudentPresenceSettings";
+import StudentCommunitySettings from "./StudentCommunitySettings";
 
 const UPCOMING_SETTINGS = [
   {
@@ -146,6 +147,8 @@ export default function StudentAccountSettings({
           are coming soon.
         </p>
       </section>
+
+      {role === "student" && <StudentCommunitySettings />}
 
       {/* Clearly mark functionality that has
           not yet been implemented. */}

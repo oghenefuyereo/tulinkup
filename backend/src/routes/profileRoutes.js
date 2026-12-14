@@ -42,6 +42,24 @@ router.put(
   updateStudentPresencePreference
 );
 
+
+const {
+  getStudentCommunityPreferences,
+  updateStudentCommunityPreferences
+} = require("../controllers/studentCommunityPreferenceController");
+
+router.get(
+  "/student/community",
+  protect,
+  getStudentCommunityPreferences
+);
+
+router.put(
+  "/student/community",
+  protect,
+  updateStudentCommunityPreferences
+);
+
 router.use("/campus", require("./campusRoutes"));
 
 module.exports = router;
