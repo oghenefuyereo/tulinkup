@@ -283,6 +283,29 @@ function mapResponse(data, method, postId) {
   };
 }
 
+async function hasUnexpectedBody(request) {
+  if (request.body === null) {
+    return false;
+  }
+
+  const reader = request.body.getReader();
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) return false;
+
+      if (value && value.byteLength > 0) {
+        await reader.cancel();
+        return true;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function proxyCommunityPosts(
   request,
   method,
@@ -339,7 +362,7 @@ export async function proxyCommunityPosts(
         body = JSON.stringify(
           validatePost(await readBody(request))
         );
-      } else if (request.body !== null) {
+      } else if (await hasUnexpectedBody(request)) {
         return failure(400, "Unexpected request body.");
       }
     }
