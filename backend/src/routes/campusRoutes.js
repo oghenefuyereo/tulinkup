@@ -67,6 +67,31 @@ const volunteerBookings =
     database: pool
   });
 
+const {
+  createCampusVolunteerClassroomService
+} = require("../services/campusVolunteerClassroomService");
+
+const {
+  campusRoomNamespace,
+  classroomEnabled
+} = require("../services/campusClassroomLifecycle");
+
+const volunteerClassrooms =
+  createCampusVolunteerClassroomService({
+    database: pool
+  });
+
+function requireClassroomEnabled(req, res, next) {
+  if (!classroomEnabled() || !campusRoomNamespace()) {
+    return res.status(503).json({
+      success: false,
+      message: "Campus classrooms are not enabled."
+    });
+  }
+
+  next();
+}
+
 function requireVolunteerEnabled(req, res, next) {
   if (process.env.CAMPUS_VOLUNTEER_ENABLED !== "true") {
     return res.status(503).json({
@@ -198,9 +223,13 @@ router.get(
 router.get(
   "/volunteer-bookings",
   requireVolunteerEnabled,
-  handle(req => volunteerBookings.listBookings(
-    req.user.userId, req.query
-  ))
+  handle(async req => ({
+    ...await volunteerBookings.listBookings(
+      req.user.userId, req.query
+    ),
+    classroomsEnabled:
+      classroomEnabled() && Boolean(campusRoomNamespace())
+  }))
 );
 
 router.post(
@@ -218,6 +247,29 @@ router.post(
   requireJson,
   handle(req => volunteerBookings.respond(
     req.user.userId, req.params.id, req.body
+  ))
+);
+
+router.get(
+  "/volunteer-classrooms/:id",
+  requireVolunteerEnabled,
+  requireClassroomEnabled,
+  handle(req => volunteerClassrooms.readStatus(
+    req.user.userId,
+    req.params.id
+  ))
+);
+
+router.post(
+  "/volunteer-classrooms/:id/:action",
+  requireVolunteerEnabled,
+  requireClassroomEnabled,
+  requireJson,
+  handle(req => volunteerClassrooms.perform(
+    req.user.userId,
+    req.params.id,
+    req.params.action,
+    req.body
   ))
 );
 

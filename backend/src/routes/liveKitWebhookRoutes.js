@@ -3,6 +3,12 @@
 const express = require("express");
 const { WebhookReceiver } = require("livekit-server-sdk");
 const pool = require("../config/db");
+
+const {
+  campusRoomNamespace,
+  createCampusClassroomLifecycle
+} = require("../services/campusClassroomLifecycle");
+
 const {
   attendanceEnabled,
   recordVerifiedAttendance,
@@ -12,7 +18,7 @@ function requireWebhookContentType(presenceService) {
   return function(req, res, next) {
   res.set("Cache-Control", "no-store");
 
-  if (!attendanceEnabled() && !presenceService) {
+  if (!attendanceEnabled() && !presenceService && !campusRoomNamespace()) {
     return res.sendStatus(404);
   }
   if (!req.is("application/webhook+json")) return res.sendStatus(415);
@@ -42,6 +48,22 @@ function createLiveKitWebhookRouter(
       );
     } catch {
       return res.sendStatus(401);
+    }
+
+    if (
+      typeof event.room?.name === "string" &&
+      event.room.name.startsWith("campus-volunteer-")
+    ) {
+      try {
+        await createCampusClassroomLifecycle({
+          database
+        }).guardVerifiedEvent(event);
+
+        return res.sendStatus(204);
+      } catch {
+        console.error("Unable to reconcile Campus classroom.");
+        return res.sendStatus(503);
+      }
     }
 
     try {

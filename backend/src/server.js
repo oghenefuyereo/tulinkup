@@ -287,6 +287,12 @@ const {
   stopCampusCleanupWorker,
 } = require("./services/campusCleanupService");
 
+const {
+  createCampusClassroomWorker
+} = require("./workers/campusClassroomWorker");
+
+const campusClassroomWorker = createCampusClassroomWorker();
+
 const SHUTDOWN_TIMEOUT_MS = 25000;
 
 let shuttingDown = false;
@@ -336,6 +342,7 @@ async function shutdown(signal, exitCode = 0) {
       sessionReminderWorker.stop(),
       tutorPresenceWorker?.stop(),
       stopCampusCleanupWorker(),
+      campusClassroomWorker.stop(),
       serverClosed,
     ]);
 
@@ -403,6 +410,7 @@ function startWorkers() {
   sessionReminderWorker.start();
   accountEmailWorker.start();
   startCampusCleanupWorker();
+  campusClassroomWorker.start();
 
   if (tutorPresenceWorker) {
     try {

@@ -149,6 +149,13 @@ export default function CampusVolunteerBookings() {
         const volunteering = booking.participantRole === "volunteer";
         const future = new Date(booking.startsAt).getTime() > current.receivedAt;
 
+        const classroomsEnabled =
+          current.data.classroomsEnabled === true;
+
+        const past =
+          new Date(booking.endsAt).getTime() <= current.receivedAt;
+
+
         return (
           <article key={booking.bookingId} className="panel space-y-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -200,13 +207,30 @@ export default function CampusVolunteerBookings() {
 
             {booking.status === "accepted" && (
               <p className="text-sm text-slate-600">
-                {future
-                  ? "Session confirmed. Campus live classroom access is coming next."
-                  : "The scheduled session time has passed."}
+                {past
+                  ? "The scheduled session time has ended."
+                  : classroomsEnabled
+                    ? future
+                      ? "Your classroom opens at the scheduled time."
+                      : "Open the classroom to check session availability."
+                    : "Session confirmed. Live classroom access is coming soon."}
               </p>
             )}
 
             <div className="flex flex-wrap gap-3">
+              {booking.status === "accepted" && classroomsEnabled && (
+                <Link
+                  href={`/campus/classroom/${booking.bookingId}`}
+                  className="rounded-xl bg-[#26469b] px-4 py-2 text-sm font-bold text-white"
+                >
+                  {past
+                    ? "View Classroom"
+                    : volunteering
+                      ? "Start Live Session"
+                      : "Join Live Session"}
+                </Link>
+              )}
+
               {booking.status === "pending" && volunteering && (
                 <>
                   {future && (

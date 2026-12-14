@@ -120,6 +120,20 @@ function allowedPath(method, path) {
     return endpoint;
   }
 
+  if (
+    method === "GET" &&
+    /^volunteer-classrooms\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(endpoint)
+  ) {
+    return endpoint;
+  }
+
+  if (
+    method === "POST" &&
+    /^volunteer-classrooms\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/(start|join|end)$/i.test(endpoint)
+  ) {
+    return endpoint;
+  }
+
   return null;
 }
 
@@ -137,6 +151,13 @@ async function forward(request, context, method) {
 
     if (!token) {
       return fail("Sign in to join your campus.", 401);
+    }
+
+    if (
+      endpoint.startsWith("volunteer-classrooms/") &&
+      new URL(request.url).searchParams.size > 0
+    ) {
+      return fail("Invalid classroom request.", 400);
     }
 
     let body;
