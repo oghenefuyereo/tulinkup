@@ -30,14 +30,18 @@ function CampusJoinLink({ className }) {
   );
 }
 
-// Define the two institution-managed tutoring programs.
+const campusVolunteerEnabled =
+  process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED === "true";
+
+// Independent volunteer tutoring and institutional tutoring.
 const programs = [
   {
     title: "Volunteer Peer Tutoring",
     icon: "user",
     description:
       "Share your knowledge, gain volunteer experience and help fellow students succeed.",
-    detail: "Volunteer opportunities managed by your institution.",
+    detail: "Independent, unpaid peer tutoring facilitated by TuLinkUp. No institutional partnership required.",
+    volunteer: true,
     action: "Join as a Volunteer",
     variant: "secondary",
   },
@@ -120,16 +124,31 @@ function ProgramCard({ program }) {
       </p>
 
       <div className="mt-auto pt-5">
-        <a
-          href="#applications"
-          className={`flex w-full items-center justify-center rounded-xl px-4 py-3 text-center text-sm font-bold transition ${
-            program.variant === "primary"
-              ? "bg-[#26469b] text-white hover:bg-[#173472]"
-              : "border border-[#26469b] text-[#26469b] hover:bg-[#edf1fa]"
-          }`}
-        >
-          {program.action}
-        </a>
+        {program.volunteer ? (
+          campusVolunteerEnabled ? (
+            <Link
+              href="/campus/volunteer"
+              className="flex w-full justify-center rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b]"
+            >
+              Join as a Volunteer
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="w-full rounded-xl border px-4 py-3 text-sm text-slate-500"
+            >
+              Volunteer applications coming soon
+            </button>
+          )
+        ) : (
+          <a
+            href="#applications"
+            className="flex w-full justify-center rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white"
+          >
+            {program.action}
+          </a>
+        )}
       </div>
     </article>
   );
@@ -239,6 +258,19 @@ export default function CampusContent() {
           />
         </div>
       )}
+
+      {campusVolunteerEnabled &&
+        showMembership &&
+        !showTutoring &&
+        membershipSnapshot.memberships.some(
+          membership =>
+            membership.affiliationType === "student" &&
+            membership.institutionEnabled === true
+        ) && (
+          <section className="panel p-5">
+            <ProgramCard program={programs[0]} />
+          </section>
+        )}
 
       {showTutoring && (
         <>
@@ -381,7 +413,7 @@ export default function CampusContent() {
         className="panel scroll-mt-40 p-5"
       >
         <SectionHeading
-          title="Become a campus peer tutor"
+          title="Become an institution-sponsored peer tutor"
           description="Successfully completed a course? Help other students succeed."
         />
 

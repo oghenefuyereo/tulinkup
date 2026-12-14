@@ -27,6 +27,14 @@ export const adminNavigation = [
         href: "/dashboard/admin/tutor-approvals",
         permission: "tutors.read",
       },
+      ...(process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED === "true"
+        ? [{
+            id: "campus-volunteers",
+            label: "Campus volunteers",
+            href: "/dashboard/admin/campus-volunteers",
+            permission: "campus_volunteers.read",
+          }]
+        : []),
       {
         id: "users",
         label: "All users",
@@ -126,6 +134,13 @@ export function allowedAdminNavigation(access, items = adminNavigation) {
 }
 
 export function canUseAdminPermission(access, permission) {
+  if (permission === "campus_volunteers.read") {
+    return access?.tier === "super_admin" ||
+      (
+        access?.permissions?.includes("users.read") &&
+        access?.permissions?.includes("tutors.read")
+      );
+  }
   if (permission === "admin_security") return ["admin", "super_admin"].includes(access?.tier);
   if (permission === "tutors.read" && access?.permissions?.includes("users.read")) return true;
   return !permission || access?.tier === "super_admin" ||

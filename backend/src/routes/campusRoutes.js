@@ -29,6 +29,28 @@ const institutionRequests =
     database: pool
   });
 
+const {
+  GUIDELINES_VERSION,
+  VOLUNTEER_GUIDELINES,
+  createCampusVolunteerApplicationService
+} = require("../services/campusVolunteerApplicationService");
+
+const volunteerApplications =
+  createCampusVolunteerApplicationService({
+    database: pool
+  });
+
+function requireVolunteerEnabled(req, res, next) {
+  if (process.env.CAMPUS_VOLUNTEER_ENABLED !== "true") {
+    return res.status(503).json({
+      success: false,
+      message: "Volunteer tutoring applications are coming soon."
+    });
+  }
+
+  next();
+}
+
 const router = express.Router();
 
 const directory = createCampusDirectoryService({
@@ -136,6 +158,54 @@ router.post(
       req.body
     )
   }))
+);
+
+router.get(
+  "/volunteer-applications",
+  requireVolunteerEnabled,
+  handle(async req => ({
+    applications: await volunteerApplications.listApplications(
+      req.user.userId
+    ),
+    guidelinesVersion: GUIDELINES_VERSION,
+    guidelines: VOLUNTEER_GUIDELINES
+  }))
+);
+
+router.post(
+  "/volunteer-applications",
+  requireVolunteerEnabled,
+  requireJson,
+  handle(async req => ({
+    application: await volunteerApplications.submitApplication(
+      req.user.userId,
+      req.body
+    )
+  }))
+);
+
+router.post(
+  "/volunteer-applications/:id/withdraw",
+  requireVolunteerEnabled,
+  requireJson,
+  handle(async req => {
+    if (
+      !req.body ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      Object.keys(req.body).length !== 0
+    ) {
+      throw Object.assign(
+        new Error("Invalid volunteer withdrawal."),
+        { status: 400 }
+      );
+    }
+
+    return volunteerApplications.withdrawApplication(
+      req.user.userId,
+      req.params.id
+    );
+  })
 );
 
 router.get("/memberships", handle(async req => {

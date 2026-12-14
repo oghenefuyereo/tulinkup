@@ -40,6 +40,30 @@ const {
 router.get("/audit-logs", requirePermission("audit.read"), getAdminAuditLogs);
 
 const {
+  getApplications: getCampusVolunteerApplications,
+  changeApplicationStatus: changeCampusVolunteerStatus,
+  getReviewHistory: getCampusVolunteerReviewHistory,
+} = require("../controllers/adminCampusVolunteerController");
+
+router.get(
+  "/campus/volunteer-applications",
+  requirePermission("users.read", "tutors.read"),
+  getCampusVolunteerApplications
+);
+
+router.patch(
+  "/campus/volunteer-applications/:applicationId/decision",
+  requirePermission("tutors.approve"),
+  changeCampusVolunteerStatus
+);
+
+router.get(
+  "/campus/volunteer-applications/:applicationId/review-history",
+  requirePermission("tutors.read", "audit.read"),
+  getCampusVolunteerReviewHistory
+);
+
+const {
   changeTutorApproval,
 } = require("../controllers/adminTutorApprovalController");
 

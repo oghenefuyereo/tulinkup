@@ -72,6 +72,7 @@ function allowedPath(method, path) {
       endpoint === "institutions" ||
       endpoint === "memberships" ||
       endpoint === "institution-requests" ||
+      endpoint === "volunteer-applications" ||
       /^institutions\/[1-9][0-9]{0,18}$/.test(endpoint)
     ) {
       return endpoint;
@@ -82,6 +83,7 @@ function allowedPath(method, path) {
     method === "POST" &&
     [
       "institution-requests",
+      "volunteer-applications",
       "verification/request",
       "verification/confirm",
     ].includes(endpoint)
@@ -92,6 +94,14 @@ function allowedPath(method, path) {
   if (
     method === "POST" &&
     /^memberships\/[1-9][0-9]{0,18}\/leave$/.test(endpoint)
+  ) {
+    return endpoint;
+  }
+
+  if (
+    method === "POST" &&
+    /^volunteer-applications\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/withdraw$/i
+      .test(endpoint)
   ) {
     return endpoint;
   }
