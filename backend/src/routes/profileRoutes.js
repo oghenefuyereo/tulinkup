@@ -60,6 +60,17 @@ router.put(
   updateStudentCommunityPreferences
 );
 
+
+const {
+  discoverCommunityStudents
+} = require("../controllers/studentCommunityDiscoveryController");
+
+router.get(
+  "/student/community/discover",
+  protect,
+  discoverCommunityStudents
+);
+
 router.use("/campus", require("./campusRoutes"));
 
 module.exports = router;

@@ -297,6 +297,14 @@ export function Header() {
             </Link>
 
             <Link
+              href="/community"
+              onClick={() => setOpen(false)}
+              className="nav-link px-3 py-2"
+            >
+              Community
+            </Link>
+
+            <Link
               href="/jobs"
               onClick={() => setOpen(false)}
               className="nav-link px-3 py-2"

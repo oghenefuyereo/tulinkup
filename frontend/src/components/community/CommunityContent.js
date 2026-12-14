@@ -1,0 +1,377 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
+
+const filters = [
+  { value: "all", label: "For you" },
+  { value: "campus", label: "My campus" },
+  { value: "program", label: "Program mates" },
+  { value: "alumni", label: "Alumni" }
+];
+
+const emptyMessages = {
+  all: "No discoverable students match your search.",
+  campus: "No schoolmates match your search.",
+  program: "No program mates match your search.",
+  alumni: "No alumni match your search."
+};
+
+function StudentCard({ student }) {
+  const initials = student.displayName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(word => word[0]?.toUpperCase())
+    .join("");
+
+  return (
+    <article className="flex min-w-0 items-start gap-4 rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-5">
+      <div
+        aria-hidden="true"
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#e8eefb] text-lg font-bold text-[#26469b]"
+      >
+        {initials || "S"}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <h3 className="break-words text-base font-bold text-[#17233d]">
+          {student.displayName}
+        </h3>
+
+        {student.affiliations.map(affiliation => (
+          <div
+            key={affiliation.institutionId}
+            className="mt-1 text-sm leading-6 text-[#68758c]"
+          >
+            <p>{affiliation.institutionName}</p>
+
+            <p>
+              {affiliation.programName
+                ? `${affiliation.programName} · `
+                : ""}
+              {affiliation.affiliationType === "alumni"
+                ? "Alumni"
+                : "Student"}
+            </p>
+          </div>
+        ))}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {student.sameProgram ? (
+            <span className="rounded-full bg-[#e8eefb] px-3 py-1 text-xs font-semibold text-[#26469b]">
+              Program mate
+            </span>
+          ) : student.sameCampus ? (
+            <span className="rounded-full bg-[#e8eefb] px-3 py-1 text-xs font-semibold text-[#26469b]">
+              Schoolmate
+            </span>
+          ) : null}
+
+          {student.privateAccount && (
+            <span className="rounded-full bg-[#f3f5f8] px-3 py-1 text-xs font-semibold text-[#68758c]">
+              Private account
+            </span>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function CommunityDirectory() {
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState({
+    filter: "all",
+    q: "",
+    page: 1,
+    revision: 0
+  });
+
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const params = new URLSearchParams({
+          filter: query.filter,
+          q: query.q,
+          page: String(query.page)
+        });
+
+        const response = await fetch(
+          `/api/profile/student/community/discover?${params}`,
+          {
+            cache: "no-store",
+            signal: controller.signal
+          }
+        );
+
+        const data = await response.json();
+
+        if (controller.signal.aborted) return;
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            response.status === 429
+              ? "Too many searches. Please try again shortly."
+              : "Unable to discover students."
+          );
+        }
+
+        setResult(data);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    load();
+
+    return () => controller.abort();
+  }, [query]);
+
+  function changeQuery(changes) {
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    setQuery(current => ({
+      ...current,
+      ...changes,
+      revision: current.revision + 1
+    }));
+  }
+
+  if (result?.enabled === false) {
+    return (
+      <section className="panel p-6">
+        <h2 className="text-xl font-extrabold">
+          Community is not available
+        </h2>
+        <p className="mt-2 text-sm text-[#68758c]">
+          Please check back later.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <section className="panel space-y-4 p-5 sm:p-6">
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={event => {
+            event.preventDefault();
+
+            changeQuery({
+              q: search.trim(),
+              page: 1
+            });
+          }}
+        >
+          <label
+            htmlFor="community-search"
+            className="sr-only"
+          >
+            Search Community
+          </label>
+
+          <input
+            id="community-search"
+            type="search"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            maxLength={100}
+            placeholder="Search students, institutions or programs"
+            className="min-w-0 flex-1 rounded-xl border border-[#dce3ee] bg-[#f7f9fd] px-4 py-3 text-sm"
+          />
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+          >
+            Search
+          </button>
+        </form>
+
+        <div
+          aria-label="Community discovery filters"
+          className="flex flex-wrap gap-2"
+        >
+          {filters.map(filter => (
+            <button
+              key={filter.value}
+              type="button"
+              disabled={loading}
+              aria-pressed={query.filter === filter.value}
+              onClick={() => {
+                if (query.filter !== filter.value) {
+                  changeQuery({
+                    filter: filter.value,
+                    page: 1
+                  });
+                }
+              }}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                query.filter === filter.value
+                  ? "border-[#26469b] bg-[#26469b] text-white"
+                  : "border-[#e3e7ef] bg-white text-[#52617b]"
+              } disabled:opacity-60`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {loading && (
+        <section
+          role="status"
+          className="panel p-6 text-sm text-[#68758c]"
+        >
+          Discovering students...
+        </section>
+      )}
+
+      {error && (
+        <section role="alert" className="panel p-6">
+          <p className="text-sm text-red-700">{error}</p>
+
+          <button
+            type="button"
+            onClick={() => changeQuery({})}
+            className="mt-3 text-sm font-bold text-[#26469b]"
+          >
+            Try again
+          </button>
+        </section>
+      )}
+
+      {!loading && !error && result?.enabled && (
+        <section className="space-y-3">
+          {result.students.length === 0 ? (
+            <div className="panel p-6">
+              <h2 className="text-lg font-bold">
+                No results yet
+              </h2>
+
+              <p className="mt-2 text-sm text-[#68758c]">
+                {emptyMessages[query.filter]}
+                Try another search or filter.
+              </p>
+            </div>
+          ) : (
+            result.students.map(student => (
+              <StudentCard
+                key={student.userId}
+                student={student}
+              />
+            ))
+          )}
+
+          {(query.page > 1 || result.hasMore) && (
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={query.page <= 1}
+                onClick={() =>
+                  changeQuery({ page: query.page - 1 })
+                }
+                className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-40"
+              >
+                Previous
+              </button>
+
+              <span className="text-sm text-[#68758c]">
+                Page {query.page}
+              </span>
+
+              <button
+                type="button"
+                disabled={!result.hasMore || query.page >= 1000}
+                onClick={() =>
+                  changeQuery({ page: query.page + 1 })
+                }
+                className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function CommunityContent() {
+  const { user, loading } = useAuth();
+
+  return (
+    <div className="min-w-0 space-y-4 text-[#17233d]">
+      <header className="panel p-5 sm:p-6">
+        <h1 className="text-2xl font-extrabold">
+          Community
+        </h1>
+
+        <p className="mt-2 text-sm leading-6 text-[#68758c]">
+          Discover students, schoolmates, program mates
+          and alumni.
+        </p>
+
+        {user?.role === "student" && (
+          <Link
+            href="/profile?view=settings"
+            className="mt-4 inline-block text-sm font-bold text-[#26469b]"
+          >
+            Community privacy settings
+          </Link>
+        )}
+      </header>
+
+      {loading ? (
+        <section role="status" className="panel p-6">
+          Loading Community...
+        </section>
+      ) : !user ? (
+        <section className="panel p-6">
+          <h2 className="text-lg font-bold">
+            Join your learning community
+          </h2>
+
+          <p className="mt-2 text-sm text-[#68758c]">
+            Sign in to discover students and alumni.
+          </p>
+
+          <Link
+            href="/login"
+            className="mt-4 inline-block rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white"
+          >
+            Sign in
+          </Link>
+        </section>
+      ) : user.role !== "student" ? (
+        <section className="panel p-6 text-sm">
+          Community discovery is currently available
+          to student accounts.
+        </section>
+      ) : (
+        <CommunityDirectory key={String(
+          user.userId ?? user.id ?? "student"
+        )} />
+      )}
+    </div>
+  );
+}

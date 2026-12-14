@@ -40,8 +40,8 @@ const navigation = [
   },
   {
     label: "Community",
+    href: "/community",
     icon: "user",
-    comingSoon: true,
   },
   {
     label: "Jobs",

@@ -22,6 +22,7 @@ export function isPlatformRoute(pathname) {
     "/group-classes",
     "/courses",
     "/campus",
+    "/community",
     "/jobs",
     "/messages",
     "/saved",
