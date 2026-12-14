@@ -64,6 +64,8 @@ function VolunteerForm({ summary = false }) {
     useState(null);
 
   const [form, setForm] = useState(initialForm);
+  const [showApplicationForm, setShowApplicationForm] =
+    useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -192,6 +194,7 @@ function VolunteerForm({ summary = false }) {
       ]);
 
       setForm(initialForm);
+      setShowApplicationForm(false);
 
       setNotice(
         "Your volunteer application has been submitted for TuLinkUp review."
@@ -321,11 +324,28 @@ function VolunteerForm({ summary = false }) {
         </Link>
       )}
 
+      {!summary && !loading && guidelinesVersion &&
+        memberships.length > 0 && applications.length > 0 && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-expanded={showApplicationForm}
+            onClick={() => setShowApplicationForm(value => !value)}
+            className="rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b] disabled:opacity-50"
+          >
+            {showApplicationForm
+              ? "Close application form"
+              : "+ Add a course or subject"}
+          </button>
+        )}
+
       {!summary && !loading && applications.some(
         application => application.status === "approved"
       ) && <CampusVolunteerSchedule />}
 
-      {!summary && !loading && guidelinesVersion && memberships.length > 0 && (
+      {!summary && !loading && guidelinesVersion &&
+        memberships.length > 0 &&
+        (applications.length === 0 || showApplicationForm) && (
         <form onSubmit={submit} className="space-y-4">
           <fieldset
             disabled={busy}
