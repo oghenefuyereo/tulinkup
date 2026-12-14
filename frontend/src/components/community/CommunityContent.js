@@ -10,14 +10,16 @@ const filters = [
   { value: "all", label: "For you" },
   { value: "campus", label: "My campus" },
   { value: "program", label: "Program mates" },
-  { value: "alumni", label: "Alumni" }
+  { value: "alumni", label: "Alumni" },
+  { value: "learners", label: "Other learners" }
 ];
 
 const emptyMessages = {
   all: "No discoverable students match your search.",
   campus: "No schoolmates match your search.",
   program: "No program mates match your search.",
-  alumni: "No alumni match your search."
+  alumni: "No alumni match your search.",
+  learners: "No other learners match your search."
 };
 
 function StudentCard({ student, onChanged }) {

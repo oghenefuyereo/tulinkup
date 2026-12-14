@@ -305,3 +305,14 @@ test("maps authorization and validation errors safely", async () => {
     );
   }
 });
+
+test("accepts the other learners discovery filter", () => {
+  assert.deepEqual(
+    parseFilters({ filter: "learners" }),
+    {
+      filter: "learners",
+      q: "",
+      page: 1
+    }
+  );
+});

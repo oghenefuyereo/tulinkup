@@ -11,7 +11,7 @@ const headers = {
   "Cache-Control": "private, no-store"
 };
 
-const filters = ["all", "campus", "program", "alumni"];
+const filters = ["all", "campus", "program", "alumni", "learners"];
 
 function fail(error, status) {
   return NextResponse.json(

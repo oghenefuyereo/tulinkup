@@ -8,7 +8,8 @@ const filters = new Set([
   "all",
   "campus",
   "program",
-  "alumni"
+  "alumni",
+  "learners"
 ]);
 
 function validId(value) {
