@@ -1,3 +1,4 @@
+import { InstitutionPartnership } from "./InstitutionPartnership";
 
 // Import Link to navigate between pages in Next.js.
 import Link from "next/link";
@@ -50,6 +51,8 @@ export function Footer() {
 
             {/* Link to the homepage for information about TuLinkUp. */}
             <Link href="/about">About TuLinkUp</Link>
+
+            <InstitutionPartnership compact />
           </div>
         </div>
 

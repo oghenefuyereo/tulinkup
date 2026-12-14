@@ -3,6 +3,7 @@
 "use client";
 
 // Import Link for navigation between login and registration pages.
+import { InstitutionPartnership } from "./InstitutionPartnership";
 import PasswordField from "./PasswordField";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -588,6 +589,8 @@ export function AuthForm({
               {register ? "Log in" : "Create an account"}
             </Link>
           </p>
+
+          <InstitutionPartnership />
         </div>
       </div>
     </div>

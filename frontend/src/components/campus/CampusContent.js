@@ -492,53 +492,6 @@ export default function CampusContent() {
       </section>
 
 
-      {/* Institutional partnership information */}
-      <section
-        id="institutions"
-        className="panel scroll-mt-40 p-5"
-      >
-        <div className="mb-4 grid h-12 w-12 place-items-center rounded-xl bg-[#edf1fa] text-[#26469b]">
-          <Icon name="courses" className="h-6 w-6" />
-        </div>
-
-        <SectionHeading
-          title="For colleges and universities"
-          description="Manage your peer tutoring program through TuLinkUp while maintaining control over academic standards, tutor selection and institutional funding."
-        />
-
-        <ul className="space-y-3">
-          {[
-            "Define institution-specific academic requirements",
-            "Manage course-specific tutor vacancies",
-            "Review applications and approve qualified tutors",
-            "Manage waitlists when tutoring positions are full",
-            "Determine tutor compensation and funding",
-            "Manage volunteer tutoring opportunities",
-            "Track tutoring participation and outcomes",
-          ].map((feature) => (
-            <li
-              key={feature}
-              className="flex items-start gap-3 text-sm leading-6 text-[#334155]"
-            >
-              <span
-                aria-hidden="true"
-                className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#f5c518]"
-              />
-
-              {feature}
-            </li>
-          ))}
-        </ul>
-
-        <button
-          type="button"
-          disabled
-          className="btn-primary mt-6 w-full cursor-not-allowed opacity-50"
-        >
-          Partner with TuLinkUp — Coming soon
-        </button>
-      </section>
-
       <p className="px-2 text-center text-xs leading-5 text-[#68758c]">
         {campusMembershipEnabled
           ? "Campus email verification is available. Tutor applications, bookings and funding are not yet available."
