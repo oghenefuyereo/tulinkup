@@ -206,12 +206,6 @@ export default function CampusContent() {
           <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-[#f5c518]">
             <Icon name="courses" className="h-8 w-8" />
           </div>
-
-          <span className="rounded-full bg-[#f5c518] px-3 py-1 text-xs font-bold text-[#173472]">
-            {campusMembershipEnabled
-              ? "Campus tutoring coming soon"
-              : "Coming soon"}
-          </span>
         </div>
 
         <p className="text-xs font-bold uppercase tracking-widest text-[#f5c518]">
