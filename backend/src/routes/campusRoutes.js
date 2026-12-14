@@ -40,6 +40,15 @@ const volunteerApplications =
     database: pool
   });
 
+const {
+  createCampusVolunteerDirectoryService
+} = require("../services/campusVolunteerDirectoryService");
+
+const volunteerDirectory =
+  createCampusVolunteerDirectoryService({
+    database: pool
+  });
+
 function requireVolunteerEnabled(req, res, next) {
   if (process.env.CAMPUS_VOLUNTEER_ENABLED !== "true") {
     return res.status(503).json({
@@ -158,6 +167,15 @@ router.post(
       req.body
     )
   }))
+);
+
+router.get(
+  "/volunteer-directory",
+  requireVolunteerEnabled,
+  handle(req => volunteerDirectory.listVolunteers(
+    req.user.userId,
+    req.query
+  ))
 );
 
 router.get(

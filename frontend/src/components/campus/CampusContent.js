@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 import CampusMembership from "./CampusMembership";
 import CampusVolunteerApplication from "./CampusVolunteerApplication";
+import CampusVolunteerDirectory from "./CampusVolunteerDirectory";
 
 const campusMembershipEnabled =
   process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true";
@@ -285,6 +286,13 @@ export default function CampusContent() {
             <ProgramCard program={programs[0]} showVolunteerStatus />
           </section>
         )}
+
+      {canManageVolunteer && (
+        <CampusVolunteerDirectory
+          key={accountId}
+          memberships={membershipSnapshot.memberships}
+        />
+      )}
 
       {showTutoring && (
         <>

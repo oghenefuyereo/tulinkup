@@ -330,6 +330,12 @@ function VolunteerForm({ summary = false }) {
               Volunteer application
             </h2>
 
+            <p className="text-sm text-slate-600">
+              Once approved, your name and approved teaching topics
+              will appear to verified students at your institution.
+              You can stop volunteering at any time.
+            </p>
+
             <label className="block space-y-2 text-sm font-semibold">
               <span>Your verified campus</span>
 

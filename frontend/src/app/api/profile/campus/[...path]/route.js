@@ -73,6 +73,7 @@ function allowedPath(method, path) {
       endpoint === "memberships" ||
       endpoint === "institution-requests" ||
       endpoint === "volunteer-applications" ||
+      endpoint === "volunteer-directory" ||
       /^institutions\/[1-9][0-9]{0,18}$/.test(endpoint)
     ) {
       return endpoint;
@@ -155,6 +156,32 @@ async function forward(request, context, method) {
     const url = new URL(
       `${API_URL.replace(/\/+$/, "")}/api/profile/campus/${endpoint}`
     );
+
+    if (endpoint === "volunteer-directory") {
+      const incoming = new URL(request.url).searchParams;
+
+      for (const key of incoming.keys()) {
+        if (
+          !["institutionId", "search", "page"].includes(key) ||
+          incoming.getAll(key).length !== 1
+        ) {
+          return fail("Invalid directory filters.", 400);
+        }
+      }
+
+      const institutionId = incoming.get("institutionId");
+
+      if (
+        !institutionId ||
+        !/^[1-9][0-9]{0,18}$/.test(institutionId)
+      ) {
+        return fail("Select your verified campus.", 400);
+      }
+
+      for (const [key, value] of incoming.entries()) {
+        url.searchParams.set(key, value);
+      }
+    }
 
     if (endpoint === "institutions") {
       const search = new URL(request.url)
