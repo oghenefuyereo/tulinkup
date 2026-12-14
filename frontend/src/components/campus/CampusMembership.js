@@ -96,7 +96,7 @@ function MembershipForm({ onMembershipsChange }) {
   }, [challenge]);
 
   useEffect(() => {
-    onMembershipsChange?.(memberships || []);
+    onMembershipsChange?.(memberships);
   }, [memberships, onMembershipsChange]);
 
   const resendSeconds = challenge

@@ -142,17 +142,21 @@ export default function CampusContent() {
     [accountId]
   );
 
-  const partnerMemberships =
+  const membershipLoaded = Boolean(
     !loading &&
     accountId &&
     user?.role === "student" &&
-    membershipSnapshot?.accountId === accountId
-      ? membershipSnapshot.memberships.filter(
-          membership =>
-            membership.institutionEnabled === true &&
-            membership.peerTutoringPartner === true
-        )
-      : [];
+    membershipSnapshot?.accountId === accountId &&
+    Array.isArray(membershipSnapshot.memberships)
+  );
+
+  const partnerMemberships = membershipLoaded
+    ? membershipSnapshot.memberships.filter(
+        membership =>
+          membership.institutionEnabled === true &&
+          membership.peerTutoringPartner === true
+      )
+    : [];
 
   const selectedPartner =
     partnerMemberships.find(
@@ -161,7 +165,15 @@ export default function CampusContent() {
     ) || partnerMemberships[0];
 
   const showTutoring =
-    !campusMembershipEnabled || Boolean(selectedPartner);
+    !campusMembershipEnabled ||
+    (!loading && (!user || user.role !== "student")) ||
+    (
+      membershipLoaded &&
+      (
+        membershipSnapshot.memberships.length === 0 ||
+        Boolean(selectedPartner)
+      )
+    );
 
   return (
     <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
