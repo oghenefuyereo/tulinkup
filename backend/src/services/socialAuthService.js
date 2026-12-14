@@ -193,6 +193,36 @@ async function authenticateSocialUser(
       );
     }
 
+    // Repair missing verification for an existing linked OAuth account
+    // only when the trusted provider confirms ownership of the same email.
+    if (
+      !created &&
+      !user.email_verified_at &&
+      profile.emailOwnershipConfirmed === true &&
+      normalizeEmail(user.email) === profile.email
+    ) {
+      const verification = await client.query(
+        `UPDATE public.users
+         SET email_verified_at = COALESCE(email_verified_at, NOW())
+         WHERE id = $1
+           AND account_status = 'active'
+           AND role IN ('student', 'tutor')
+           AND email = $2
+         RETURNING email_verified_at`,
+        [user.id, user.email]
+      );
+
+      if (verification.rows.length !== 1) {
+        throw authError(
+          "Unable to confirm account email verification.",
+          403
+        );
+      }
+
+      user.email_verified_at =
+        verification.rows[0].email_verified_at;
+    }
+
     const token = issueSession(user);
 
     await client.query("COMMIT");
