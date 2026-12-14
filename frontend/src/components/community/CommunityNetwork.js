@@ -64,9 +64,11 @@ function NetworkStudent({ student, kind, onChanged }) {
   );
 }
 
-export default function CommunityNetwork() {
+export default function CommunityNetwork({
+  initialKind = "requests"
+}) {
   const [query, setQuery] = useState({
-    kind: "requests",
+    kind: initialKind,
     page: 1,
     revision: 0
   });

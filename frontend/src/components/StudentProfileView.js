@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import StudentProfileForm from "@/components/StudentProfileForm";
 import StudentProfileAvatar from "@/components/StudentProfileAvatar";
 import StudentAccountSettings from "@/components/StudentAccountSettings";
@@ -86,6 +87,56 @@ export default function StudentProfileView({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [notice, setNotice] = useState("");
   const [imageVersion, setImageVersion] = useState(0);
+
+  const [networkCounts, setNetworkCounts] = useState(null);
+
+  useEffect(() => {
+    if (view !== "profile") return;
+
+    const controller = new AbortController();
+
+    async function loadNetworkCounts() {
+      try {
+        const response = await fetch(
+          "/api/profile/student/community/follows?kind=requests&page=1",
+          {
+            cache: "no-store",
+            signal: controller.signal
+          }
+        );
+
+        const data = await response.json();
+
+        if (controller.signal.aborted) return;
+
+        if (
+          response.ok &&
+          data.success === true &&
+          data.enabled === true &&
+          Number.isSafeInteger(data.counts?.followers) &&
+          Number.isSafeInteger(data.counts?.following) &&
+          data.counts.followers >= 0 &&
+          data.counts.following >= 0
+        ) {
+          setNetworkCounts({
+            followers: data.counts.followers,
+            following: data.counts.following
+          });
+        } else {
+          setNetworkCounts(null);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setNetworkCounts(null);
+        }
+      }
+    }
+
+    loadNetworkCounts();
+
+    return () => controller.abort();
+  }, [view]);
+
 
   function handleImageChanged(hasProfileImage) {
     setProfile((previous) =>
@@ -289,37 +340,57 @@ export default function StudentProfileView({
 
         </div>
 
-        {/* Social statistics placeholders. */}
+        {/* Student Community statistics. */}
         <div className="mt-6 grid grid-cols-3 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
-
-          {["Followers", "Following", "Posts"].map(
-            (label) => (
-
-              <div
-                key={label}
-                className="px-1 text-center"
-              >
-
-                <p
-                  aria-label="Count not available"
-                  className="text-2xl font-extrabold"
+          {[
+            { label: "Followers", key: "followers" },
+            { label: "Following", key: "following" }
+          ].map(item => (
+            <div
+              key={item.key}
+              className="px-1 text-center"
+            >
+              {networkCounts ? (
+                <Link
+                  href={`/community?view=network&kind=${item.key}`}
+                  className="block rounded-lg hover:text-[#26469b]"
                 >
-                  —
-                </p>
+                  <p className="text-2xl font-extrabold">
+                    {networkCounts[item.key]}
+                  </p>
 
-                <p className="mt-1 text-sm font-semibold">
-                  {label}
-                </p>
+                  <p className="mt-1 text-sm font-semibold">
+                    {item.label}
+                  </p>
+                </Link>
+              ) : (
+                <>
+                  <p
+                    aria-label="Count unavailable"
+                    className="text-2xl font-extrabold"
+                  >
+                    —
+                  </p>
 
-                <p className="mt-1 text-xs text-[#68758c]">
-                  Soon
-                </p>
+                  <p className="mt-1 text-sm font-semibold">
+                    {item.label}
+                  </p>
+                </>
+              )}
+            </div>
+          ))}
 
-              </div>
+          <div className="px-1 text-center">
+            <p className="text-2xl font-extrabold">—</p>
 
-            )
-          )}
+            <p className="mt-1 text-sm font-semibold">
+              Posts
+            </p>
 
+            <p className="mt-1 text-xs text-[#68758c]">
+              Soon
+            </p>
+          </div>
         </div>
 
         {/* Student profile actions. */}

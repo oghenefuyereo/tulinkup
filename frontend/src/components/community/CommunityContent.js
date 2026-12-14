@@ -333,8 +333,8 @@ function CommunityDirectory() {
   );
 }
 
-function CommunityWorkspace() {
-  const [view, setView] = useState("discover");
+function CommunityWorkspace({ initialView, initialKind }) {
+  const [view, setView] = useState(initialView);
 
   return (
     <div className="space-y-4">
@@ -364,12 +364,15 @@ function CommunityWorkspace() {
 
       {view === "discover"
         ? <CommunityDirectory />
-        : <CommunityNetwork />}
+        : <CommunityNetwork initialKind={initialKind} />}
     </div>
   );
 }
 
-export default function CommunityContent() {
+export default function CommunityContent({
+  initialView = "discover",
+  initialKind = "requests"
+}) {
   const { user, loading } = useAuth();
 
   return (
@@ -421,7 +424,10 @@ export default function CommunityContent() {
           to student accounts.
         </section>
       ) : (
-        <CommunityWorkspace key={String(
+        <CommunityWorkspace
+          initialView={initialView}
+          initialKind={initialKind}
+          key={String(
           user.userId ?? user.id ?? "student"
         )} />
       )}
