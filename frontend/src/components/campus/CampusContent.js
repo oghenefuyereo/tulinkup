@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 import CampusMembership from "./CampusMembership";
@@ -8,7 +8,7 @@ import CampusMembership from "./CampusMembership";
 const campusMembershipEnabled =
   process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true";
 
-function openCampusMembership() {
+function focusCampusMembership() {
   const section = document.getElementById("campus-membership");
   section?.scrollIntoView({ block: "start" });
   section?.focus({ preventScroll: true });
@@ -129,6 +129,9 @@ export default function CampusContent() {
   const [membershipSnapshot, setMembershipSnapshot] =
     useState(null);
 
+  const [joinRequested, setJoinRequested] =
+    useState(false);
+
   const [selectedPartnerId, setSelectedPartnerId] =
     useState("");
 
@@ -174,6 +177,27 @@ export default function CampusContent() {
         Boolean(selectedPartner)
       )
     );
+
+  const showMembership =
+    joinRequested ||
+    (
+      membershipLoaded &&
+      membershipSnapshot.memberships.length > 0
+    );
+
+  useEffect(() => {
+    if (joinRequested) {
+      focusCampusMembership();
+    }
+  }, [joinRequested]);
+
+  function openCampusMembership() {
+    setJoinRequested(true);
+
+    if (showMembership) {
+      focusCampusMembership();
+    }
+  }
 
   return (
     <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
@@ -231,9 +255,11 @@ export default function CampusContent() {
       )}
 
       {campusMembershipEnabled && (
-        <CampusMembership
-          onMembershipsChange={onMembershipsChange}
-        />
+        <div hidden={!showMembership}>
+          <CampusMembership
+            onMembershipsChange={onMembershipsChange}
+          />
+        </div>
       )}
 
       {showTutoring && (
