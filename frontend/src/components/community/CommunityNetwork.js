@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import CommunityFollowActions from "./CommunityFollowActions";
 
 const sections = [
@@ -45,7 +46,12 @@ function NetworkStudent({ student, kind, onChanged }) {
 
       <div className="min-w-0 flex-1">
         <h3 className="break-words text-base font-bold">
-          {student.displayName}
+          <Link
+            href={`/community/${student.userId}`}
+            className="hover:text-[#26469b] hover:underline"
+          >
+            {student.displayName}
+          </Link>
         </h3>
 
         {student.privateAccount && (

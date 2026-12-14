@@ -89,6 +89,17 @@ router.post(
   actOnCommunityFollow
 );
 
+
+const {
+  getCommunityStudentProfile
+} = require("../controllers/studentCommunityProfileController");
+
+router.get(
+  "/student/community/profiles/:userId",
+  protect,
+  getCommunityStudentProfile
+);
+
 router.use("/campus", require("./campusRoutes"));
 
 module.exports = router;

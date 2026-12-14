@@ -1,14 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 export default function CommunityFollowActions({
   student,
   context = "discover",
+  showProfileLink = true,
   onChanged
 }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+
+  const isPeer =
+    student.incomingStatus === "accepted" &&
+    student.outgoingStatus === "accepted";
 
   async function act(action) {
     if (busy) return;
@@ -78,13 +84,13 @@ export default function CommunityFollowActions({
   } else if (context === "following") {
     buttons.push({
       action: "unfollow",
-      label: "Unfollow"
+      label: isPeer ? "Peers" : "Unfollow"
     });
   } else {
     if (student.outgoingStatus === "accepted") {
       buttons.push({
         action: "unfollow",
-        label: "Unfollow"
+        label: isPeer ? "Peers" : "Unfollow"
       });
     } else if (student.outgoingStatus === "pending") {
       buttons.push({
@@ -113,7 +119,7 @@ export default function CommunityFollowActions({
     <div className="mt-3 space-y-2">
       {context === "discover" && (
         <div className="flex flex-wrap gap-2">
-          {student.outgoingStatus === "accepted" && (
+          {student.outgoingStatus === "accepted" && !isPeer && (
             <span className="rounded-full bg-[#e6f3e9] px-3 py-1 text-xs font-semibold text-[#287443]">
               Following
             </span>
@@ -128,12 +134,31 @@ export default function CommunityFollowActions({
       )}
 
       <div className="flex flex-wrap gap-2">
+        {showProfileLink && (
+          <Link
+            href={`/community/${student.userId}`}
+            className="rounded-xl border border-[#dce3ee] bg-white px-4 py-2 text-sm font-semibold text-[#26469b] hover:bg-[#f5f7fb]"
+          >
+            View profile
+          </Link>
+        )}
+
         {buttons.map(button => (
           <button
             key={button.action}
             type="button"
             disabled={Boolean(busy) || button.disabled}
             onClick={() => act(button.action)}
+            aria-label={
+              button.action === "unfollow" && isPeer
+                ? "Peers — unfollow"
+                : undefined
+            }
+            title={
+              button.action === "unfollow" && isPeer
+                ? "Click to unfollow"
+                : undefined
+            }
             className={`rounded-xl border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               button.primary
                 ? "border-[#26469b] bg-[#26469b] text-white hover:bg-[#173472]"

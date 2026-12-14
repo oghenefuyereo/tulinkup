@@ -41,7 +41,12 @@ function StudentCard({ student, onChanged }) {
 
       <div className="min-w-0 flex-1">
         <h3 className="break-words text-base font-bold text-[#17233d]">
-          {student.displayName}
+          <Link
+            href={`/community/${student.userId}`}
+            className="hover:text-[#26469b] hover:underline"
+          >
+            {student.displayName}
+          </Link>
         </h3>
 
         {student.affiliations.length === 0 && (
