@@ -207,6 +207,18 @@ function VolunteerForm({ summary = false }) {
     }
   }
 
+  const canAddSubject =
+    !summary && !loading && guidelinesVersion &&
+    memberships.length > 0 && applications.length > 0;
+
+  const canManageAvailability =
+    !summary && !loading && applications.some(
+      application => application.status === "approved"
+    );
+
+  const managementButtonClass =
+    "flex min-h-12 w-full items-center justify-center rounded-xl border border-[#26469b] px-4 py-3 text-center text-sm font-bold text-[#26469b] hover:bg-[#edf1fa] disabled:opacity-50";
+
   return (
     <div className="space-y-5">
       {loading && (
@@ -325,43 +337,49 @@ function VolunteerForm({ summary = false }) {
         </Link>
       )}
 
-      {!summary && !loading && guidelinesVersion &&
-        memberships.length > 0 && applications.length > 0 && (
-          <button
-            type="button"
-            disabled={busy}
-            aria-expanded={showApplicationForm}
-            onClick={() => setShowApplicationForm(value => !value)}
-            className="rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b] disabled:opacity-50"
-          >
-            {showApplicationForm
-              ? "Close application form"
-              : "+ Add a course or subject"}
-          </button>
-        )}
+      {(canAddSubject || canManageAvailability) && (
+        <div className={`grid gap-3 ${
+          canAddSubject && canManageAvailability
+            ? "sm:grid-cols-2"
+            : ""
+        }`}>
+          {canAddSubject && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-expanded={showApplicationForm}
+              onClick={() => setShowApplicationForm(value => !value)}
+              className={managementButtonClass}
+            >
+              {showApplicationForm
+                ? "Close application form"
+                : "Add a course or subject"}
+            </button>
+          )}
 
-      {!summary && !loading && applications.some(
-        application => application.status === "approved"
-      ) && (
-        <div className="space-y-3">
-          <button
-            type="button"
-            aria-expanded={showAvailability}
-            aria-controls="volunteer-availability-editor"
-            onClick={() => setShowAvailability(value => !value)}
-            className="rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b]"
-          >
-            {showAvailability
-              ? "Hide availability"
-              : "Manage volunteer availability"}
-          </button>
+          {canManageAvailability && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-expanded={showAvailability}
+              aria-controls="volunteer-availability-editor"
+              onClick={() => setShowAvailability(value => !value)}
+              className={managementButtonClass}
+            >
+              {showAvailability
+                ? "Hide availability"
+                : "Manage availability"}
+            </button>
+          )}
+        </div>
+      )}
 
-          <div
-            id="volunteer-availability-editor"
-            hidden={!showAvailability}
-          >
-            <CampusVolunteerSchedule />
-          </div>
+      {canManageAvailability && (
+        <div
+          id="volunteer-availability-editor"
+          hidden={!showAvailability}
+        >
+          <CampusVolunteerSchedule />
         </div>
       )}
 
