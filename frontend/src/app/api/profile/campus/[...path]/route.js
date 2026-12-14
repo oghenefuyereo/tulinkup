@@ -74,6 +74,7 @@ function allowedPath(method, path) {
       endpoint === "institution-requests" ||
       endpoint === "volunteer-applications" ||
       endpoint === "volunteer-directory" ||
+      endpoint === "volunteer-schedule" ||
       /^institutions\/[1-9][0-9]{0,18}$/.test(endpoint)
     ) {
       return endpoint;
@@ -85,6 +86,7 @@ function allowedPath(method, path) {
     [
       "institution-requests",
       "volunteer-applications",
+      "volunteer-schedule",
       "verification/request",
       "verification/confirm",
     ].includes(endpoint)

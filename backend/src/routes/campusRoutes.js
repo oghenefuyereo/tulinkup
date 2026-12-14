@@ -49,6 +49,15 @@ const volunteerDirectory =
     database: pool
   });
 
+const {
+  createCampusVolunteerScheduleService
+} = require("../services/campusVolunteerScheduleService");
+
+const volunteerSchedule =
+  createCampusVolunteerScheduleService({
+    database: pool
+  });
+
 function requireVolunteerEnabled(req, res, next) {
   if (process.env.CAMPUS_VOLUNTEER_ENABLED !== "true") {
     return res.status(503).json({
@@ -167,6 +176,24 @@ router.post(
       req.body
     )
   }))
+);
+
+router.get(
+  "/volunteer-schedule",
+  requireVolunteerEnabled,
+  handle(req => volunteerSchedule.getSchedule(
+    req.user.userId
+  ))
+);
+
+router.post(
+  "/volunteer-schedule",
+  requireVolunteerEnabled,
+  requireJson,
+  handle(req => volunteerSchedule.saveSchedule(
+    req.user.userId,
+    req.body
+  ))
 );
 
 router.get(

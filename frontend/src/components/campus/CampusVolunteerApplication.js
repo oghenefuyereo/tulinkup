@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import CampusVolunteerSchedule from "./CampusVolunteerSchedule";
 import { useAuth } from "@/context/AuthContext";
 
 const API = "/api/profile/campus";
@@ -319,6 +320,10 @@ function VolunteerForm({ summary = false }) {
               : "Apply again"}
         </Link>
       )}
+
+      {!summary && !loading && applications.some(
+        application => application.status === "approved"
+      ) && <CampusVolunteerSchedule />}
 
       {!summary && !loading && guidelinesVersion && memberships.length > 0 && (
         <form onSubmit={submit} className="space-y-4">
