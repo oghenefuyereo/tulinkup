@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Icon } from "../Icons";
+import { useAuth } from "@/context/AuthContext";
+import PeopleYouMayKnow from "./PeopleYouMayKnow";
 
 // Preserve the existing TuLinkUp subject categories.
 const subjectIcons = {
@@ -158,12 +160,22 @@ export function FeedRightSidebar({
 
   const isCourses = isSection("/courses");
 
+  const { user, loading: authLoading } = useAuth();
+
+  const recommendationAccountId =
+    user?.userId ?? user?.id;
+
+  const showPeopleRecommendations =
+    !authLoading &&
+    user?.role === "student" &&
+    recommendationAccountId != null;
+
   let sectionOrder = [
     "tutors",
+    "connections",
     "subjects",
     "classes",
     "announcements",
-    "connections",
   ];
 
   if (isSection("/tutors")) {
@@ -299,25 +311,14 @@ export function FeedRightSidebar({
         </Link>
       </SidebarSection>
     ),
-    connections: (
-<SidebarSection title="Suggested connections">
-        <div className="rounded-xl bg-[#f7f9fd] p-4">
-          <Icon
-            name="user"
-            className="mb-2 h-6 w-6 text-[#26469b]"
-          />
-
-          <p className="text-sm leading-6 text-[#68758c]">
-            Connect with tutors, students and other
-            members of the learning community.
-          </p>
-
-          <span className="mt-3 inline-block rounded-full bg-[#f5c518]/15 px-3 py-1 text-xs font-bold text-[#173472]">
-            Coming soon
-          </span>
-        </div>
+    connections: showPeopleRecommendations ? (
+      <SidebarSection title="People you may know">
+        <PeopleYouMayKnow
+          key={String(recommendationAccountId)}
+          accountId={String(recommendationAccountId)}
+        />
       </SidebarSection>
-    ),
+    ) : null,
     jobs: (
 <SidebarSection title="Career announcements">
         <Link

@@ -162,6 +162,31 @@ function CommunityDirectory() {
     return () => controller.abort();
   }, [query]);
 
+  useEffect(() => {
+    function refreshDirectory() {
+      setLoading(true);
+      setError("");
+      setResult(null);
+
+      setQuery(current => ({
+        ...current,
+        revision: current.revision + 1
+      }));
+    }
+
+    window.addEventListener(
+      "tulinkup:community-follow-changed",
+      refreshDirectory
+    );
+
+    return () => {
+      window.removeEventListener(
+        "tulinkup:community-follow-changed",
+        refreshDirectory
+      );
+    };
+  }, []);
+
   function changeQuery(changes) {
     setLoading(true);
     setError("");

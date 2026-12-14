@@ -71,6 +71,16 @@ router.get(
   discoverCommunityStudents
 );
 
+const {
+  recommendCommunityStudents
+} = require("../controllers/studentCommunityRecommendationController");
+
+router.get(
+  "/student/community/recommendations",
+  protect,
+  recommendCommunityStudents
+);
+
 
 const {
   listCommunityFollows,

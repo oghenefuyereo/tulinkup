@@ -48,6 +48,9 @@ export default function CommunityFollowActions({
       }
 
       onChanged?.(action);
+      window.dispatchEvent(
+        new Event("tulinkup:community-follow-changed")
+      );
 
     } catch (err) {
       setError(err.message);

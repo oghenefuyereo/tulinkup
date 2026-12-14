@@ -97,6 +97,7 @@ router.delete(
 // Manage private student profile pictures.
 const {
   getStudentProfileImage,
+  getCommunityStudentProfileImage,
   uploadStudentProfileImage,
   removeStudentProfileImage,
 } = require("../controllers/studentMediaController");
@@ -132,6 +133,13 @@ router.delete(
   protect,
   requireStudent,
   removeStudentProfileImage
+);
+
+router.get(
+  "/community/student-profile-image/:userId",
+  protect,
+  requireStudent,
+  getCommunityStudentProfileImage
 );
 
 module.exports = router;

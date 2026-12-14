@@ -9,6 +9,21 @@ const {
   MAX_IMAGE_BYTES,
 } = require("../utils/profileImage");
 
+const {
+  createStudentCommunityProfileService
+} = require("../services/studentCommunityProfileService");
+
+const {
+  createStudentCommunityImageService
+} = require("../services/studentCommunityImageService");
+
+const communityImageAuthorization =
+  createStudentCommunityImageService({
+    profiles: createStudentCommunityProfileService({
+      database: pool
+    })
+  });
+
 const BUCKET = "student-profile-images";
 
 function fail(res, status, message) {
@@ -136,15 +151,11 @@ async function clearImagePath(userId, previousPath) {
 }
 
 // Retrieve the authenticated student's private image.
-async function getStudentProfileImage(req, res) {
-  res.set("Cache-Control", "private, no-store");
-
-  const userId = req.user?.userId;
-
-  if (!userId || req.user?.role !== "student") {
-    return fail(res, 403, "Student access required.");
-  }
-
+async function deliverStudentProfileImage(
+  res,
+  userId,
+  authorize = null
+) {
   try {
     const record = await getStudentImageRecord(userId);
 
@@ -202,6 +213,10 @@ async function getStudentProfileImage(req, res) {
       );
     }
 
+    if (authorize && !(await authorize())) {
+      return fail(res, 404, "Profile picture unavailable.");
+    }
+
     res.set({
       "Content-Type": "image/webp",
       "Content-Length": String(buffer.length),
@@ -211,12 +226,117 @@ async function getStudentProfileImage(req, res) {
 
     return res.status(200).end(buffer);
 
-  } catch {
+  } catch (error) {
+    if (authorize && error.code === "P0429") {
+      res.set("Retry-After", "60");
+
+      return fail(
+        res,
+        429,
+        "Too many Community requests."
+      );
+    }
+
+    if (authorize && error.code === "42501") {
+      return fail(
+        res,
+        404,
+        "Profile picture unavailable."
+      );
+    }
+
     console.error("Student profile image retrieval failed.");
 
     return fail(
       res,
       500,
+      "Unable to retrieve profile picture."
+    );
+  }
+}
+
+async function getStudentProfileImage(req, res) {
+  res.set("Cache-Control", "private, no-store");
+
+  const userId = req.user?.userId;
+
+  if (!userId || req.user?.role !== "student") {
+    return fail(res, 403, "Student access required.");
+  }
+
+  return deliverStudentProfileImage(res, userId);
+}
+
+async function getCommunityStudentProfileImage(req, res) {
+  res.set({
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin"
+  });
+
+  const actorId = req.user?.userId;
+  const targetId = req.params?.userId;
+
+  if (!actorId || req.user?.role !== "student") {
+    return fail(res, 403, "Student access required.");
+  }
+
+  if (process.env.STUDENT_COMMUNITY_ENABLED !== "true") {
+    return fail(res, 404, "Profile picture unavailable.");
+  }
+
+  if (
+    typeof targetId !== "string" ||
+    !/^[1-9][0-9]{0,18}$/.test(targetId) ||
+    BigInt(targetId) > 9223372036854775807n ||
+    Object.keys(req.query || {}).length > 0
+  ) {
+    return fail(res, 400, "Invalid image request.");
+  }
+
+  const authorize = () =>
+    communityImageAuthorization.authorize(
+      actorId,
+      targetId
+    );
+
+  try {
+    if (!(await authorize())) {
+      return fail(
+        res,
+        404,
+        "Profile picture unavailable."
+      );
+    }
+
+    return deliverStudentProfileImage(
+      res,
+      targetId,
+      authorize
+    );
+
+  } catch (error) {
+    if (error.code === "P0429") {
+      res.set("Retry-After", "60");
+
+      return fail(
+        res,
+        429,
+        "Too many Community requests."
+      );
+    }
+
+    if (error.code === "42501") {
+      return fail(
+        res,
+        404,
+        "Profile picture unavailable."
+      );
+    }
+
+    return fail(
+      res,
+      503,
       "Unable to retrieve profile picture."
     );
   }
@@ -394,6 +514,7 @@ async function removeStudentProfileImage(req, res) {
 module.exports = {
   isOwnedImagePath,
   getStudentProfileImage,
+  getCommunityStudentProfileImage,
   uploadStudentProfileImage,
   removeStudentProfileImage,
 };
