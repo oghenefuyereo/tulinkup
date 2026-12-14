@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 import CampusMembership from "./CampusMembership";
@@ -8,10 +9,25 @@ import CampusMembership from "./CampusMembership";
 const campusMembershipEnabled =
   process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true";
 
-function focusCampusMembership() {
-  const section = document.getElementById("campus-membership");
-  section?.scrollIntoView({ block: "start" });
-  section?.focus({ preventScroll: true });
+function CampusJoinLink({ className }) {
+  if (!campusMembershipEnabled) {
+    return (
+      <button
+        type="button"
+        disabled
+        className={className}
+        title="Campus membership is coming soon"
+      >
+        Join your campus
+      </button>
+    );
+  }
+
+  return (
+    <Link href="/campus/join" className={className}>
+      Join your campus
+    </Link>
+  );
 }
 
 // Define the two institution-managed tutoring programs.
@@ -129,9 +145,6 @@ export default function CampusContent() {
   const [membershipSnapshot, setMembershipSnapshot] =
     useState(null);
 
-  const [joinRequested, setJoinRequested] =
-    useState(false);
-
   const [selectedPartnerId, setSelectedPartnerId] =
     useState("");
 
@@ -179,25 +192,8 @@ export default function CampusContent() {
     );
 
   const showMembership =
-    joinRequested ||
-    (
-      membershipLoaded &&
-      membershipSnapshot.memberships.length > 0
-    );
-
-  useEffect(() => {
-    if (joinRequested) {
-      focusCampusMembership();
-    }
-  }, [joinRequested]);
-
-  function openCampusMembership() {
-    setJoinRequested(true);
-
-    if (showMembership) {
-      focusCampusMembership();
-    }
-  }
+    membershipLoaded &&
+    membershipSnapshot.memberships.length > 0;
 
   return (
     <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
@@ -236,19 +232,7 @@ export default function CampusContent() {
           contribute to your campus learning community.
         </p>
 
-        <button
-            type="button"
-            disabled={!campusMembershipEnabled}
-            onClick={openCampusMembership}
-            title={
-              campusMembershipEnabled
-                ? "Join your campus"
-                : "Institutional registration is coming soon"
-            }
-            className="inline-flex items-center justify-center rounded-xl bg-[#f5c518] px-5 py-3 text-sm font-extrabold text-[#173472] disabled:cursor-not-allowed"
-          >
-            Join your campus
-          </button>
+        <CampusJoinLink className="inline-flex items-center justify-center rounded-xl bg-[#f5c518] px-5 py-3 text-sm font-extrabold text-[#173472] disabled:cursor-not-allowed" />
       </section>
 
         </>
@@ -386,14 +370,7 @@ export default function CampusContent() {
             from your college or university.
           </p>
 
-          <button
-            type="button"
-            disabled={!campusMembershipEnabled}
-            onClick={openCampusMembership}
-            className="mt-5 rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed"
-          >
-            Join your campus
-          </button>
+          <CampusJoinLink className="mt-5 rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed" />
 
           <p className="mt-3 text-xs text-[#68758c]">
             {campusMembershipEnabled

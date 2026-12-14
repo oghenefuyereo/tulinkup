@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import CampusInstitutionRequest from "./CampusInstitutionRequest";
 
@@ -646,9 +647,18 @@ export default function CampusMembership({ onMembershipsChange }) {
           Checking your account...
         </p>
       ) : !user ? (
-        <p className="text-sm text-slate-600">
-          Sign in to your student account to join your campus.
-        </p>
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">
+            Sign in to your student account to join your campus.
+          </p>
+
+          <Link
+            href="/login"
+            className="inline-flex rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white"
+          >
+            Sign in
+          </Link>
+        </div>
       ) : user.role !== "student" ? (
         <p className="text-sm text-slate-600">
           Campus membership is available to student accounts.
