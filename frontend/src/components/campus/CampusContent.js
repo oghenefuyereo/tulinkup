@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 import CampusMembership from "./CampusMembership";
 
@@ -120,9 +122,52 @@ function ProgramCard({ program }) {
 
 // Display the Campus frontend without submitting or storing data.
 export default function CampusContent() {
+  const { user, loading } = useAuth();
+
+  const accountId = String(user?.id ?? user?.userId ?? "");
+
+  const [membershipSnapshot, setMembershipSnapshot] =
+    useState(null);
+
+  const [selectedPartnerId, setSelectedPartnerId] =
+    useState("");
+
+  const onMembershipsChange = useCallback(
+    memberships => {
+      setMembershipSnapshot({
+        accountId,
+        memberships,
+      });
+    },
+    [accountId]
+  );
+
+  const partnerMemberships =
+    !loading &&
+    accountId &&
+    user?.role === "student" &&
+    membershipSnapshot?.accountId === accountId
+      ? membershipSnapshot.memberships.filter(
+          membership =>
+            membership.institutionEnabled === true &&
+            membership.peerTutoringPartner === true
+        )
+      : [];
+
+  const selectedPartner =
+    partnerMemberships.find(
+      membership =>
+        membership.institutionId === selectedPartnerId
+    ) || partnerMemberships[0];
+
+  const showTutoring =
+    !campusMembershipEnabled || Boolean(selectedPartner);
+
   return (
     <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
 
+      {showTutoring && (
+        <>
       {/* Campus introduction */}
       <section className="overflow-hidden rounded-2xl bg-[#173472] p-6 text-white @min-[600px]/platform:p-9">
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -170,7 +215,46 @@ export default function CampusContent() {
           </button>
       </section>
 
-      {campusMembershipEnabled && <CampusMembership />}
+        </>
+      )}
+
+      {campusMembershipEnabled && (
+        <CampusMembership
+          onMembershipsChange={onMembershipsChange}
+        />
+      )}
+
+      {showTutoring && (
+        <>
+          {selectedPartner && (
+            <section className="panel space-y-3 p-5">
+              <label
+                htmlFor="peer-tutoring-campus"
+                className="block text-sm font-bold text-[#173472]"
+              >
+                Peer tutoring campus
+              </label>
+
+              <select
+                id="peer-tutoring-campus"
+                value={selectedPartner.institutionId}
+                onChange={event =>
+                  setSelectedPartnerId(event.target.value)
+                }
+                className="w-full rounded-xl border border-[#e3e7ef] p-3 text-sm"
+              >
+                {partnerMemberships.map(membership => (
+                  <option
+                    key={membership.institutionId}
+                    value={membership.institutionId}
+                  >
+                    {membership.institutionName}
+                  </option>
+                ))}
+              </select>
+            </section>
+          )}
+
 
 
       {/* Campus feature navigation */}
@@ -363,9 +447,11 @@ export default function CampusContent() {
 
       <p className="px-2 text-center text-xs leading-5 text-[#68758c]">
         {campusMembershipEnabled
-          ? "Campus email verification is available. Institutional partnerships, tutor applications, bookings and funding are not yet available."
+          ? "Campus email verification is available. Tutor applications, bookings and funding are not yet available."
           : "TuLinkUp Campus is currently a frontend preview. Institutional partnerships, verification, applications, bookings and funding are not yet available."}
       </p>
+        </>
+      )}
     </main>
   );
 }

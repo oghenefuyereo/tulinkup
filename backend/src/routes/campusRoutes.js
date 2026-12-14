@@ -147,6 +147,7 @@ router.get("/memberships", handle(async req => {
        m.verified_at,
        i.name AS institution_name,
        i.enabled AS institution_enabled,
+       i.peer_tutoring_partner,
        p.name AS program_name
 
      FROM public.campus_memberships m
@@ -177,7 +178,10 @@ router.get("/memberships", handle(async req => {
       programName: row.program_name,
       affiliationType: row.affiliation_type,
       verifiedAt: row.verified_at,
-      institutionEnabled: row.institution_enabled === true
+      institutionEnabled: row.institution_enabled === true,
+      peerTutoringPartner:
+        row.institution_enabled === true &&
+        row.peer_tutoring_partner === true
     }))
   };
 }));

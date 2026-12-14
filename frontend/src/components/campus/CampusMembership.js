@@ -36,7 +36,7 @@ async function campusRequest(path, options = {}) {
   return result;
 }
 
-function MembershipForm() {
+function MembershipForm({ onMembershipsChange }) {
   const [memberships, setMemberships] = useState(null);
   const [institutions, setInstitutions] = useState([]);
   const [search, setSearch] = useState("");
@@ -94,6 +94,10 @@ function MembershipForm() {
 
     return () => window.clearInterval(timer);
   }, [challenge]);
+
+  useEffect(() => {
+    onMembershipsChange?.(memberships || []);
+  }, [memberships, onMembershipsChange]);
 
   const resendSeconds = challenge
     ? Math.max(0, Math.ceil((challenge.resendAt - clock) / 1000))
@@ -617,7 +621,7 @@ function MembershipForm() {
   );
 }
 
-export default function CampusMembership() {
+export default function CampusMembership({ onMembershipsChange }) {
   const { user, loading } = useAuth();
 
   return (
@@ -650,7 +654,10 @@ export default function CampusMembership() {
           Campus membership is available to student accounts.
         </p>
       ) : (
-        <MembershipForm key={user.id || user.userId} />
+        <MembershipForm
+          key={user.id || user.userId}
+          onMembershipsChange={onMembershipsChange}
+        />
       )}
     </section>
   );
