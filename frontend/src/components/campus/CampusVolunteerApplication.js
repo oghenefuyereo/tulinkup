@@ -64,6 +64,7 @@ function VolunteerForm({ summary = false }) {
     useState(null);
 
   const [form, setForm] = useState(initialForm);
+  const [showAvailability, setShowAvailability] = useState(false);
   const [showApplicationForm, setShowApplicationForm] =
     useState(false);
   const [loading, setLoading] = useState(true);
@@ -341,7 +342,28 @@ function VolunteerForm({ summary = false }) {
 
       {!summary && !loading && applications.some(
         application => application.status === "approved"
-      ) && <CampusVolunteerSchedule />}
+      ) && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            aria-expanded={showAvailability}
+            aria-controls="volunteer-availability-editor"
+            onClick={() => setShowAvailability(value => !value)}
+            className="rounded-xl border border-[#26469b] px-4 py-3 text-sm font-bold text-[#26469b]"
+          >
+            {showAvailability
+              ? "Hide availability"
+              : "Manage volunteer availability"}
+          </button>
+
+          <div
+            id="volunteer-availability-editor"
+            hidden={!showAvailability}
+          >
+            <CampusVolunteerSchedule />
+          </div>
+        </div>
+      )}
 
       {!summary && !loading && guidelinesVersion &&
         memberships.length > 0 &&
