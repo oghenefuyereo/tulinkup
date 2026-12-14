@@ -10,7 +10,11 @@ const {
   listPosts,
   createPost,
   updatePost,
-  deletePost
+  deletePost,
+  listEducationalPosts,
+  createEducationalPost,
+  updateEducationalPost,
+  setQuestionResolution
 } = require("../controllers/communityPostController");
 
 const router = express.Router();
@@ -65,6 +69,33 @@ router.delete(
   "/posts/:postId/comments/:commentId",
   protect,
   interactions.deleteComment
+);
+
+
+// Versioned educational content operations.
+
+router.get(
+  "/v2/posts",
+  protect,
+  listEducationalPosts
+);
+
+router.post(
+  "/v2/posts",
+  protect,
+  createEducationalPost
+);
+
+router.patch(
+  "/v2/posts/:postId",
+  protect,
+  updateEducationalPost
+);
+
+router.patch(
+  "/v2/posts/:postId/resolution",
+  protect,
+  setQuestionResolution
 );
 
 module.exports = router;

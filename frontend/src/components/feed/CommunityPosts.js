@@ -17,6 +17,16 @@ const interactionsEnabled =
   process.env.NEXT_PUBLIC_COMMUNITY_INTERACTIONS_ENABLED === "true";
 
 const API = "/api/community/posts";
+const EDUCATIONAL_API = "/api/community/v2/posts";
+
+const fieldClass =
+  "w-full rounded-xl border border-[#dce3ee] bg-white px-3 py-2.5 text-sm text-[#17233d] outline-none focus:border-[#26469b]";
+
+const typeLabels = {
+  text: "Post",
+  question: "Question",
+  resource: "Resource"
+};
 
 const visibilityLabels = {
   community: "Community",
@@ -30,8 +40,8 @@ const primaryButton =
 const secondaryButton =
   "rounded-full border border-[#dce3ee] px-4 py-2 text-sm font-bold text-[#26469b] disabled:opacity-50";
 
-async function request(path = "", options = {}) {
-  const response = await fetch(`${API}${path}`, {
+async function request(path = "", options = {}, educational = false) {
+  const response = await fetch(`${educational ? EDUCATIONAL_API : API}${path}`, {
     credentials: "same-origin",
     cache: "no-store",
     ...options
@@ -55,6 +65,11 @@ async function request(path = "", options = {}) {
 function PostEditor({
   initialContent = "",
   initialVisibility = "followers",
+  initialTitle = "",
+  initialSubject = "",
+  initialResourceUrl = "",
+  postType = "text",
+  educationalEnabled = false,
   submitLabel = "Post",
   onSubmit,
   onCancel
@@ -69,15 +84,33 @@ function PostEditor({
   const [error, setError] = useState("");
   const submitting = useRef(false);
 
+  const [title, setTitle] = useState(initialTitle);
+  const [subject, setSubject] = useState(initialSubject);
+  const [resourceUrl, setResourceUrl] = useState(initialResourceUrl);
+
   const length = Array.from(content).length;
+  const typed = postType !== "text";
+
+  const valid =
+    Boolean(content.trim()) &&
+    length <= 5000 &&
+    (!typed || (
+      Boolean(title.trim()) &&
+      Array.from(title).length <= 200 &&
+      Boolean(subject.trim()) &&
+      Array.from(subject).length <= 100
+    )) &&
+    (postType !== "resource" || (
+      /^https:\/\/[A-Za-z0-9.-]+(?:[/?#].*)?$/.test(resourceUrl.trim()) &&
+      resourceUrl.trim().length <= 2048
+    ));
 
   async function submit(event) {
     event.preventDefault();
 
     if (
       submitting.current ||
-      !content.trim() ||
-      length > 5000
+      !valid
     ) return;
 
     submitting.current = true;
@@ -87,7 +120,17 @@ function PostEditor({
     try {
       await onSubmit({
         content: content.trim(),
-        visibility
+        visibility,
+        ...(educationalEnabled ? {
+          postType,
+          ...(typed ? {
+            title: title.trim(),
+            subject: subject.trim()
+          } : {}),
+          ...(postType === "resource" ? {
+            resourceUrl: resourceUrl.trim()
+          } : {})
+        } : {})
       });
     } catch (error) {
       setError(error.message);
@@ -99,12 +142,59 @@ function PostEditor({
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      {typed && (
+        <>
+          <label className="block space-y-1 text-sm font-semibold text-[#17233d]">
+            <span>{postType === "question" ? "Question title" : "Resource title"}</span>
+            <input
+              className={fieldClass}
+              value={title}
+              onChange={event => setTitle(event.target.value)}
+              maxLength={200}
+              required
+              disabled={busy}
+            />
+          </label>
+
+          <label className="block space-y-1 text-sm font-semibold text-[#17233d]">
+            <span>Subject</span>
+            <input
+              className={fieldClass}
+              value={subject}
+              onChange={event => setSubject(event.target.value)}
+              placeholder="e.g. Mathematics, Computer Science"
+              maxLength={100}
+              required
+              disabled={busy}
+            />
+          </label>
+
+          {postType === "resource" && (
+            <label className="block space-y-1 text-sm font-semibold text-[#17233d]">
+              <span>Resource link</span>
+              <input
+                type="url"
+                className={fieldClass}
+                value={resourceUrl}
+                onChange={event => setResourceUrl(event.target.value)}
+                placeholder="https://example.com"
+                maxLength={2048}
+                required
+                disabled={busy}
+              />
+              <span className="block text-xs font-normal text-[#68758c]">
+                Only HTTPS links are supported.
+              </span>
+            </label>
+          )}
+        </>
+      )}
       <label className="sr-only" htmlFor={
         submitLabel === "Post"
           ? "new-post-content"
           : "edit-post-content"
       }>
-        Educational post
+        {typed ? "Description" : "Educational post"}
       </label>
 
       <textarea
@@ -119,7 +209,11 @@ function PostEditor({
         onChange={event =>
           setContent(event.target.value)
         }
-        placeholder="Share something educational..."
+        placeholder={
+          postType === "question" ? "Describe your question..." :
+          postType === "resource" ? "Explain why this resource is helpful..." :
+          "Share something educational..."
+        }
         rows={5}
         className="w-full resize-y rounded-xl border border-[#dce3ee] p-4 text-sm leading-6 text-[#17233d] outline-none focus:border-[#26469b]"
       />
@@ -182,7 +276,7 @@ function PostEditor({
         <button
           type="submit"
           disabled={
-            busy || !content.trim() || length > 5000
+            busy || !valid
           }
           className={primaryButton}
         >
@@ -194,9 +288,10 @@ function PostEditor({
 }
 
 export function CommunityPostComposer({
-  onCreated
+  onCreated,
+  educationalEnabled = false
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [selectedType, setSelectedType] = useState(null);
 
   async function createPost(body) {
     await request("", {
@@ -205,30 +300,74 @@ export function CommunityPostComposer({
         "Content-Type": "application/json"
       },
       body: JSON.stringify(body)
-    });
+    }, educationalEnabled);
 
-    setExpanded(false);
-    onCreated();
+    const createdType = selectedType;
+    setSelectedType(null);
+    onCreated(createdType);
   }
 
   return (
-    <div className="mt-5">
-      {expanded ? (
-        <PostEditor
-          onSubmit={createPost}
-          onCancel={() => setExpanded(false)}
-        />
+    <div className="mt-5 space-y-4">
+      {selectedType ? (
+        <>
+          <h2 className="text-sm font-bold text-[#17233d]">
+            {selectedType === "question" ? "Ask a question" :
+             selectedType === "resource" ? "Share a resource" :
+             "Create a post"}
+          </h2>
+
+          <PostEditor
+            key={selectedType}
+            postType={selectedType}
+            educationalEnabled={educationalEnabled}
+            submitLabel={
+              selectedType === "question" ? "Ask question" :
+              selectedType === "resource" ? "Share resource" : "Post"
+            }
+            onSubmit={createPost}
+            onCancel={() => setSelectedType(null)}
+          />
+        </>
       ) : (
         <div className="flex items-center gap-3">
           <UserAvatar size={44} />
-
           <button
             type="button"
-            onClick={() => setExpanded(true)}
+            onClick={() => setSelectedType("text")}
             className="min-w-0 flex-1 rounded-full border border-[#dce3ee] bg-[#f7f9fd] px-4 py-3 text-left text-sm text-[#68758c] hover:border-[#26469b]"
           >
             Share something educational...
           </button>
+        </div>
+      )}
+
+      {!selectedType && (
+        <div className="grid grid-cols-4 gap-1 border-t border-[#e7eaf1] pt-3">
+          {[
+            ["text", "Post", "edit"],
+            ["video", "Video", "courses"],
+            ["question", "Question", "comment"],
+            ["resource", "Resource", "globe"]
+          ].map(([type, label, icon]) => (
+            <button
+              key={type}
+              type="button"
+              disabled={
+                type === "video" ||
+                (type !== "text" && !educationalEnabled)
+              }
+              onClick={() => setSelectedType(type)}
+              className="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold text-[#26469b] hover:bg-[#f0f4fb] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:justify-center"
+            >
+              {type === "video" ? (
+                <span aria-hidden="true">▶</span>
+              ) : (
+                <FeedIcon name={icon} />
+              )}
+              {label}
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -237,6 +376,7 @@ export function CommunityPostComposer({
 
 function PostCard({
   post,
+  educationalEnabled = false,
   editing,
   onEdit,
   onCancelEdit,
@@ -249,6 +389,42 @@ function PostCard({
   const [error, setError] = useState("");
   const deleting = useRef(false);
 
+  const isQuestion =
+    educationalEnabled && post.postType === "question";
+
+  const [resolutionBusy, setResolutionBusy] = useState(false);
+  const resolving = useRef(false);
+
+  async function changeResolution(questionStatus, acceptedAnswerId = null) {
+    if (!isQuestion || !post.isOwner || resolving.current || deleting.current) {
+      return;
+    }
+
+    resolving.current = true;
+    setResolutionBusy(true);
+    setError("");
+
+    try {
+      await request(`/${post.postId}/resolution`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          questionStatus,
+          acceptedAnswerId
+        })
+      }, true);
+
+      onChanged();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      resolving.current = false;
+      setResolutionBusy(false);
+    }
+  }
+
   async function updatePost(body) {
     await request(`/${post.postId}`, {
       method: "PATCH",
@@ -256,14 +432,14 @@ function PostCard({
         "Content-Type": "application/json"
       },
       body: JSON.stringify(body)
-    });
+    }, educationalEnabled);
 
     onCancelEdit();
     onChanged();
   }
 
   async function deletePost() {
-    if (deleting.current) return;
+    if (deleting.current || resolving.current) return;
 
     deleting.current = true;
     setBusy(true);
@@ -317,7 +493,7 @@ function PostCard({
         {post.isOwner && !editing && !confirmDelete && (
           <OwnerActions
             label="Post options"
-            disabled={busy}
+            disabled={busy || resolutionBusy}
             onEdit={onEdit}
             onDelete={() => setConfirmDelete(true)}
           />
@@ -328,14 +504,96 @@ function PostCard({
         <PostEditor
           initialContent={post.content}
           initialVisibility={post.visibility}
+          initialTitle={post.title || ""}
+          initialSubject={post.subject || ""}
+          initialResourceUrl={post.resourceUrl || ""}
+          postType={post.postType || "text"}
+          educationalEnabled={educationalEnabled}
           submitLabel="Save changes"
           onSubmit={updatePost}
           onCancel={onCancelEdit}
         />
       ) : (
-        <p className="whitespace-pre-wrap break-words text-sm leading-7 text-[#17233d] [overflow-wrap:anywhere]">
-          {post.content}
-        </p>
+        <div className="min-w-0 space-y-3">
+          {post.postType && post.postType !== "text" && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#26469b]">
+                  {typeLabels[post.postType]}
+                </span>
+
+                {post.postType === "question" && (
+                  <span className={
+                    post.questionStatus === "resolved"
+                      ? "text-xs font-bold text-green-700"
+                      : "text-xs font-bold text-amber-700"
+                  }>
+                    {post.questionStatus === "resolved" ? "Resolved" : "Open"}
+                  </span>
+                )}
+              </div>
+
+              <h3 className="break-words text-lg font-extrabold text-[#17233d] [overflow-wrap:anywhere]">
+                {post.title}
+              </h3>
+
+              <p className="break-words text-xs font-semibold text-[#68758c]">
+                Subject: {post.subject}
+              </p>
+            </>
+          )}
+
+          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-[#17233d] [overflow-wrap:anywhere]">
+            {post.content}
+          </p>
+
+          {post.postType === "resource" &&
+            typeof post.resourceUrl === "string" &&
+            post.resourceUrl.startsWith("https://") && (
+              <a
+                href={post.resourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-w-0 items-center gap-3 rounded-xl border border-[#dce3ee] bg-[#f7f9fd] p-3 hover:border-[#26469b]"
+              >
+                <FeedIcon name="globe" className="h-6 w-6 shrink-0 text-[#26469b]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-[#26469b]">
+                    Open learning resource
+                  </span>
+                  <span className="block break-all text-xs text-[#68758c]">
+                    {post.resourceUrl}
+                  </span>
+                </span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
+        </div>
+      )}
+
+      {isQuestion && post.isOwner && !editing && !confirmDelete && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy || resolutionBusy}
+            onClick={() => changeResolution(
+              post.questionStatus === "resolved" ? "open" : "resolved"
+            )}
+            className={secondaryButton}
+          >
+            {resolutionBusy
+              ? "Saving..."
+              : post.questionStatus === "resolved"
+                ? "Reopen question"
+                : "Mark as resolved"}
+          </button>
+
+          {post.questionStatus === "open" && (
+            <span className="text-xs text-[#68758c]">
+              You can also accept an answer from the discussion.
+            </span>
+          )}
+        </div>
       )}
 
       {post.isOwner && !editing && confirmDelete && (
@@ -373,13 +631,30 @@ function PostCard({
         <CommunityPostInteractions
           key={`${post.postId}:${post.editedAt || ""}:${post.visibility}`}
           postId={post.postId}
+          isQuestion={isQuestion}
+          acceptedAnswerId={isQuestion ? post.acceptedAnswerId : null}
+          canAcceptAnswer={isQuestion && post.isOwner && !confirmDelete}
+          resolutionBusy={resolutionBusy || busy || confirmDelete}
+          onAcceptAnswer={commentId =>
+            changeResolution("resolved", commentId)
+          }
+          onAcceptedAnswerDeleted={onChanged}
         />
       )}
     </article>
   );
 }
 
-export function CommunityPostFeed({ revision }) {
+export function CommunityPostFeed({
+  revision,
+  educationalEnabled = false,
+  postType = null
+}) {
+  const heading =
+    postType === "question" ? "Community questions" :
+    postType === "resource" ? "Learning resources" :
+    postType === "text" ? "Community posts" :
+    educationalEnabled ? "Community learning" : "Community posts";
   const [posts, setPosts] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -408,6 +683,10 @@ export function CommunityPostFeed({ revision }) {
       limit: "10"
     });
 
+    if (educationalEnabled && postType) {
+      params.set("postType", postType);
+    }
+
     if (nextCursor) {
       params.set(
         "beforeCreatedAt",
@@ -420,7 +699,7 @@ export function CommunityPostFeed({ revision }) {
     try {
       const data = await request(`?${params}`, {
         signal: controller.signal
-      });
+      }, educationalEnabled);
 
       if (controller.signal.aborted) return;
 
@@ -448,7 +727,7 @@ export function CommunityPostFeed({ revision }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [educationalEnabled, postType]);
 
   useEffect(() => {
     const timer = setTimeout(() => load(), 0);
@@ -465,13 +744,13 @@ export function CommunityPostFeed({ revision }) {
 
   return (
     <section
-      aria-label="Community posts"
+      aria-label={heading}
       aria-busy={loading}
       className="min-w-0 space-y-4"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-extrabold text-[#17233d]">
-          Community posts
+          {heading}
         </h2>
 
         <button
@@ -488,6 +767,7 @@ export function CommunityPostFeed({ revision }) {
         <PostCard
           key={post.postId}
           post={post}
+          educationalEnabled={educationalEnabled}
           editing={editingId === post.postId}
           onEdit={() => setEditingId(post.postId)}
           onCancelEdit={() => setEditingId(null)}
@@ -497,7 +777,7 @@ export function CommunityPostFeed({ revision }) {
 
       {loading && (
         <p role="status" className="panel p-5 text-sm text-[#68758c]">
-          Loading Community posts...
+          Loading {heading.toLowerCase()}...
         </p>
       )}
 
@@ -520,7 +800,7 @@ export function CommunityPostFeed({ revision }) {
       {!loading && !error && posts.length === 0 && (
         <div className="panel p-6 text-center">
           <p className="text-sm font-bold text-[#17233d]">
-            No Community posts yet
+            No {heading.toLowerCase()} yet
           </p>
 
           <p className="mt-2 text-sm text-[#68758c]">
@@ -535,7 +815,7 @@ export function CommunityPostFeed({ revision }) {
           onClick={() => load(cursor)}
           className={`${secondaryButton} w-full`}
         >
-          Load more posts
+          Load more
         </button>
       )}
     </section>

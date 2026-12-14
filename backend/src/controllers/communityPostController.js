@@ -2,7 +2,10 @@
 
 const {
   createCommunityPostService,
-  validId
+  validId,
+  validateEducationalPost,
+  validateEducationalPagination,
+  validateResolution
 } = require("../services/communityPostService");
 
 const VISIBILITIES = new Set([
@@ -103,11 +106,153 @@ function mapFeed(result, actorId) {
   };
 }
 
+
+function mapResolution(result) {
+  if (
+    !result ||
+    !["open", "resolved"].includes(result.questionStatus)
+  ) {
+    throw new Error("Invalid database resolution.");
+  }
+
+  const acceptedAnswerId =
+    result.acceptedAnswerId === null
+      ? null
+      : validId(result.acceptedAnswerId);
+
+  const resolvedAt =
+    result.resolvedAt === null
+      ? null
+      : timestamp(result.resolvedAt);
+
+  if (
+    (
+      result.questionStatus === "open" &&
+      (
+        acceptedAnswerId !== null ||
+        resolvedAt !== null
+      )
+    ) ||
+    (
+      result.questionStatus === "resolved" &&
+      resolvedAt === null
+    )
+  ) {
+    throw new Error("Invalid question state.");
+  }
+
+  return {
+    questionStatus: result.questionStatus,
+    acceptedAnswerId,
+    resolvedAt
+  };
+}
+
+function mapEducationalPost(post, actorId) {
+  if (
+    !post ||
+    !["text", "question", "resource"].includes(post.postType)
+  ) {
+    throw new Error("Invalid educational post.");
+  }
+
+  let fields;
+
+  try {
+    fields = validateEducationalPost({
+      postType: post.postType,
+      content: post.content,
+      visibility: post.visibility,
+      title: post.title,
+      subject: post.subject,
+      resourceUrl: post.resourceUrl
+    });
+  } catch {
+    throw new Error("Invalid database educational fields.");
+  }
+
+  const base = mapPost(
+    { ...post, postType: "text" },
+    actorId
+  );
+
+  let resolution = {
+    questionStatus: null,
+    acceptedAnswerId: null,
+    resolvedAt: null
+  };
+
+  if (post.postType === "question") {
+    resolution = mapResolution(post);
+  } else if (
+    post.questionStatus !== null ||
+    post.acceptedAnswerId !== null ||
+    post.resolvedAt !== null
+  ) {
+    throw new Error("Unexpected question fields.");
+  }
+
+  return {
+    ...base,
+    postType: fields.postType,
+    title: fields.title,
+    subject: fields.subject,
+    resourceUrl: fields.resourceUrl,
+    ...resolution
+  };
+}
+
+function mapEducationalFeed(result, actorId, page) {
+  if (
+    !result ||
+    !Array.isArray(result.posts) ||
+    result.posts.length > page.limit
+  ) {
+    throw new Error("Invalid educational feed.");
+  }
+
+  const posts = result.posts.map(
+    post => mapEducationalPost(post, actorId)
+  );
+
+  if (
+    posts.some(post =>
+      (
+        page.postType !== null &&
+        post.postType !== page.postType
+      ) ||
+      (
+        page.authorId !== null &&
+        post.authorId !== page.authorId
+      )
+    )
+  ) {
+    throw new Error("Unexpected educational feed content.");
+  }
+
+  const base = mapFeed({
+    posts: posts.map(post => ({
+      ...post,
+      postType: "text"
+    })),
+    hasMore: result.hasMore,
+    nextCursor: result.nextCursor
+  }, actorId);
+
+  return {
+    ...base,
+    posts
+  };
+}
+
 function createCommunityPostController({
   service,
   enabled = () =>
     process.env.STUDENT_COMMUNITY_ENABLED === "true" &&
-    process.env.COMMUNITY_POSTS_ENABLED === "true"
+    process.env.COMMUNITY_POSTS_ENABLED === "true",
+  educationalEnabled = () =>
+    process.env.COMMUNITY_EDUCATIONAL_CONTENT_ENABLED === "true" &&
+    process.env.COMMUNITY_INTERACTIONS_ENABLED === "true"
 }) {
   // Bounded, per-process request protection.
   const limits = new Map();
@@ -146,11 +291,11 @@ function createCommunityPostController({
     return true;
   }
 
-  function handler(action, operation) {
+  function handler(action, operation, educational = false) {
     return async (req, res) => {
       res.set("Cache-Control", "private, no-store");
 
-      if (!enabled()) {
+      if (!enabled() || (educational && !educationalEnabled())) {
         return res.status(404).json({
           success: false,
           message: "Community posts unavailable."
@@ -196,6 +341,10 @@ function createCommunityPostController({
         return await operation(req, res, actorId);
 
       } catch (error) {
+        if (error.code === "P0404") {
+          return unavailable(res);
+        }
+
         if (error.code === "P0429") {
           res.set("Retry-After", "60");
 
@@ -301,6 +450,125 @@ function createCommunityPostController({
       });
     }),
 
+
+    listEducational: handler(
+      "read",
+      async (req, res, actor) => {
+        const page = validateEducationalPagination(req.query);
+
+        const result = await service.listEducational(
+          actor, req.query
+        );
+
+        return res.status(200).json({
+          success: true,
+          ...mapEducationalFeed(result, actor, page)
+        });
+      },
+      true
+    ),
+
+    createEducational: handler(
+      "write",
+      async (req, res, actor) => {
+        requireJson(req);
+
+        const input = validateEducationalPost(req.body);
+
+        const result = await service.createEducational(
+          actor, input
+        );
+
+        if (
+          !result ||
+          result.visibility !== input.visibility
+        ) {
+          throw new Error("Invalid creation response.");
+        }
+
+        return res.status(201).json({
+          success: true,
+          postId: validId(result.postId),
+          createdAt: timestamp(result.createdAt),
+          visibility: visibility(result.visibility)
+        });
+      },
+      true
+    ),
+
+    updateEducational: handler(
+      "write",
+      async (req, res, actor) => {
+        requireJson(req);
+
+        const id = validId(req.params.postId);
+        const input = validateEducationalPost(req.body);
+
+        const result = await service.updateEducational(
+          actor, id, input
+        );
+
+        if (result?.available === false) {
+          return unavailable(res);
+        }
+
+        if (
+          !result ||
+          result.available !== true ||
+          result.postId !== id ||
+          result.visibility !== input.visibility
+        ) {
+          throw new Error("Invalid update response.");
+        }
+
+        return res.status(200).json({
+          success: true,
+          postId: id,
+          editedAt: timestamp(result.editedAt),
+          visibility: visibility(result.visibility)
+        });
+      },
+      true
+    ),
+
+    setResolution: handler(
+      "write",
+      async (req, res, actor) => {
+        requireJson(req);
+
+        const id = validId(req.params.postId);
+        const input = validateResolution(req.body);
+
+        const result = await service.setResolution(
+          actor, id, input
+        );
+
+        if (
+          !result ||
+          result.postId !== id ||
+          result.questionStatus !== input.questionStatus
+        ) {
+          throw new Error("Invalid resolution response.");
+        }
+
+        const resolution = mapResolution(result);
+
+        if (
+          resolution.acceptedAnswerId !== null &&
+          resolution.acceptedAnswerId !== input.acceptedAnswerId
+        ) {
+          throw new Error("Unexpected accepted answer.");
+        }
+
+        return res.status(200).json({
+          success: true,
+          postId: id,
+          ...resolution
+        });
+      },
+      true
+    ),
+
     remove: handler("write", async (req, res, actor) => {
       if (
         req.body !== undefined &&
@@ -356,6 +624,15 @@ function getController() {
 module.exports = {
   createCommunityPostController,
   mapFeed,
+  mapEducationalFeed,
+  listEducationalPosts: (req, res) =>
+    getController().listEducational(req, res),
+  createEducationalPost: (req, res) =>
+    getController().createEducational(req, res),
+  updateEducationalPost: (req, res) =>
+    getController().updateEducational(req, res),
+  setQuestionResolution: (req, res) =>
+    getController().setResolution(req, res),
   listPosts: (req, res) =>
     getController().list(req, res),
   createPost: (req, res) =>

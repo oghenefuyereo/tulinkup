@@ -76,6 +76,22 @@ function setup(role, { missing = false, status = 200, emailVerifiedAt = null } =
         if (id.endsWith("/Icons")) return { Icon: () => null };
         if (id.endsWith("/StudentProfileAvatar") || id.endsWith("/StudentProfileForm")) return { __esModule: true, default: () => null };
         if (id.endsWith("/TutorProfileContent")) return { __esModule: true, default: () => "Tutor profile" };
+        if (id === "./StudentPresenceSettings") {
+          return {
+            __esModule: true,
+            default: () => null,
+            StudentPresenceSettings: () => null
+          };
+        }
+
+        if (id === "./StudentCommunitySettings") {
+          return {
+            __esModule: true,
+            default: () => null,
+            StudentCommunitySettings: () => null
+          };
+        }
+
         throw new Error("Unexpected dependency " + id);
       },
     });

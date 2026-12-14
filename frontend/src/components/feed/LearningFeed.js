@@ -19,6 +19,8 @@ const filters = [
   "Tutors",
   "Classes",
   "Posts",
+  "Questions",
+  "Resources",
   "Videos",
 ];
 
@@ -121,6 +123,15 @@ export function LearningFeed({
   const postsEnabled =
     process.env.NEXT_PUBLIC_COMMUNITY_POSTS_ENABLED === "true";
 
+  const educationalEnabled =
+    postsEnabled &&
+    process.env.NEXT_PUBLIC_COMMUNITY_INTERACTIONS_ENABLED === "true" &&
+    process.env.NEXT_PUBLIC_COMMUNITY_EDUCATIONAL_CONTENT_ENABLED === "true";
+
+  const availableFilters = filters.filter(filter =>
+    educationalEnabled || !["Questions", "Resources"].includes(filter)
+  );
+
   const canUsePosts =
     postsEnabled &&
     !authLoading &&
@@ -129,7 +140,7 @@ export function LearningFeed({
 
   const showPosts =
     canUsePosts &&
-    ["For you", "Posts"].includes(activeFilter);
+    ["For you", "Posts", "Questions", "Resources"].includes(activeFilter);
 
   const showTutors =
     activeFilter === "For you" ||
@@ -149,6 +160,12 @@ export function LearningFeed({
       canUsePosts &&
       feature.title === "Educational posts"
     ) return false;
+    if (
+      canUsePosts &&
+      educationalEnabled &&
+      ["Student questions", "Learning resources"].includes(feature.title)
+    ) return false;
+
     if (activeFilter === "Videos") {
       return feature.title === "Learning videos";
     }
@@ -178,9 +195,13 @@ export function LearningFeed({
         {canUsePosts ? (
           <CommunityPostComposer
             key={String(accountId)}
-            onCreated={() => {
+            educationalEnabled={educationalEnabled}
+            onCreated={type => {
               setPostRevision(value => value + 1);
-              setActiveFilter("Posts");
+              setActiveFilter(
+                type === "question" ? "Questions" :
+                type === "resource" ? "Resources" : "Posts"
+              );
             }}
           />
         ) : (
@@ -198,6 +219,7 @@ export function LearningFeed({
 
         )}
 
+        {!canUsePosts && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7eaf1] pt-4">
           {[
             ["book", "Post"],
@@ -218,9 +240,13 @@ export function LearningFeed({
           ))}
         </div>
 
+        )}
+
         <p className="mt-4 text-xs font-medium text-[#68758c]">
           {canUsePosts
-            ? "Text posts are available. Video, questions and resources are coming soon."
+            ? educationalEnabled
+              ? "Share posts, ask questions and recommend learning resources. Video is coming soon."
+              : "Text posts are available. Video, questions and resources are coming soon."
             : postsEnabled
               ? "Community posting is available to eligible students."
               : "Community posting is coming soon."}
@@ -233,7 +259,7 @@ export function LearningFeed({
         aria-label="Filter learning feed"
         className="flex flex-wrap gap-2 max-lg:flex-nowrap max-lg:max-w-full max-lg:overflow-x-auto max-lg:[&>button]:shrink-0 max-lg:[&>button]:whitespace-nowrap"
       >
-        {filters.map((filter) => (
+        {availableFilters.map((filter) => (
           <button
             key={filter}
             type="button"
@@ -323,9 +349,19 @@ export function LearningFeed({
 
       {showPosts && (
         <CommunityPostFeed
-          key={String(accountId)}
+          key={`${accountId}:${activeFilter}`}
           revision={postRevision}
+          educationalEnabled={educationalEnabled}
+          postType={
+            activeFilter === "Questions" ? "question" :
+            activeFilter === "Resources" ? "resource" :
+            activeFilter === "Posts" ? "text" : null
+          }
         />
+      )}
+
+      {!canUsePosts && ["Questions", "Resources"].includes(activeFilter) && (
+        <EmptyState message="Educational community content is available to eligible students." />
       )}
 
       {/* Upcoming educational community features. */}

@@ -172,13 +172,19 @@ function CommentCard({
   mutate,
   revision,
   busy,
-  isReply = false
+  isReply = false,
+  acceptedAnswerId = null,
+  canAcceptAnswer = false,
+  onAcceptAnswer
 }) {
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+
+  const isAccepted =
+    !isReply && acceptedAnswerId === comment.commentId;
 
   async function editComment(content) {
     await mutate(
@@ -232,7 +238,16 @@ function CommentCard({
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="rounded-2xl rounded-tl-md bg-[#f3f5f8] px-3.5 py-2.5">
+          <div className={`rounded-2xl rounded-tl-md px-3.5 py-2.5 ${
+            isAccepted
+              ? "border border-green-300 bg-green-50"
+              : "bg-[#f3f5f8]"
+          }`}>
+            {isAccepted && (
+              <p className="mb-2 text-xs font-bold text-green-700">
+                ✓ Accepted answer
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2">
               <p className="min-w-0 break-words text-sm font-semibold text-[#17233d]">
                 {comment.authorName}
@@ -269,6 +284,20 @@ function CommentCard({
               <RelativeTime value={comment.createdAt} />
               {comment.editedAt ? " · Edited" : ""}
             </span>
+
+            {!isReply && canAcceptAnswer && !isAccepted &&
+              !editing && !confirmDelete && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onAcceptAnswer(comment.commentId)}
+                  className="py-1 font-semibold text-green-700 hover:underline disabled:opacity-50"
+                >
+                  {acceptedAnswerId
+                    ? "Change accepted answer"
+                    : "Accept answer"}
+                </button>
+            )}
 
             {!isReply && !editing && (
               <button
@@ -367,7 +396,10 @@ function CommentList({
   parentCommentId = null,
   mutate,
   revision,
-  busy
+  busy,
+  acceptedAnswerId = null,
+  canAcceptAnswer = false,
+  onAcceptAnswer
 }) {
   const [comments, setComments] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -465,6 +497,9 @@ function CommentList({
           revision={revision}
           busy={busy || loading}
           isReply={parentCommentId !== null}
+          acceptedAnswerId={acceptedAnswerId}
+          canAcceptAnswer={canAcceptAnswer && parentCommentId === null}
+          onAcceptAnswer={onAcceptAnswer}
         />
       ))}
 
@@ -506,7 +541,13 @@ function CommentList({
 }
 
 export default function CommunityPostInteractions({
-  postId
+  postId,
+  isQuestion = false,
+  acceptedAnswerId = null,
+  canAcceptAnswer = false,
+  resolutionBusy = false,
+  onAcceptAnswer,
+  onAcceptedAnswerDeleted
 }) {
   const [summary, setSummary] = useState(null);
   const [showReactions, setShowReactions] = useState(false);
@@ -558,6 +599,15 @@ export default function CommunityPostInteractions({
 
       if (path.startsWith("comments")) {
         setRevision(value => value + 1);
+      }
+
+      if (
+        isQuestion &&
+        acceptedAnswerId &&
+        path === `comments/${acceptedAnswerId}` &&
+        options.method === "DELETE"
+      ) {
+        onAcceptedAnswerDeleted?.();
       }
 
       return data;
@@ -761,7 +811,10 @@ export default function CommunityPostInteractions({
             postId={postId}
             mutate={mutate}
             revision={revision}
-            busy={busy}
+            busy={busy || resolutionBusy}
+            acceptedAnswerId={acceptedAnswerId}
+            canAcceptAnswer={canAcceptAnswer}
+            onAcceptAnswer={onAcceptAnswer}
           />
 
           <div className="flex items-start gap-2">
