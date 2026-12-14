@@ -57,35 +57,6 @@ const programs = [
 ];
 
 
-// Explain the institution-controlled application process.
-const applicationSteps = [
-  {
-    title: "Verify your school email",
-    description:
-      "Confirm your affiliation with your college or university.",
-  },
-  {
-    title: "Choose a completed course",
-    description:
-      "Apply to tutor a course you have successfully completed.",
-  },
-  {
-    title: "Meet academic requirements",
-    description:
-      "Your institution determines the required grades, qualifications and eligibility.",
-  },
-  {
-    title: "Institutional review",
-    description:
-      "Your institution reviews your application and available tutoring positions.",
-  },
-  {
-    title: "Approval or waitlist",
-    description:
-      "Qualified applicants may be waitlisted when all tutoring positions are filled.",
-  },
-];
-
 // Display a reusable section heading.
 function SectionHeading({ title, description }) {
   return (
@@ -147,12 +118,14 @@ function ProgramCard({ program, manageVolunteer = false }) {
             </button>
           )
         ) : (
-          <a
-            href="#applications"
-            className="flex w-full justify-center rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white"
+          <button
+            type="button"
+            disabled
+            title="Institution-sponsored applications are coming soon"
+            className="flex w-full justify-center rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {program.action}
-          </a>
+          </button>
         )}
       </div>
     </article>
@@ -518,38 +491,6 @@ export default function CampusContent() {
         </div>
       </section>
 
-
-      {/* Tutor application process */}
-      <section
-        id="applications"
-        className="panel scroll-mt-40 p-5"
-      >
-        <SectionHeading
-          title="Become an institution-sponsored peer tutor"
-          description="Successfully completed a course? Help other students succeed."
-        />
-
-        <ol className="space-y-4">
-          {applicationSteps.map((step, index) => (
-            <li key={step.title} className="flex items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#edf1fa] text-sm font-extrabold text-[#26469b]">
-                {index + 1}
-              </span>
-
-              <div>
-                <h3 className="text-sm font-extrabold text-[#173472]">
-                  {step.title}
-                </h3>
-
-                <p className="mt-1 text-sm leading-6 text-[#68758c]">
-                  {step.description}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-
-      </section>
 
       {/* Institutional partnership information */}
       <section
