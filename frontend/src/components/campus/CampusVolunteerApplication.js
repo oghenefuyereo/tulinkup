@@ -5,6 +5,8 @@ import Link from "next/link";
 import CampusVolunteerSchedule from "./CampusVolunteerSchedule";
 import { useAuth } from "@/context/AuthContext";
 
+import CampusVolunteerActivity from "./CampusVolunteerActivity";
+
 const API = "/api/profile/campus";
 
 const fieldClass =
@@ -243,6 +245,10 @@ function VolunteerForm({ summary = false }) {
         >
           {notice}
         </p>
+      )}
+
+      {!summary && !loading && applications.length > 0 && (
+        <CampusVolunteerActivity />
       )}
 
       {applications.length > 0 && (

@@ -5,6 +5,12 @@ const { WebhookReceiver } = require("livekit-server-sdk");
 const pool = require("../config/db");
 
 const {
+  campusAttendanceEnabled,
+  recordVerifiedCampusAttendance
+} = require("../services/campusVolunteerAttendanceService");
+
+
+const {
   campusRoomNamespace,
   createCampusClassroomLifecycle
 } = require("../services/campusClassroomLifecycle");
@@ -55,9 +61,18 @@ function createLiveKitWebhookRouter(
       event.room.name.startsWith("campus-volunteer-")
     ) {
       try {
-        await createCampusClassroomLifecycle({
-          database
-        }).guardVerifiedEvent(event);
+        const authorizedJoin =
+          await createCampusClassroomLifecycle({
+            database
+          }).guardVerifiedEvent(event);
+
+        if (campusAttendanceEnabled()) {
+          await recordVerifiedCampusAttendance(
+            database,
+            event,
+            { authorizedJoin: authorizedJoin === true }
+          );
+        }
 
         return res.sendStatus(204);
       } catch {

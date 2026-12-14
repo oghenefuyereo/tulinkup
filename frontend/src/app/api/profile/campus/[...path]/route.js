@@ -77,6 +77,7 @@ function allowedPath(method, path) {
       endpoint === "volunteer-schedule" ||
       endpoint === "volunteer-booking-slots" ||
       endpoint === "volunteer-bookings" ||
+      endpoint === "volunteer-activity" ||
       /^institutions\/[1-9][0-9]{0,18}$/.test(endpoint)
     ) {
       return endpoint;
@@ -193,7 +194,7 @@ async function forward(request, context, method) {
 
     if (
       method === "GET" &&
-      ["volunteer-booking-slots", "volunteer-bookings"].includes(endpoint)
+      ["volunteer-booking-slots", "volunteer-bookings", "volunteer-activity"].includes(endpoint)
     ) {
       const params = new URL(request.url).searchParams;
 

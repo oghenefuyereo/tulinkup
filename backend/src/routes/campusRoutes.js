@@ -92,6 +92,16 @@ function requireClassroomEnabled(req, res, next) {
   next();
 }
 
+const {
+  campusAttendanceEnabled,
+  createCampusVolunteerActivityService
+} = require("../services/campusVolunteerAttendanceService");
+
+const volunteerActivity =
+  createCampusVolunteerActivityService({
+    database: pool
+  });
+
 function requireVolunteerEnabled(req, res, next) {
   if (process.env.CAMPUS_VOLUNTEER_ENABLED !== "true") {
     return res.status(503).json({
@@ -271,6 +281,21 @@ router.post(
     req.params.action,
     req.body
   ))
+);
+
+router.get(
+  "/volunteer-activity",
+  requireVolunteerEnabled,
+  handle(req => {
+    if (!campusAttendanceEnabled()) {
+      return { enabled: false };
+    }
+
+    return volunteerActivity.getActivity(
+      req.user.userId,
+      req.query
+    );
+  })
 );
 
 router.get(

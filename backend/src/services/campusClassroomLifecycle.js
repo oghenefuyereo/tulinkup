@@ -207,7 +207,7 @@ function createCampusClassroomLifecycle({
       }
     }
 
-    if (allowed) return;
+    if (allowed) return true;
 
     // Remove unauthorized or outdated connections.
     const service = roomService();
