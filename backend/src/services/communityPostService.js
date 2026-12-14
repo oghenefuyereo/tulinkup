@@ -1,0 +1,244 @@
+"use strict";
+
+const MAX_ID = 9223372036854775807n;
+
+const VISIBILITIES = new Set([
+  "community",
+  "followers",
+  "only_me"
+]);
+
+function validId(value) {
+  if (
+    !["string", "number"].includes(typeof value) ||
+    (typeof value === "number" &&
+      !Number.isSafeInteger(value))
+  ) {
+    throw new TypeError("Invalid identifier.");
+  }
+
+  const id = String(value);
+
+  if (
+    !/^[1-9][0-9]{0,18}$/.test(id) ||
+    BigInt(id) > MAX_ID
+  ) {
+    throw new TypeError("Invalid identifier.");
+  }
+
+  return id;
+}
+
+function validatePost(input) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    Array.isArray(input) ||
+    Object.keys(input).some(
+      key => !["content", "visibility"].includes(key)
+    )
+  ) {
+    throw new TypeError("Invalid post.");
+  }
+
+  if (typeof input.content !== "string") {
+    throw new TypeError("Post content is required.");
+  }
+
+  const content = input.content.trim();
+
+  if (
+    !content ||
+    Array.from(content).length > 5000 ||
+    content.includes("\u0000")
+  ) {
+    throw new TypeError("Invalid post content.");
+  }
+
+  if (!VISIBILITIES.has(input.visibility)) {
+    throw new TypeError("Invalid post visibility.");
+  }
+
+  return {
+    content,
+    visibility: input.visibility
+  };
+}
+
+function validatePagination(input = {}) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    Array.isArray(input) ||
+    Object.keys(input).some(
+      key => ![
+        "limit",
+        "beforeCreatedAt",
+        "beforeId",
+        "authorId"
+      ].includes(key)
+    )
+  ) {
+    throw new TypeError("Invalid feed parameters.");
+  }
+
+  const rawLimit = input.limit ?? "20";
+
+  if (
+    !["string", "number"].includes(typeof rawLimit) ||
+    !/^(?:[1-9]|1[0-9]|20)$/.test(String(rawLimit))
+  ) {
+    throw new TypeError("Invalid page size.");
+  }
+
+  const limit = Number(rawLimit);
+
+  const beforeCreatedAt =
+    input.beforeCreatedAt ?? null;
+
+  const beforeId =
+    input.beforeId == null
+      ? null
+      : validId(input.beforeId);
+
+  const authorId =
+    input.authorId == null
+      ? null
+      : validId(input.authorId);
+
+  if (
+    (beforeCreatedAt === null) !==
+    (beforeId === null)
+  ) {
+    throw new TypeError("Incomplete feed cursor.");
+  }
+
+  if (
+    beforeCreatedAt !== null &&
+    (
+      typeof beforeCreatedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(
+        beforeCreatedAt
+      ) ||
+      !Number.isFinite(Date.parse(beforeCreatedAt))
+    )
+  ) {
+    throw new TypeError("Invalid feed cursor.");
+  }
+
+  return {
+    limit,
+    beforeCreatedAt,
+    beforeId,
+    authorId
+  };
+}
+
+function createCommunityPostService({ database }) {
+  if (!database || typeof database.query !== "function") {
+    throw new TypeError("Database is required.");
+  }
+
+  async function execute(sql, parameters) {
+    const response = await database.query(
+      sql,
+      parameters
+    );
+
+    const result = response.rows?.[0]?.result;
+
+    if (
+      !result ||
+      typeof result !== "object" ||
+      Array.isArray(result)
+    ) {
+      throw new Error("Invalid database response.");
+    }
+
+    return result;
+  }
+
+  async function create(actorId, input) {
+    const actor = validId(actorId);
+    const post = validatePost(input);
+
+    return execute(
+      `SELECT public.community_posts_create(
+        $1::bigint,
+        $2::text,
+        $3::text
+      ) AS result`,
+      [actor, post.content, post.visibility]
+    );
+  }
+
+  async function list(actorId, input = {}) {
+    const actor = validId(actorId);
+    const page = validatePagination(input);
+
+    return execute(
+      `SELECT public.community_posts_list(
+        $1::bigint,
+        $2::integer,
+        $3::timestamptz,
+        $4::bigint,
+        $5::bigint
+      ) AS result`,
+      [
+        actor,
+        page.limit,
+        page.beforeCreatedAt,
+        page.beforeId,
+        page.authorId
+      ]
+    );
+  }
+
+  async function update(actorId, postId, input) {
+    const actor = validId(actorId);
+    const id = validId(postId);
+    const post = validatePost(input);
+
+    return execute(
+      `SELECT public.community_posts_update(
+        $1::bigint,
+        $2::bigint,
+        $3::text,
+        $4::text
+      ) AS result`,
+      [
+        actor,
+        id,
+        post.content,
+        post.visibility
+      ]
+    );
+  }
+
+  async function remove(actorId, postId) {
+    const actor = validId(actorId);
+    const id = validId(postId);
+
+    return execute(
+      `SELECT public.community_posts_delete(
+        $1::bigint,
+        $2::bigint
+      ) AS result`,
+      [actor, id]
+    );
+  }
+
+  return {
+    create,
+    list,
+    update,
+    remove
+  };
+}
+
+module.exports = {
+  createCommunityPostService,
+  validId,
+  validatePost,
+  validatePagination
+};

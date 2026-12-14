@@ -3,6 +3,11 @@
 import { UserAvatar } from "@/components/UserAvatar";
 
 import { useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import {
+  CommunityPostComposer,
+  CommunityPostFeed
+} from "./CommunityPosts";
 import Link from "next/link";
 import { Icon } from "../Icons";
 import { TutorCard } from "../TutorCard";
@@ -108,6 +113,23 @@ export function LearningFeed({
   classesError = false,
 }) {
   const [activeFilter, setActiveFilter] = useState("For you");
+  const [postRevision, setPostRevision] = useState(0);
+  const { user, loading: authLoading } = useAuth();
+
+  const accountId = user?.userId ?? user?.id;
+
+  const postsEnabled =
+    process.env.NEXT_PUBLIC_COMMUNITY_POSTS_ENABLED === "true";
+
+  const canUsePosts =
+    postsEnabled &&
+    !authLoading &&
+    user?.role === "student" &&
+    Boolean(accountId);
+
+  const showPosts =
+    canUsePosts &&
+    ["For you", "Posts"].includes(activeFilter);
 
   const showTutors =
     activeFilter === "For you" ||
@@ -123,6 +145,10 @@ export function LearningFeed({
     activeFilter === "Videos";
 
   const visibleFeatures = communityFeatures.filter((feature) => {
+    if (
+      canUsePosts &&
+      feature.title === "Educational posts"
+    ) return false;
     if (activeFilter === "Videos") {
       return feature.title === "Learning videos";
     }
@@ -149,6 +175,15 @@ export function LearningFeed({
           Learn. Practice. Build. Connect. Grow.
         </p>
 
+        {canUsePosts ? (
+          <CommunityPostComposer
+            key={String(accountId)}
+            onCreated={() => {
+              setPostRevision(value => value + 1);
+              setActiveFilter("Posts");
+            }}
+          />
+        ) : (
         <div className="mt-5 flex items-center gap-3">
           <UserAvatar size={44} />
 
@@ -160,6 +195,8 @@ export function LearningFeed({
             Share something educational...
           </button>
         </div>
+
+        )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7eaf1] pt-4">
           {[
@@ -182,7 +219,11 @@ export function LearningFeed({
         </div>
 
         <p className="mt-4 text-xs font-medium text-[#68758c]">
-          Community posting is coming soon.
+          {canUsePosts
+            ? "Text posts are available. Video, questions and resources are coming soon."
+            : postsEnabled
+              ? "Community posting is available to eligible students."
+              : "Community posting is coming soon."}
         </p>
       </div>
 
@@ -280,8 +321,16 @@ export function LearningFeed({
         </section>
       )}
 
+      {showPosts && (
+        <CommunityPostFeed
+          key={String(accountId)}
+          revision={postRevision}
+        />
+      )}
+
       {/* Upcoming educational community features. */}
-      {showCommunity && (
+      {showCommunity &&
+        !(canUsePosts && activeFilter === "Posts") && (
         <section className="panel p-5">
           <SectionHeading
             title="Learning community"
