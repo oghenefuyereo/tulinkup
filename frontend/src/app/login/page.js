@@ -12,11 +12,6 @@ export const metadata = {
 export default function LoginPage() {
   // Display the authentication form in login mode.
   return (
-    <>
-      <AuthForm mode="login" />
-      <div className="mx-auto max-w-md px-4 pb-8 text-center text-sm">
-        <a className="text-blue-700 underline" href="/verify-email">Verify your email</a>
-      </div>
-    </>
+    <AuthForm mode="login" />
   );
 }
