@@ -7,6 +7,7 @@ export const MESSAGING_EVENTS = Object.freeze({
   MESSAGES_READ: "messaging:messages-read",
   UNREAD_UPDATED: "messaging:unread-updated",
   TYPING_STATUS: "messaging:typing-status",
+  STUDENT_PRESENCE: "student-presence:snapshot",
 });
 
 const TYPING_UPDATE_EVENT = "messaging:typing-update";
@@ -341,6 +342,37 @@ export function createRealtimeClient({
     return true;
   }
 
+  function subscribeStudentPresence(
+    conversationId,
+    onAck = () => {}
+  ) {
+    if (
+      stopped ||
+      !ready ||
+      !socket?.connected ||
+      (
+        conversationId !== null &&
+        (
+          typeof conversationId !== "string" ||
+          !/^[1-9][0-9]{0,18}$/.test(conversationId) ||
+          BigInt(conversationId) > 9223372036854775807n
+        )
+      )
+    ) {
+      return false;
+    }
+
+    socket.timeout(5000).emit(
+      "student-presence:subscribe",
+      { conversationId },
+      (error, response) => {
+        onAck(!error && response?.success === true);
+      }
+    );
+
+    return true;
+  }
+
   function stop() {
     stopped = true;
 
@@ -356,5 +388,6 @@ export function createRealtimeClient({
     connect,
     stop,
     sendTyping,
+    subscribeStudentPresence,
   };
 }

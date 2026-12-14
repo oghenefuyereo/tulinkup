@@ -70,6 +70,27 @@ export function RealtimeProvider({ children }) {
     [identity]
   );
 
+  const subscribeStudentPresence = useCallback(
+    (conversationId, onAck) => {
+      const current = clientRef.current;
+
+      if (
+        role !== "tutor" ||
+        !identity ||
+        !current ||
+        current.identity !== identity
+      ) {
+        return false;
+      }
+
+      return current.client.subscribeStudentPresence(
+        conversationId,
+        onAck
+      );
+    },
+    [identity, role]
+  );
+
   // Allow components to subscribe to approved events.
   const subscribe = useCallback((event, listener) => {
     if (
@@ -189,7 +210,8 @@ export function RealtimeProvider({ children }) {
     connected: status === "connected",
     subscribe,
     sendTyping,
-  }), [status, subscribe, sendTyping]);
+    subscribeStudentPresence,
+  }), [status, subscribe, sendTyping, subscribeStudentPresence]);
 
   return (
     <RealtimeContext.Provider value={value}>

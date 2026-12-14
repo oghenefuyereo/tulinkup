@@ -12,6 +12,10 @@ const {
 } = require("./services/liveKitPresenceService");
 
 const {
+  createLiveKitStudentPresenceService
+} = require("./services/liveKitStudentPresenceService");
+
+const {
   createTutorPresenceWorker
 } = require("./workers/tutorPresenceWorker");
 
@@ -88,7 +92,13 @@ const liveKitPresenceEnabled =
 const liveKitPresenceService = liveKitPresenceEnabled
   ? createLiveKitPresenceService({
       database: pool,
-      roomService: require("./config/livekit").roomService
+      roomService: require("./config/livekit").roomService,
+      studentRoomPresence:
+        process.env.STUDENT_PRESENCE_ENABLED === "true"
+          ? createLiveKitStudentPresenceService({
+              database: pool
+            })
+          : null
     })
   : null;
 

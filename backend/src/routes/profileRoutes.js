@@ -25,4 +25,21 @@ router.put("/student", protect, updateStudentProfile);
 
 
 // Export the router so it can be used in the main server.
+const {
+  getStudentPresencePreference,
+  updateStudentPresencePreference
+} = require("../controllers/studentPresencePreferenceController");
+
+router.get(
+  "/student/presence",
+  protect,
+  getStudentPresencePreference
+);
+
+router.put(
+  "/student/presence",
+  protect,
+  updateStudentPresencePreference
+);
+
 module.exports = router;

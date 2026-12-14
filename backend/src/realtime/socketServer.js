@@ -4,6 +4,10 @@ const {
   registerTypingEvents
 } = require("./typingEvents");
 
+const {
+  registerStudentPresenceEvents
+} = require("./studentPresenceEvents");
+
 
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
@@ -15,6 +19,10 @@ const {
 const {
   tutorPresenceService
 } = require("../services/tutorPresenceService");
+
+const {
+  studentPresenceService
+} = require("../services/studentPresenceService");
 const { emailVerificationRequired } = require("../middleware/authMiddleware");
 const {
   verifySocketTicket
@@ -63,7 +71,10 @@ function initializeSocketServer(
   frontendUrl,
   {
     publicPresenceEnabled =
-      process.env.PUBLIC_PRESENCE_ENABLED === "true"
+      process.env.PUBLIC_PRESENCE_ENABLED === "true",
+
+    studentPresenceEnabled =
+      process.env.STUDENT_PRESENCE_ENABLED === "true"
   } = {}
 ) {
   if (io) {
@@ -174,6 +185,13 @@ function initializeSocketServer(
   io.on("connection", async (socket) => {
     const { userId, role } = socket.data.user;
 
+    const presenceService =
+      role === "tutor"
+        ? tutorPresenceService
+        : role === "student" && studentPresenceEnabled
+          ? studentPresenceService
+          : null;
+
     let connections = activeConnections.get(userId);
 
     if (!connections) {
@@ -203,7 +221,7 @@ function initializeSocketServer(
       connections.delete(socket.id);
 
       if (presenceRegistered) {
-        tutorPresenceService.disconnectSocket(
+        presenceService.disconnectSocket(
           userId,
           socket.id,
           {
@@ -305,10 +323,17 @@ function initializeSocketServer(
       // Register authorized typing events.
       registerTypingEvents(io, socket);
 
-      // Register only authenticated tutor connections.
-      // Public eligibility is checked separately.
-      if (role === "tutor" && socket.connected) {
-        tutorPresenceService.connectSocket(
+      if (studentPresenceEnabled) {
+        registerStudentPresenceEvents(socket, {
+          database: pool,
+          presence: studentPresenceService
+        });
+      }
+
+      // Register presence only after authentication
+      // and account revalidation.
+      if (presenceService && socket.connected) {
+        presenceService.connectSocket(
           userId,
           socket.id
         );
@@ -341,6 +366,10 @@ function initializeSocketServer(
     console.log(
       "TuLinkUp public presence namespace initialized."
     );
+  }
+
+  if (studentPresenceEnabled) {
+    console.log("TuLinkUp private student presence initialized.");
   }
 
   console.log("TuLinkUp real-time server initialized.");

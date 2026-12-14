@@ -12,6 +12,9 @@ import {
   useRealtimeEvent,
 } from "@/context/RealtimeContext";
 
+import StudentPresenceIndicator from "./StudentPresenceIndicator";
+import { TutorPresenceBadge } from "@/components/TutorPresenceBadge";
+
 import {
   MESSAGING_EVENTS,
 } from "@/lib/realtimeClient";
@@ -715,6 +718,27 @@ export default function ConversationChat({
             {conversation.participant_name ||
               "TuLinkUp member"}
           </h2>
+
+          {connected &&
+            !restricted &&
+            !blockPending &&
+            !loading &&
+            !error &&
+            conversation.participant_id && (
+              conversation.participant_role === "student"
+                ? process.env.NEXT_PUBLIC_STUDENT_PRESENCE_ENABLED === "true" && (
+                    <StudentPresenceIndicator
+                      key={String(conversation.id)}
+                      conversationId={conversation.id}
+                    />
+                  )
+                : conversation.participant_role === "tutor" && (
+                    <TutorPresenceBadge
+                      tutorUserId={conversation.participant_id}
+                      variant="profile"
+                    />
+                  )
+            )}
 
           {connected &&
           !blockPending &&

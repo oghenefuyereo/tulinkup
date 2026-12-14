@@ -25,7 +25,8 @@ function validRoomName(value) {
 function createLiveKitPresenceService({
   database,
   roomService,
-  presence = tutorPresenceService
+  presence = tutorPresenceService,
+  studentRoomPresence = null
 }) {
   if (!database || !roomService) {
     throw new TypeError(
@@ -38,6 +39,7 @@ function createLiveKitPresenceService({
 
   function clearRoom(roomName) {
     presence.finishRoom(roomName);
+    studentRoomPresence?.clearRoom(roomName);
     trackedRooms.delete(roomName);
   }
 
@@ -128,9 +130,30 @@ function createLiveKitPresenceService({
         tutor.sid
       );
 
+    } else {
+      presence.finishRoom(roomName);
+    }
+
+    let studentCount = 0;
+
+    if (studentRoomPresence) {
+      try {
+        studentCount = await studentRoomPresence.reconcileRoom(
+          roomName,
+          participants
+        );
+      } catch {
+        // Student verification failure must not interrupt
+        // the independently verified tutor status.
+        studentRoomPresence.clearRoom(roomName);
+        console.warn("Student classroom presence verification failed.");
+      }
+    }
+
+    if (tutor || studentCount > 0) {
       trackedRooms.add(roomName);
     } else {
-      clearRoom(roomName);
+      trackedRooms.delete(roomName);
     }
   }
 

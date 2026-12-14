@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import StudentPresenceSettings from "./StudentPresenceSettings";
 
 const UPCOMING_SETTINGS = [
   {
@@ -134,6 +135,11 @@ export default function StudentAccountSettings({
               : "Your learning profile information and student profile picture are currently accessible through your own account."}
           </p>
         </div>
+
+        {role === "student" &&
+          process.env.NEXT_PUBLIC_STUDENT_PRESENCE_ENABLED === "true" && (
+            <StudentPresenceSettings />
+          )}
 
         <p className="mt-4 text-xs leading-5 text-[#68758c]">
           Additional profile visibility controls
