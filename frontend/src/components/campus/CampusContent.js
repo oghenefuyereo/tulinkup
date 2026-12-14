@@ -481,13 +481,13 @@ export default function CampusContent() {
             from your college or university.
           </p>
 
-          <CampusJoinLink className="mt-5 rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed" />
-
           <p className="mt-3 text-xs text-[#68758c]">
             {campusMembershipEnabled
               ? "Institution-approved tutor search is coming soon."
               : "Campus membership and tutor search are coming soon."}
           </p>
+
+          <CampusJoinLink className="mt-5 rounded-xl bg-[#26469b] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed" />
         </div>
       </section>
 
