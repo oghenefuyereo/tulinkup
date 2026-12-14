@@ -283,16 +283,204 @@ function validateLimit(value, fallback = 30) {
   return limit;
 }
 
-const conversationSelect = `
+
+function communityMessagingEnabled() {
+  return (
+    process.env.STUDENT_COMMUNITY_ENABLED === "true" &&
+    process.env.COMMUNITY_MESSAGING_ENABLED === "true"
+  );
+}
+
+function conversationSecondUserId(conversation) {
+  return conversation.conversation_type === "community"
+    ? conversation.community_peer_id
+    : conversation.tutor_id;
+}
+
+function conversationMembershipPredicate(id, role) {
+  return `(
+    (
+      c.conversation_type = 'tutoring'
+      AND (
+        (c.student_id = ${id} AND ${role} = 'student')
+        OR
+        (c.tutor_id = ${id} AND ${role} = 'tutor')
+      )
+    )
+    OR
+    (
+      ${communityMessagingEnabled() ? "TRUE" : "FALSE"}
+      AND c.conversation_type = 'community'
+      AND ${role} = 'student'
+      AND (
+        c.student_id = ${id}
+        OR c.community_peer_id = ${id}
+      )
+    )
+  )`;
+}
+
+async function lockCommunityFollowPair(client, conversation) {
+  const first = conversation.student_id;
+  const second = conversation.community_peer_id;
+
+  await client.query(
+    `SELECT pg_advisory_xact_lock(
+       hashtextextended($1::text, 0)
+     )`,
+    [`community-follow:${first}:${second}`]
+  );
+}
+
+async function assertConversationAccountsAvailable(
+  client,
+  conversation
+) {
+  if (conversation.conversation_type !== "community") {
+    return assertMessagingAccountsAvailable(
+      client,
+      conversation.student_id,
+      conversation.tutor_id
+    );
+  }
+
+  if (!communityMessagingEnabled()) {
+    throw new MessagingError(
+      403,
+      "Community messaging is unavailable."
+    );
+  }
+
+  await lockCommunityFollowPair(client, conversation);
+
+  const result = await client.query(
+    `SELECT public.community_can_message(
+       $1::bigint, $2::bigint
+     ) AS allowed`,
+    [
+      conversation.student_id,
+      conversation.community_peer_id
+    ]
+  );
+
+  if (result.rows[0]?.allowed !== true) {
+    throw new MessagingError(
+      403,
+      "Community messaging requires an accepted follow."
+    );
+  }
+}
+
+async function createCommunityConversation(user, otherUserId) {
+  if (!communityMessagingEnabled()) {
+    throw new MessagingError(
+      403,
+      "Community messaging is unavailable."
+    );
+  }
+
+  if (!user || user.role !== "student") {
+    throw new MessagingError(
+      403,
+      "Community messaging is available to learners."
+    );
+  }
+
+  const actorId = validateId(user.userId, "user ID");
+  const peerId = validateId(otherUserId, "learner ID");
+
+  if (actorId === peerId) {
+    throw new MessagingError(
+      400,
+      "You cannot message yourself."
+    );
+  }
+
+  let result;
+
+  try {
+    const response = await pool.query(
+      `SELECT public.community_create_conversation(
+         $1::bigint, $2::bigint
+       ) AS result`,
+      [actorId, peerId]
+    );
+
+    result = response.rows[0]?.result;
+  } catch (error) {
+    if (error.code === "42501") {
+      throw new MessagingError(
+        403,
+        "Community messaging requires an accepted follow."
+      );
+    }
+
+    if (error.code === "22023") {
+      throw new MessagingError(
+        400,
+        "Invalid Community conversation."
+      );
+    }
+
+    throw error;
+  }
+
+  if (!result || !result.conversationId) {
+    throw new Error(
+      "Unable to resolve Community conversation."
+    );
+  }
+
+  const [firstId, secondId] = [actorId, peerId].sort(
+    (a, b) => BigInt(a) < BigInt(b) ? -1 : 1
+  );
+
+  const conversation = {
+    id: validateId(result.conversationId, "conversation ID"),
+    student_id: firstId,
+    tutor_id: null,
+    community_peer_id: secondId,
+    conversation_type: "community"
+  };
+
+  if (result.created === true) {
+    try {
+      notifyConversationUpdated({
+        studentId: firstId,
+        tutorId: secondId,
+        conversationId: conversation.id
+      });
+    } catch {
+      console.warn(
+        "Community conversation notification unavailable."
+      );
+    }
+  }
+
+  return {
+    conversation,
+    created: result.created === true
+  };
+}
+
+function conversationSelect() {
+return `
   SELECT
     c.id,
     c.student_id,
     c.tutor_id,
+    c.community_peer_id,
+    c.conversation_type,
     c.created_at,
     c.updated_at,
     cp.last_read_message_id,
 
     CASE
+      WHEN c.conversation_type = 'community'
+      THEN CASE WHEN public.community_can_message(
+        c.student_id, c.community_peer_id
+      ) THEN other_participant.last_read_message_id
+        ELSE NULL END
       WHEN student.account_status = 'active'
         AND tutor.account_status = 'active'
         AND student.role = 'student'
@@ -308,9 +496,9 @@ const conversationSelect = `
           FROM public.user_blocks ub
           WHERE
             (ub.blocker_id = c.student_id
-             AND ub.blocked_id = c.tutor_id)
+             AND ub.blocked_id = COALESCE(c.tutor_id, c.community_peer_id))
             OR
-            (ub.blocker_id = c.tutor_id
+            (ub.blocker_id = COALESCE(c.tutor_id, c.community_peer_id)
              AND ub.blocked_id = c.student_id)
         )
       THEN other_participant.last_read_message_id
@@ -322,6 +510,7 @@ const conversationSelect = `
 
     COALESCE(
       NULLIF(tp.display_name, ''),
+      NULLIF(sp.display_name, ''),
       other_user.full_name
     ) AS participant_name,
 
@@ -347,9 +536,9 @@ const conversationSelect = `
       FROM public.user_blocks ub
       WHERE
         (ub.blocker_id = c.student_id
-         AND ub.blocked_id = c.tutor_id)
+         AND ub.blocked_id = COALESCE(c.tutor_id, c.community_peer_id))
         OR
-        (ub.blocker_id = c.tutor_id
+        (ub.blocker_id = COALESCE(c.tutor_id, c.community_peer_id)
          AND ub.blocked_id = c.student_id)
     ) AS is_blocked,
 
@@ -360,7 +549,11 @@ const conversationSelect = `
       AND own_block.blocked_id = other_user.id
     ) AS blocked_by_me,
 
-    (
+    CASE WHEN c.conversation_type = 'community'
+      THEN public.community_can_message(
+        c.student_id, c.community_peer_id
+      )
+      ELSE (
       other_user.account_status = 'active'
       AND student.account_status = 'active'
       AND tutor.account_status = 'active'
@@ -372,7 +565,7 @@ const conversationSelect = `
         WHERE approved.user_id = c.tutor_id
         AND approved.approval_status = 'approved'
       )
-    ) AS accounts_available
+    ) END AS accounts_available
 
   FROM public.conversations c
 
@@ -384,11 +577,11 @@ const conversationSelect = `
     ON student.id = c.student_id
 
   JOIN public.users tutor
-    ON tutor.id = c.tutor_id
+    ON tutor.id = COALESCE(c.tutor_id, c.community_peer_id)
 
   JOIN public.users other_user
     ON other_user.id = CASE
-      WHEN c.student_id = $1 THEN c.tutor_id
+      WHEN c.student_id = $1 THEN COALESCE(c.tutor_id, c.community_peer_id)
       ELSE c.student_id
     END
 
@@ -400,6 +593,10 @@ const conversationSelect = `
     ON tp.user_id = other_user.id
     AND other_user.role = 'tutor'
 
+  LEFT JOIN public.student_profiles sp
+    ON sp.user_id = other_user.id
+    AND c.conversation_type = 'community'
+
   LEFT JOIN LATERAL (
     SELECT id, body, sender_id, created_at
     FROM public.messages
@@ -408,12 +605,9 @@ const conversationSelect = `
     LIMIT 1
   ) latest ON true
 
-  WHERE (
-    (c.student_id = $1 AND $2 = 'student')
-    OR
-    (c.tutor_id = $1 AND $2 = 'tutor')
-  )
+  WHERE ${conversationMembershipPredicate("$1", "$2")}
 `;
+}
 
 async function listConversations(user, options = {}) {
   const userId = requireMessagingUser(user);
@@ -431,7 +625,7 @@ async function listConversations(user, options = {}) {
   const offset = Number(offsetValue);
 
   const result = await pool.query(
-    `${conversationSelect}
+    `${conversationSelect()}
      ORDER BY c.updated_at DESC, c.id DESC
      LIMIT $3 OFFSET $4`,
     [userId, user.role, limit + 1, offset]
@@ -456,7 +650,7 @@ async function getConversation(user, conversationId) {
   );
 
   const result = await pool.query(
-    `${conversationSelect}
+    `${conversationSelect()}
      AND c.id = $3`,
     [userId, user.role, id]
   );
@@ -515,11 +709,7 @@ async function getMessages(
        AND cp.user_id = $1
 
      WHERE c.id = $2
-     AND (
-       (c.student_id = $3 AND $4 = 'student')
-       OR
-       (c.tutor_id = $3 AND $4 = 'tutor')
-     )
+     AND ${conversationMembershipPredicate("$3", "$4")}
      AND (
        $5::bigint IS NULL
        OR m.id < $5::bigint
@@ -617,6 +807,8 @@ async function requireConversationMembership(
        c.id,
        c.student_id,
        c.tutor_id,
+       c.community_peer_id,
+       c.conversation_type,
        cp.last_read_message_id
 
      FROM public.conversations c
@@ -626,11 +818,7 @@ async function requireConversationMembership(
        AND cp.user_id = $1
 
      WHERE c.id = $2
-     AND (
-       (c.student_id = $1 AND $3 = 'student')
-       OR
-       (c.tutor_id = $1 AND $3 = 'tutor')
-     )`,
+     AND ${conversationMembershipPredicate("$1", "$3")}`,
     [userId, id, user.role]
   );
 
@@ -717,7 +905,7 @@ async function sendMessage(
     await lockUserPair(
       client,
       conversation.student_id,
-      conversation.tutor_id
+      conversationSecondUserId(conversation)
     );
 
     conversation =
@@ -727,16 +915,15 @@ async function sendMessage(
         id
       );
 
-    await assertMessagingAccountsAvailable(
+    await assertConversationAccountsAvailable(
       client,
-      conversation.student_id,
-      conversation.tutor_id
+      conversation
     );
 
     await assertNotBlocked(
       client,
       conversation.student_id,
-      conversation.tutor_id
+      conversationSecondUserId(conversation)
     );
 
     // Return the existing message on safe retries.
@@ -830,7 +1017,14 @@ async function sendMessage(
          body,
          created_at`,
       [id, userId, clientMessageId, body]
-    );
+    ).catch(error => {
+      if (conversation.conversation_type === 'community'
+          && error.code === '42501') {
+        throw new MessagingError(403,
+          'Community messaging is unavailable.');
+      }
+      throw error;
+    });
 
     const message = inserted.rows[0];
 
@@ -846,7 +1040,7 @@ async function sendMessage(
       created: true,
       eventParticipants: {
         studentId: conversation.student_id,
-        tutorId: conversation.tutor_id
+        tutorId: conversationSecondUserId(conversation)
       }
     };
   });
@@ -910,7 +1104,7 @@ async function markMessagesRead(
     await lockUserPair(
       client,
       conversation.student_id,
-      conversation.tutor_id
+      conversationSecondUserId(conversation)
     );
 
     conversation =
@@ -980,7 +1174,19 @@ async function markMessagesRead(
     );
 
     // Determine whether read receipts may be shared.
-    const receiptAccess = await client.query(
+    if (conversation.conversation_type === 'community') {
+      await lockCommunityFollowPair(client, conversation);
+    }
+
+    const receiptAccess =
+      conversation.conversation_type === 'community'
+        ? await client.query(
+            `SELECT public.community_can_message(
+              $1::bigint, $2::bigint
+            ) AS allowed`,
+            [conversation.student_id, conversation.community_peer_id]
+          )
+        : await client.query(
       `SELECT (
          student.account_status = 'active'
          AND tutor.account_status = 'active'
@@ -1009,7 +1215,7 @@ async function markMessagesRead(
        AND tutor.id = $2`,
       [
         conversation.student_id,
-        conversation.tutor_id
+        conversationSecondUserId(conversation)
       ]
     );
 
@@ -1023,7 +1229,7 @@ async function markMessagesRead(
       unreadCount: unread.rows[0].unread_count,
       eventParticipants: {
         studentId: conversation.student_id,
-        tutorId: conversation.tutor_id
+        tutorId: conversationSecondUserId(conversation)
       },
       readAdvanced:
         BigInt(readId) > BigInt(previousReadId)
@@ -1085,11 +1291,7 @@ async function getUnreadCount(user) {
          cp.last_read_message_id, 0
        )
 
-     WHERE (
-       (c.student_id = $1 AND $2 = 'student')
-       OR
-       (c.tutor_id = $1 AND $2 = 'tutor')
-     )`,
+     WHERE ${conversationMembershipPredicate("$1", "$2")}`,
     [userId, user.role]
   );
 
@@ -1141,7 +1343,7 @@ async function updateUserBlock(
     await lockUserPair(
       client,
       conversation.student_id,
-      conversation.tutor_id
+      conversationSecondUserId(conversation)
     );
 
     // Revalidate membership after acquiring the lock.
@@ -1172,7 +1374,7 @@ async function updateUserBlock(
 
     const participantId =
       String(conversation.student_id) === userId
-        ? String(conversation.tutor_id)
+        ? String(conversationSecondUserId(conversation))
         : String(conversation.student_id);
 
     if (participantId === userId) {
@@ -1238,7 +1440,7 @@ async function updateUserBlock(
       changed,
       eventParticipants: {
         studentId: conversation.student_id,
-        tutorId: conversation.tutor_id
+        tutorId: conversationSecondUserId(conversation)
       }
     };
   });
@@ -1536,4 +1738,10 @@ async function reportMessage(
 
 Object.assign(module.exports, {
   reportMessage
+});
+
+Object.assign(module.exports, {
+  communityMessagingEnabled,
+  conversationSecondUserId,
+  createCommunityConversation
 });

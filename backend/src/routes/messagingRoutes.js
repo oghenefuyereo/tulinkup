@@ -48,6 +48,18 @@ router.post(
   controller.createConversation
 );
 
+// Community messaging feature availability.
+router.get(
+  "/community/status",
+  controller.communityMessagingStatus
+);
+
+// Create a Community learner conversation.
+router.post(
+  "/community/conversations",
+  controller.createCommunityConversation
+);
+
 // Retrieve conversation inbox.
 router.get(
   "/conversations",

@@ -17,6 +17,14 @@ function jsonResponse(data, status = 200) {
 // Allow only the implemented messaging endpoints.
 const allowedRoutes = [
   {
+    pattern: /^community\/status$/,
+    methods: ["GET"],
+  },
+  {
+    pattern: /^community\/conversations$/,
+    methods: ["POST"],
+  },
+  {
     pattern: /^conversations\/[1-9]\d{0,18}\/messages\/[1-9]\d{0,18}\/report$/,
     methods: ["POST"],
   },

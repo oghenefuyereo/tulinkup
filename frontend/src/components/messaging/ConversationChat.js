@@ -680,6 +680,7 @@ export default function ConversationChat({
     conversation.accounts_available === false;
 
   const tutorWaiting =
+    conversation.conversation_type !== "community" &&
     conversation.participant_role === "student" &&
     !conversation.last_message_id &&
     messages.length === 0;
@@ -726,7 +727,8 @@ export default function ConversationChat({
             !error &&
             conversation.participant_id && (
               conversation.participant_role === "student"
-                ? process.env.NEXT_PUBLIC_STUDENT_PRESENCE_ENABLED === "true" && (
+                ? conversation.conversation_type !== "community" &&
+                  process.env.NEXT_PUBLIC_STUDENT_PRESENCE_ENABLED === "true" && (
                     <StudentPresenceIndicator
                       key={String(conversation.id)}
                       conversationId={conversation.id}

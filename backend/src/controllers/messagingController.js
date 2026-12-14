@@ -263,3 +263,41 @@ module.exports = {
   markMessagesRead,
   getUnreadCount
 };
+
+module.exports.createCommunityConversation = messagingHandler(
+  async (req, res) => {
+    const body = requireRequestBody(req);
+
+    if (
+      Object.keys(body).length !== 1 ||
+      !Object.prototype.hasOwnProperty.call(body, "otherUserId")
+    ) {
+      throw new MessagingError(
+        400,
+        "Invalid Community messaging request."
+      );
+    }
+
+    const result =
+      await messagingService.createCommunityConversation(
+        req.user,
+        body.otherUserId
+      );
+
+    return res.status(result.created ? 201 : 200).json({
+      success: true,
+      ...result
+    });
+  }
+);
+
+module.exports.communityMessagingStatus = messagingHandler(
+  async (req, res) => {
+    return res.status(200).json({
+      success: true,
+      enabled:
+        req.user?.role === "student" &&
+        messagingService.communityMessagingEnabled()
+    });
+  }
+);

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import CommunityMessageButton from "./CommunityMessageButton";
 
 export default function CommunityFollowActions({
   student,
@@ -141,6 +142,17 @@ export default function CommunityFollowActions({
           >
             View profile
           </Link>
+        )}
+
+        {(
+          student.incomingStatus === "accepted" ||
+          student.outgoingStatus === "accepted"
+        ) && (
+          <CommunityMessageButton
+            key={String(student.userId)}
+            otherUserId={student.userId}
+            disabled={Boolean(busy)}
+          />
         )}
 
         {buttons.map(button => (

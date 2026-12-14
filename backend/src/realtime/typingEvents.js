@@ -49,6 +49,7 @@ async function getAuthorizedRecipient(
        ON tp.user_id = t.id
 
      WHERE c.id = $2
+     AND c.conversation_type = 'tutoring'
 
      AND (
        (c.student_id = $1 AND $3 = 'student')
@@ -101,11 +102,57 @@ async function getAuthorizedRecipient(
     ]
   );
 
-  if (result.rowCount !== 1) {
+  if (result.rowCount === 1) {
+    return String(result.rows[0].recipient_id);
+  }
+
+  if (
+    user.role !== "student" ||
+    process.env.STUDENT_COMMUNITY_ENABLED !== "true" ||
+    process.env.COMMUNITY_MESSAGING_ENABLED !== "true"
+  ) {
     return null;
   }
 
-  return String(result.rows[0].recipient_id);
+  const community = await pool.query(
+    `SELECT CASE
+       WHEN c.student_id = $1 THEN c.community_peer_id
+       ELSE c.student_id
+     END AS recipient_id
+
+     FROM public.conversations c
+
+     JOIN public.conversation_participants cp
+       ON cp.conversation_id = c.id
+       AND cp.user_id = $1
+
+     JOIN public.conversation_participants recipient
+       ON recipient.conversation_id = c.id
+       AND recipient.user_id = CASE
+         WHEN c.student_id = $1 THEN c.community_peer_id
+         ELSE c.student_id
+       END
+
+     WHERE c.id = $2
+     AND c.conversation_type = 'community'
+
+     AND (
+       c.student_id = $1
+       OR c.community_peer_id = $1
+     )
+
+     AND public.community_can_message(
+       c.student_id,
+       c.community_peer_id
+     )`,
+    [user.userId, conversationId]
+  );
+
+  if (community.rowCount !== 1) {
+    return null;
+  }
+
+  return String(community.rows[0].recipient_id);
 }
 
 function registerTypingEvents(io, socket) {
