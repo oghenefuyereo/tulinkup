@@ -75,6 +75,8 @@ function allowedPath(method, path) {
       endpoint === "volunteer-applications" ||
       endpoint === "volunteer-directory" ||
       endpoint === "volunteer-schedule" ||
+      endpoint === "volunteer-booking-slots" ||
+      endpoint === "volunteer-bookings" ||
       /^institutions\/[1-9][0-9]{0,18}$/.test(endpoint)
     ) {
       return endpoint;
@@ -87,6 +89,7 @@ function allowedPath(method, path) {
       "institution-requests",
       "volunteer-applications",
       "volunteer-schedule",
+      "volunteer-bookings",
       "verification/request",
       "verification/confirm",
     ].includes(endpoint)
@@ -104,6 +107,14 @@ function allowedPath(method, path) {
   if (
     method === "POST" &&
     /^volunteer-applications\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/withdraw$/i
+      .test(endpoint)
+  ) {
+    return endpoint;
+  }
+
+  if (
+    method === "POST" &&
+    /^volunteer-bookings\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/respond$/i
       .test(endpoint)
   ) {
     return endpoint;
@@ -158,6 +169,27 @@ async function forward(request, context, method) {
     const url = new URL(
       `${API_URL.replace(/\/+$/, "")}/api/profile/campus/${endpoint}`
     );
+
+    if (
+      method === "GET" &&
+      ["volunteer-booking-slots", "volunteer-bookings"].includes(endpoint)
+    ) {
+      const params = new URL(request.url).searchParams;
+
+      const allowed = endpoint === "volunteer-booking-slots"
+        ? ["applicationId", "date", "duration"]
+        : ["page"];
+
+      for (const key of params.keys()) {
+        if (!allowed.includes(key) ||
+            params.getAll(key).length !== 1 ||
+            params.get(key).length > 100) {
+          return fail("Invalid Campus booking filters.", 400);
+        }
+
+        url.searchParams.set(key, params.get(key));
+      }
+    }
 
     if (endpoint === "volunteer-directory") {
       const incoming = new URL(request.url).searchParams;

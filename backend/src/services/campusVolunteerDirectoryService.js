@@ -87,6 +87,7 @@ function createCampusVolunteerDirectoryService({ database }) {
            u.full_name,
            jsonb_agg(
              jsonb_build_object(
+               'applicationId', a.application_id,
                'topicName', a.topic_name,
                'topicType', a.topic_type,
                'courseCode', a.course_code
@@ -155,6 +156,7 @@ function createCampusVolunteerDirectoryService({ database }) {
         fullName: row.full_name,
         isSelf: String(row.volunteer_id) === String(viewerId),
         topics: row.topics.map(topic => ({
+          applicationId: topic.applicationId,
           topicName: topic.topicName,
           topicType: topic.topicType,
           courseCode: topic.courseCode

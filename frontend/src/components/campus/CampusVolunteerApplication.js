@@ -298,7 +298,7 @@ function VolunteerForm({ summary = false }) {
               {application.status === "approved" && (
                 <p className="mt-3 text-sm text-emerald-700">
                   Your volunteer application is approved.
-                  Session booking is not yet available.
+                  Set your availability to receive free tutoring requests.
                 </p>
               )}
             </article>

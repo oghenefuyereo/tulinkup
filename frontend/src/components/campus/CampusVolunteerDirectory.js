@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icons";
+import Link from "next/link";
+import CampusVolunteerBookingForm from "./CampusVolunteerBookingForm";
 
 export default function CampusVolunteerDirectory({ memberships }) {
   const campuses = memberships.filter(
@@ -16,6 +18,7 @@ export default function CampusVolunteerDirectory({ memberships }) {
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [snapshot, setSnapshot] = useState(null);
+  const [bookingTarget, setBookingTarget] = useState(null);
 
   const campus = campuses.find(
     item => item.institutionId === selectedId
@@ -216,6 +219,36 @@ export default function CampusVolunteerDirectory({ memberships }) {
               </span>
             ))}
           </div>
+          {!volunteer.isSelf &&
+            volunteer.topics.some(topic => topic.applicationId) && (
+              <button
+                type="button"
+                onClick={() => setBookingTarget(previous =>
+                  previous?.key === requestKey &&
+                  previous.volunteerId === volunteer.volunteerId
+                    ? null
+                    : {
+                        key: requestKey,
+                        volunteerId: volunteer.volunteerId
+                      }
+                )}
+                className="w-full rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white"
+              >
+                {bookingTarget?.key === requestKey &&
+                  bookingTarget.volunteerId === volunteer.volunteerId
+                    ? "Close booking"
+                    : "LinkUp"}
+              </button>
+            )}
+
+          {!volunteer.isSelf &&
+            bookingTarget?.key === requestKey &&
+            bookingTarget.volunteerId === volunteer.volunteerId && (
+              <CampusVolunteerBookingForm
+                key={`${requestKey}:${volunteer.volunteerId}`}
+                topics={volunteer.topics}
+              />
+            )}
         </article>
       ))}
 
@@ -245,9 +278,12 @@ export default function CampusVolunteerDirectory({ memberships }) {
         </div>
       )}
 
-      <p className="text-xs text-slate-500">
-        Volunteer session booking is not yet available.
-      </p>
+      <Link
+        href="/dashboard/student/campus-bookings"
+        className="inline-block text-sm font-bold text-[#26469b]"
+      >
+        View my campus sessions
+      </Link>
     </section>
   );
 }

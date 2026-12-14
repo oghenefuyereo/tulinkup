@@ -56,6 +56,7 @@ test("private application details are not returned", async () => {
     email: "private@example.com",
     experience_summary: "Private application",
     topics: [{
+      applicationId: "12345678-1234-4123-8123-123456789abc",
       topicName: "Mathematics",
       topicType: "subject",
       courseCode: null,
@@ -70,6 +71,7 @@ test("private application details are not returned", async () => {
     fullName: "Example Student",
     isSelf: true,
     topics: [{
+      applicationId: "12345678-1234-4123-8123-123456789abc",
       topicName: "Mathematics",
       topicType: "subject",
       courseCode: null

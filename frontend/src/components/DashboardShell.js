@@ -59,7 +59,10 @@ export function DashboardShell({
 
           ...(process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true" &&
               process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED === "true"
-            ? [["user", "Volunteer tutoring", "/dashboard/student/volunteering"]]
+            ? [
+              ["user", "Volunteer tutoring", "/dashboard/student/volunteering"],
+              ["calendar", "Campus sessions", "/dashboard/student/campus-bookings"]
+            ]
             : []),
 
           // Manage the student's personal profile.
@@ -168,7 +171,8 @@ export function DashboardShell({
                 >
                   {items.filter(([, , href]) =>
                     ["/dashboard/student/campuses",
-                     "/dashboard/student/volunteering"].includes(href)
+                     "/dashboard/student/volunteering",
+                     "/dashboard/student/campus-bookings"].includes(href)
                   ).map(([icon, label, href]) => (
                     <Link
                       key={href}
