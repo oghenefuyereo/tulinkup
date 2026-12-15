@@ -12,6 +12,33 @@ export default function TutorCommunityProfile({
   userId,
   postStatistic = null
 }) {
+  const { user, loading } = useAuth();
+  const viewerId = user?.userId ?? user?.id;
+
+  if (
+    loading ||
+    user?.verificationRequired ||
+    !["student", "tutor"].includes(user?.role) ||
+    viewerId == null ||
+    userId == null ||
+    String(viewerId) === String(userId)
+  ) {
+    return null;
+  }
+
+  return (
+    <TutorCommunityProfileContent
+      key={`${user.role}:${viewerId}:${userId}`}
+      userId={userId}
+      postStatistic={postStatistic}
+    />
+  );
+}
+
+function TutorCommunityProfileContent({
+  userId,
+  postStatistic = null
+}) {
   const { user, loading: authLoading } = useAuth();
 
   const [profile, setProfile] = useState(null);
@@ -178,7 +205,7 @@ export default function TutorCommunityProfile({
           student={profile}
           context="discover"
           showProfileLink={false}
-          showMessageButton={false}
+          showMessageButton={true}
         />
       )}
 
