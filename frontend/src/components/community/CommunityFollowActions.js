@@ -9,6 +9,7 @@ export default function CommunityFollowActions({
   student,
   context = "discover",
   showProfileLink = true,
+  showMessageButton = true,
   onChanged
 }) {
   const { user, loading } = useAuth();
@@ -159,7 +160,7 @@ export default function CommunityFollowActions({
           </Link>
         )}
 
-        {canCommunityMessage && (
+        {showMessageButton && canCommunityMessage && (
           <CommunityMessageButton
             key={String(student.userId)}
             otherUserId={student.userId}

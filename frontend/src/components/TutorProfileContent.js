@@ -10,6 +10,7 @@ import Image from "next/image";
 // Import Link to navigate between pages in Next.js.
 import Link from "next/link";
 import CommunityNetworkCounts from "@/components/community/CommunityNetworkCounts";
+import TutorCommunityProfile from "@/components/community/TutorCommunityProfile";
 import TutorProfilePosts from "@/components/feed/TutorProfilePosts";
 import TutorProfilePostCount from "@/components/feed/TutorProfilePostCount";
 
@@ -509,33 +510,10 @@ export default function TutorProfileContent({
         {owner ? (
           <CommunityNetworkCounts postStatistic={postStatistic} />
         ) : (
-          <div className="mt-6 grid grid-cols-4 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
-
-            {[
-              ["Followers", "Soon"],
-              ["Following", "Soon"],
-              ["Sessions", "Completed sessions"],
-            ].map(([label, status]) => (
-
-              <div key={label} className="px-1 text-center">
-
-                <p className="text-2xl font-extrabold">
-                  —
-                </p>
-
-                <p className="mt-1 text-sm font-semibold">
-                  {label}
-                </p>
-
-                <p className="mt-1 text-xs text-[#68758c]">
-                  {status}
-                </p>
-
-              </div>
-            ))}
-
-            {postStatistic}
-          </div>
+          <TutorCommunityProfile
+            userId={tutor.userId ?? tutor.user_id}
+            postStatistic={postStatistic}
+          />
         )}
 
         {/* Tutoring rate. */}
@@ -623,22 +601,6 @@ export default function TutorProfileContent({
             </button>
           )}
 
-          <button
-            disabled
-            type="button"
-            aria-label="Follow — coming soon"
-            className="min-w-0 flex-1 basis-28 cursor-not-allowed rounded-xl border border-[#e5e9f0] bg-[#f7f9fd] py-2 text-[#68758c]"
-          >
-
-            <span className="block text-sm font-bold">
-              Follow
-            </span>
-
-            <span className="block text-xs">
-              Soon
-            </span>
-
-          </button>
 
           <MessageTutorButton
             tutorUserId={tutor.userId}
