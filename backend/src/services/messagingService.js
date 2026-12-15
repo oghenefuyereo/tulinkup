@@ -90,6 +90,31 @@ async function assertNotBlocked(client, firstId, secondId) {
   }
 }
 
+async function assertTutoringMessagingAvailable(
+  client,
+  studentId,
+  tutorId,
+  conversationId,
+  actorId
+) {
+  const result = await client.query(
+    `SELECT public.tutoring_can_message(
+       $1::bigint,
+       $2::bigint,
+       $3::bigint,
+       $4::bigint
+     ) AS allowed`,
+    [studentId, tutorId, conversationId, actorId]
+  );
+
+  if (result.rows[0]?.allowed !== true) {
+    throw new MessagingError(
+      403,
+      "Messaging requires an eligible tutoring appointment and student initiation."
+    );
+  }
+}
+
 async function createConversation(user, tutorUserId) {
   if (!user || user.role !== "student") {
     throw new MessagingError(
@@ -161,6 +186,14 @@ async function createConversation(user, tutorUserId) {
       tutorId
     );
 
+    await assertTutoringMessagingAvailable(
+      client,
+      studentId,
+      tutorId,
+      null,
+      studentId
+    );
+
     const inserted = await client.query(
       `INSERT INTO public.conversations (
          student_id,
@@ -176,7 +209,16 @@ async function createConversation(user, tutorUserId) {
          created_at,
          updated_at`,
       [studentId, tutorId]
-    );
+    ).catch(error => {
+      if (error.code === "42501") {
+        throw new MessagingError(
+          403,
+          "An eligible tutoring appointment is required."
+        );
+      }
+
+      throw error;
+    });
 
     let conversation = inserted.rows[0];
     const created = inserted.rowCount === 1;
@@ -311,7 +353,7 @@ function conversationMembershipPredicate(id, role) {
     (
       ${communityMessagingEnabled() ? "TRUE" : "FALSE"}
       AND c.conversation_type = 'community'
-      AND ${role} = 'student'
+      AND ${role} IN ('student', 'tutor')
       AND (
         c.student_id = ${id}
         OR c.community_peer_id = ${id}
@@ -379,10 +421,10 @@ async function createCommunityConversation(user, otherUserId) {
     );
   }
 
-  if (!user || user.role !== "student") {
+  if (!user || !["student", "tutor"].includes(user.role)) {
     throw new MessagingError(
       403,
-      "Community messaging is available to learners."
+      "Community messaging is unavailable."
     );
   }
 
@@ -481,7 +523,10 @@ return `
         c.student_id, c.community_peer_id
       ) THEN other_participant.last_read_message_id
         ELSE NULL END
-      WHEN student.account_status = 'active'
+      WHEN public.tutoring_can_message(
+        c.student_id, c.tutor_id, c.id, c.student_id
+      )
+        AND student.account_status = 'active'
         AND tutor.account_status = 'active'
         AND student.role = 'student'
         AND tutor.role = 'tutor'
@@ -554,7 +599,10 @@ return `
         c.student_id, c.community_peer_id
       )
       ELSE (
-      other_user.account_status = 'active'
+      public.tutoring_can_message(
+        c.student_id, c.tutor_id, c.id, c.student_id
+      )
+      AND other_user.account_status = 'active'
       AND student.account_status = 'active'
       AND tutor.account_status = 'active'
       AND student.role = 'student'
@@ -958,7 +1006,10 @@ async function sendMessage(
 
     // Tutors may respond only after the student
     // has sent the first message.
-    if (user.role === "tutor") {
+    if (
+      conversation.conversation_type === "tutoring" &&
+      user.role === "tutor"
+    ) {
       const initiated = await client.query(
         `SELECT 1
          FROM public.messages
@@ -974,6 +1025,16 @@ async function sendMessage(
           "Wait for the student's first message."
         );
       }
+    }
+
+    if (conversation.conversation_type === "tutoring") {
+      await assertTutoringMessagingAvailable(
+        client,
+        conversation.student_id,
+        conversation.tutor_id,
+        id,
+        userId
+      );
     }
 
     // Serialize rate-limit checks per sender.
@@ -1018,10 +1079,11 @@ async function sendMessage(
          created_at`,
       [id, userId, clientMessageId, body]
     ).catch(error => {
-      if (conversation.conversation_type === 'community'
-          && error.code === '42501') {
-        throw new MessagingError(403,
-          'Community messaging is unavailable.');
+      if (error.code === "42501") {
+        throw new MessagingError(
+          403,
+          "Messaging is unavailable under the current permissions."
+        );
       }
       throw error;
     });
@@ -1187,37 +1249,18 @@ async function markMessagesRead(
             [conversation.student_id, conversation.community_peer_id]
           )
         : await client.query(
-      `SELECT (
-         student.account_status = 'active'
-         AND tutor.account_status = 'active'
-         AND student.role = 'student'
-         AND tutor.role = 'tutor'
-         AND EXISTS (
-           SELECT 1
-           FROM public.tutor_profiles tp
-           WHERE tp.user_id = tutor.id
-           AND tp.approval_status = 'approved'
-         )
-         AND NOT EXISTS (
-           SELECT 1
-           FROM public.user_blocks ub
-           WHERE
-             (ub.blocker_id = student.id
-              AND ub.blocked_id = tutor.id)
-             OR
-             (ub.blocker_id = tutor.id
-              AND ub.blocked_id = student.id)
-         )
-       ) AS allowed
-       FROM public.users student
-       CROSS JOIN public.users tutor
-       WHERE student.id = $1
-       AND tutor.id = $2`,
-      [
-        conversation.student_id,
-        conversationSecondUserId(conversation)
-      ]
-    );
+            `SELECT public.tutoring_can_message(
+              $1::bigint,
+              $2::bigint,
+              $3::bigint,
+              $1::bigint
+            ) AS allowed`,
+            [
+              conversation.student_id,
+              conversation.tutor_id,
+              id
+            ]
+          );
 
     const shareReadReceipt =
       receiptAccess.rows[0]?.allowed === true;

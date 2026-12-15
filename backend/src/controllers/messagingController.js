@@ -296,7 +296,7 @@ module.exports.communityMessagingStatus = messagingHandler(
     return res.status(200).json({
       success: true,
       enabled:
-        req.user?.role === "student" &&
+        ["student", "tutor"].includes(req.user?.role) &&
         messagingService.communityMessagingEnabled()
     });
   }

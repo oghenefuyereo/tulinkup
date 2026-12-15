@@ -65,6 +65,13 @@ async function getAuthorizedRecipient(
 
      AND tp.approval_status = 'approved'
 
+     AND public.tutoring_can_message(
+       c.student_id,
+       c.tutor_id,
+       c.id,
+       $1
+     )
+
      AND (
        $3 = 'student'
        OR EXISTS (
@@ -107,7 +114,7 @@ async function getAuthorizedRecipient(
   }
 
   if (
-    user.role !== "student" ||
+    !["student", "tutor"].includes(user.role) ||
     process.env.STUDENT_COMMUNITY_ENABLED !== "true" ||
     process.env.COMMUNITY_MESSAGING_ENABLED !== "true"
   ) {
