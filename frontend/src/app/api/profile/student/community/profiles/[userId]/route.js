@@ -83,6 +83,7 @@ export async function GET(request, { params }) {
       data?.success !== true ||
       !profile ||
       profile.userId !== userId ||
+      !["student", "tutor"].includes(profile.role) ||
       typeof profile.displayName !== "string" ||
       typeof profile.privateAccount !== "boolean" ||
       typeof profile.canViewDetails !== "boolean" ||
@@ -161,6 +162,7 @@ export async function GET(request, { params }) {
       success: true,
       profile: {
         userId,
+        role: profile.role,
         displayName: profile.displayName,
         privateAccount: profile.privateAccount,
         canViewDetails: profile.canViewDetails,

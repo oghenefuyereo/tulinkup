@@ -86,6 +86,7 @@ function mapStudent(value) {
 
   return {
     userId: value.userId,
+    role: "student",
     displayName: value.displayName,
     privateAccount: value.privateAccount,
     sameCampus: value.sameCampus,

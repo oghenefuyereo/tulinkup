@@ -63,6 +63,7 @@ function cleanStudent(value) {
   if (
     !value ||
     !validId(value.userId) ||
+    !["student", "tutor"].includes(value.role) ||
     typeof value.displayName !== "string" ||
     typeof value.privateAccount !== "boolean" ||
     !activeStatuses.includes(value.incomingStatus) ||
@@ -75,6 +76,7 @@ function cleanStudent(value) {
 
   return {
     userId: value.userId,
+    role: value.role,
     displayName: value.displayName,
     privateAccount: value.privateAccount,
     incomingStatus: value.incomingStatus,

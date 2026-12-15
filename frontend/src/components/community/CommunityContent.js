@@ -363,8 +363,11 @@ function CommunityDirectory() {
   );
 }
 
-function CommunityWorkspace({ initialView, initialKind }) {
-  const [view, setView] = useState(initialView);
+function CommunityWorkspace({ initialView, initialKind, role }) {
+  const canDiscover = role === "student";
+  const [view, setView] = useState(
+    canDiscover ? initialView : "network"
+  );
 
   return (
     <div className="space-y-4">
@@ -373,7 +376,9 @@ function CommunityWorkspace({ initialView, initialKind }) {
         className="panel flex flex-wrap gap-2 p-3"
       >
         {[
-          { value: "discover", label: "Discover" },
+          ...(canDiscover
+            ? [{ value: "discover", label: "Discover" }]
+            : []),
           { value: "network", label: "My network" }
         ].map(item => (
           <button
@@ -392,7 +397,7 @@ function CommunityWorkspace({ initialView, initialKind }) {
         ))}
       </nav>
 
-      {view === "discover"
+      {canDiscover && view === "discover"
         ? <CommunityDirectory />
         : <CommunityNetwork initialKind={initialKind} />}
     </div>
@@ -413,11 +418,12 @@ export default function CommunityContent({
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-[#68758c]">
-          Discover students, schoolmates, program mates
-          and alumni.
+          {user?.role === "tutor"
+            ? "Connect with students and fellow tutors. Manage your learning network."
+            : "Discover students, schoolmates, program mates and alumni."}
         </p>
 
-        {user?.role === "student" && (
+        {["student", "tutor"].includes(user?.role) && (
           <Link
             href="/profile?view=settings"
             className="mt-4 inline-block text-sm font-bold text-[#26469b]"
@@ -448,17 +454,17 @@ export default function CommunityContent({
             Sign in
           </Link>
         </section>
-      ) : user.role !== "student" ? (
+      ) : !["student", "tutor"].includes(user.role) ? (
         <section className="panel p-6 text-sm">
-          Community discovery is currently available
-          to student accounts.
+          Community is available to eligible student and tutor accounts.
         </section>
       ) : (
         <CommunityWorkspace
+          role={user.role}
           initialView={initialView}
           initialKind={initialKind}
           key={String(
-          user.userId ?? user.id ?? "student"
+          `${user.role}:${user.userId ?? user.id ?? ""}`
         )} />
       )}
     </div>

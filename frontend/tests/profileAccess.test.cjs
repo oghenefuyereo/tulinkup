@@ -92,6 +92,18 @@ function setup(role, { missing = false, status = 200, emailVerifiedAt = null } =
           };
         }
 
+        if (id === "@/components/feed/ProfilePosts") {
+          return {
+            __esModule: true,
+            default: () => null,
+            PROFILE_POSTS_ENABLED: false,
+            useProfilePostCount: () => ({
+              count: null,
+              refresh: () => {}
+            })
+          };
+        }
+
         throw new Error("Unexpected dependency " + id);
       },
     });

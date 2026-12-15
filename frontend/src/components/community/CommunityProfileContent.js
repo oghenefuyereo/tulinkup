@@ -9,18 +9,24 @@ import ProfilePosts, {
   useProfilePostCount
 } from "@/components/feed/ProfilePosts";
 
-function LearnerProfile({ userId }) {
+function MemberProfile({ userId, viewerRole }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+
+  const canShowPosts =
+    PROFILE_POSTS_ENABLED &&
+    viewerRole === "student" &&
+    profile?.role === "student" &&
+    profile?.canViewDetails === true;
 
   const {
     count: postCount,
     refresh: refreshPostCount
   } = useProfilePostCount(
     userId,
-    profile?.canViewDetails === true
+    canShowPosts
   );
 
   useEffect(() => {
@@ -127,11 +133,9 @@ function LearnerProfile({ userId }) {
               {profile.displayName}
             </h1>
 
-            {profile.affiliations.length === 0 && (
-              <p className="mt-2 text-sm font-semibold text-[#68758c]">
-                Learner
-              </p>
-            )}
+            <p className="mt-2 text-sm font-semibold text-[#68758c]">
+              {profile.role === "tutor" ? "Tutor" : "Student"}
+            </p>
 
             {profile.affiliations.map(affiliation => (
               <div
@@ -163,7 +167,7 @@ function LearnerProfile({ userId }) {
 
         {profile.canViewDetails && profile.counts && (
           <div className={`mt-6 grid ${
-              PROFILE_POSTS_ENABLED ? "grid-cols-3" : "grid-cols-2"
+              canShowPosts ? "grid-cols-3" : "grid-cols-2"
             } divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4`}>
             <div className="text-center">
               <p className="text-2xl font-extrabold">
@@ -182,7 +186,7 @@ function LearnerProfile({ userId }) {
                 Following
               </p>
             </div>
-            {PROFILE_POSTS_ENABLED && (
+            {canShowPosts && (
               <div className="text-center">
                 <p className="text-2xl font-extrabold">
                   {postCount ?? "—"}
@@ -217,16 +221,18 @@ function LearnerProfile({ userId }) {
             </p>
           </div>
 
-          <div>
-            <h3 className="text-lg font-bold">
-              Learning interests
-            </h3>
+          {profile.role === "student" && (
+            <div>
+              <h3 className="text-lg font-bold">
+                Learning interests
+              </h3>
 
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#68758c]">
-              {profile.details?.learningInterests ||
-                "No learning interests shared yet."}
-            </p>
-          </div>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#68758c]">
+                {profile.details?.learningInterests ||
+                  "No learning interests shared yet."}
+              </p>
+            </div>
+          )}
         </section>
       ) : (
         <section className="panel p-6 text-center">
@@ -244,7 +250,7 @@ function LearnerProfile({ userId }) {
         </section>
       )}
 
-      {profile.canViewDetails && PROFILE_POSTS_ENABLED && (
+      {canShowPosts && (
         <ProfilePosts
           authorId={userId}
           onChanged={refreshPostCount}
@@ -283,9 +289,9 @@ export default function CommunityProfileContent({ userId }) {
             Sign in
           </Link>
         </section>
-      ) : user.role !== "student" ? (
+      ) : !["student", "tutor"].includes(user.role) ? (
         <section className="panel p-6">
-          Community profiles are available to student accounts.
+          Community profiles are available to eligible student and tutor accounts.
         </section>
       ) : String(user.userId ?? user.id) === userId ? (
         <section className="panel p-6">
@@ -294,8 +300,9 @@ export default function CommunityProfileContent({ userId }) {
           </Link>
         </section>
       ) : (
-        <LearnerProfile
-          key={`${user.userId ?? user.id}:${userId}`}
+        <MemberProfile
+          viewerRole={user.role}
+          key={`${user.role}:${user.userId ?? user.id}:${userId}`}
           userId={userId}
         />
       )}

@@ -9,7 +9,7 @@ const options = [
     key: "discoverable",
     title: "Discoverable in Community",
     description:
-      "Allow other students and alumni to find your Community profile."
+      "Allow eligible Community members to discover your profile."
   },
   {
     key: "privateAccount",
@@ -25,7 +25,11 @@ const options = [
   }
 ];
 
-export default function StudentCommunitySettings() {
+export default function StudentCommunitySettings({ role = "student" }) {
+  const visibleOptions = options.filter(
+    option => role === "student" || option.key !== "shareAffiliations"
+  );
+
   const [enabled, setEnabled] = useState(null);
   const [preferences, setPreferences] = useState(null);
   const [saved, setSaved] = useState(null);
@@ -51,7 +55,7 @@ export default function StudentCommunitySettings() {
         if (!response.ok || !data.success) {
           throw new Error(
             response.status === 403
-              ? "A verified student account is required."
+              ? "An eligible, verified student or tutor account is required."
               : "Unable to load Community privacy settings."
           );
         }
@@ -114,7 +118,7 @@ export default function StudentCommunitySettings() {
   if (!preferences && !error) return null;
 
   const changed = preferences && saved &&
-    options.some(
+    visibleOptions.some(
       option => preferences[option.key] !== saved[option.key]
     );
 
@@ -125,7 +129,7 @@ export default function StudentCommunitySettings() {
       </h2>
 
       <p className="mt-2 text-sm leading-6 text-[#68758c]">
-        Manage how other students discover and follow you.
+        Manage how students and tutors discover and follow you.
       </p>
 
       {preferences && (
@@ -138,7 +142,7 @@ export default function StudentCommunitySettings() {
               Community privacy preferences
             </legend>
 
-            {options.map(option => (
+            {visibleOptions.map(option => (
               <label
                 key={option.key}
                 className="flex cursor-pointer items-start justify-between gap-4 py-4"
@@ -175,8 +179,9 @@ export default function StudentCommunitySettings() {
 
           <p className="mt-2 text-xs leading-5 text-[#68758c]">
             All follow requests require approval.
-            Your school email address is never displayed
-            through Community.
+            {role === "student"
+              ? " Your school email address is never displayed through Community."
+              : " Community privacy settings do not change your tutor marketplace visibility."}
           </p>
 
           <button

@@ -148,7 +148,9 @@ export default function StudentAccountSettings({
         </p>
       </section>
 
-      {role === "student" && <StudentCommunitySettings />}
+      {["student", "tutor"].includes(role) && (
+        <StudentCommunitySettings key={role} role={role} />
+      )}
 
       {/* Clearly mark functionality that has
           not yet been implemented. */}

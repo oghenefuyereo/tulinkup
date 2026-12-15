@@ -9,6 +9,7 @@ import Image from "next/image";
 
 // Import Link to navigate between pages in Next.js.
 import Link from "next/link";
+import CommunityNetworkCounts from "@/components/community/CommunityNetworkCounts";
 
 // Import the components used on the tutor profile page.
 
@@ -504,33 +505,36 @@ export default function TutorProfileContent({
           </div>
         </div>
 
-        {/* Followers, Following and Sessions. */}
-        <div className="mt-6 grid grid-cols-3 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
+        {owner ? (
+          <CommunityNetworkCounts />
+        ) : (
+          <div className="mt-6 grid grid-cols-3 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
 
-          {[
-            ["Followers", "Soon"],
-            ["Following", "Soon"],
-            ["Sessions", "Completed sessions"],
-          ].map(([label, status]) => (
+            {[
+              ["Followers", "Soon"],
+              ["Following", "Soon"],
+              ["Sessions", "Completed sessions"],
+            ].map(([label, status]) => (
 
-            <div key={label} className="px-1 text-center">
+              <div key={label} className="px-1 text-center">
 
-              <p className="text-2xl font-extrabold">
-                —
-              </p>
+                <p className="text-2xl font-extrabold">
+                  —
+                </p>
 
-              <p className="mt-1 text-sm font-semibold">
-                {label}
-              </p>
+                <p className="mt-1 text-sm font-semibold">
+                  {label}
+                </p>
 
-              <p className="mt-1 text-xs text-[#68758c]">
-                {status}
-              </p>
+                <p className="mt-1 text-xs text-[#68758c]">
+                  {status}
+                </p>
 
-            </div>
-          ))}
+              </div>
+            ))}
 
-        </div>
+          </div>
+        )}
 
         {/* Tutoring rate. */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -584,6 +588,13 @@ export default function TutorProfileContent({
               />
 
               Account settings
+            </Link>
+
+            <Link
+              href="/community?view=network"
+              className="flex min-w-0 flex-1 basis-36 items-center justify-center rounded-xl border border-[#dce3ee] bg-white px-4 py-3 text-sm font-bold text-[#173472] hover:bg-[#f7f9fd]"
+            >
+              My network
             </Link>
           </div>
         ) : showVisitorActions ? (

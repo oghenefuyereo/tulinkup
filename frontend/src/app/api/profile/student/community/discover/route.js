@@ -75,6 +75,7 @@ function cleanStudent(student) {
 
   return {
     userId: student.userId,
+    role: "student",
     displayName: student.displayName,
     privateAccount: student.privateAccount,
     incomingStatus: student.incomingStatus,

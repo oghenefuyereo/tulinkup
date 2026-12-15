@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icons";
+import { useAuth } from "@/context/AuthContext";
 
 // Share simultaneous availability requests across learner cards.
 let availabilityRequest = null;
@@ -44,9 +45,17 @@ function validId(value) {
 
 export default function CommunityMessageButton({
   otherUserId,
+  otherUserRole,
   disabled = false
 }) {
   const router = useRouter();
+  const { user, loading } = useAuth();
+
+  const sameRole =
+    !loading &&
+    ["student", "tutor"].includes(user?.role) &&
+    user.role === otherUserRole &&
+    String(user.userId ?? user.id) !== String(otherUserId);
 
   const [enabled, setEnabled] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -55,6 +64,8 @@ export default function CommunityMessageButton({
   const startingRef = useRef(false);
 
   useEffect(() => {
+    if (!sameRole) return;
+
     let active = true;
 
     getAvailability().then(available => {
@@ -66,10 +77,11 @@ export default function CommunityMessageButton({
     return () => {
       active = false;
     };
-  }, []);
+  }, [sameRole]);
 
   async function openConversation() {
     if (
+      !sameRole ||
       !enabled ||
       disabled ||
       startingRef.current
@@ -80,7 +92,7 @@ export default function CommunityMessageButton({
     const peerId = String(otherUserId ?? "");
 
     if (!validId(peerId)) {
-      setError("Unable to identify this learner.");
+      setError("Unable to identify this community member.");
       return;
     }
 
@@ -140,7 +152,7 @@ export default function CommunityMessageButton({
     }
   }
 
-  if (!enabled) return null;
+  if (!sameRole || !enabled) return null;
 
   return (
     <>

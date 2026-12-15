@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
 import CommunityMessageButton from "./CommunityMessageButton";
 
 export default function CommunityFollowActions({
@@ -10,12 +11,23 @@ export default function CommunityFollowActions({
   showProfileLink = true,
   onChanged
 }) {
+  const { user, loading } = useAuth();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
   const isPeer =
     student.incomingStatus === "accepted" &&
     student.outgoingStatus === "accepted";
+
+  const canCommunityMessage =
+    !loading &&
+    ["student", "tutor"].includes(user?.role) &&
+    user.role === student.role &&
+    String(user.userId ?? user.id) !== String(student.userId) &&
+    (
+      student.incomingStatus === "accepted" ||
+      student.outgoingStatus === "accepted"
+    );
 
   async function act(action) {
     if (busy) return;
@@ -147,13 +159,11 @@ export default function CommunityFollowActions({
           </Link>
         )}
 
-        {(
-          student.incomingStatus === "accepted" ||
-          student.outgoingStatus === "accepted"
-        ) && (
+        {canCommunityMessage && (
           <CommunityMessageButton
             key={String(student.userId)}
             otherUserId={student.userId}
+            otherUserRole={student.role}
             disabled={Boolean(busy)}
           />
         )}

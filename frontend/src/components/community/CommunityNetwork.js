@@ -27,7 +27,7 @@ const sections = [
   }
 ];
 
-function NetworkStudent({ student, kind, onChanged }) {
+function NetworkMember({ student, kind, onChanged }) {
   const initials = student.displayName
     .trim()
     .split(/\s+/)
@@ -53,6 +53,10 @@ function NetworkStudent({ student, kind, onChanged }) {
             {student.displayName}
           </Link>
         </h3>
+
+        <p className="mt-1 text-xs font-semibold text-[#52617b]">
+          {student.role === "tutor" ? "Tutor" : "Student"}
+        </p>
 
         {student.privateAccount && (
           <p className="mt-1 text-xs text-[#68758c]">
@@ -241,7 +245,7 @@ export default function CommunityNetwork({
             </div>
           ) : (
             result.students.map(student => (
-              <NetworkStudent
+              <NetworkMember
                 key={student.userId}
                 student={student}
                 kind={query.kind}
