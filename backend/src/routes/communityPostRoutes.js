@@ -98,4 +98,12 @@ router.patch(
   setQuestionResolution
 );
 
+// Protected educational video endpoints.
+
+const {
+  createCommunityVideoRouter
+} = require("./communityVideoRoutes");
+
+router.use("/videos", createCommunityVideoRouter());
+
 module.exports = router;

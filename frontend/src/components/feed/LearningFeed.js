@@ -128,6 +128,10 @@ export function LearningFeed({
     process.env.NEXT_PUBLIC_COMMUNITY_INTERACTIONS_ENABLED === "true" &&
     process.env.NEXT_PUBLIC_COMMUNITY_EDUCATIONAL_CONTENT_ENABLED === "true";
 
+  const videoEnabled =
+    educationalEnabled &&
+    process.env.NEXT_PUBLIC_COMMUNITY_VIDEOS_ENABLED === "true";
+
   const availableFilters = filters.filter(filter =>
     educationalEnabled || !["Questions", "Resources"].includes(filter)
   );
@@ -140,7 +144,10 @@ export function LearningFeed({
 
   const showPosts =
     canUsePosts &&
-    ["For you", "Posts", "Questions", "Resources"].includes(activeFilter);
+    (
+      ["For you", "Posts", "Questions", "Resources"].includes(activeFilter) ||
+      (videoEnabled && activeFilter === "Videos")
+    );
 
   const showTutors =
     activeFilter === "For you" ||
@@ -156,6 +163,10 @@ export function LearningFeed({
     activeFilter === "Videos";
 
   const visibleFeatures = communityFeatures.filter((feature) => {
+    if (
+      videoEnabled &&
+      feature.title === "Learning videos"
+    ) return false;
     if (
       canUsePosts &&
       feature.title === "Educational posts"
@@ -196,11 +207,13 @@ export function LearningFeed({
           <CommunityPostComposer
             key={String(accountId)}
             educationalEnabled={educationalEnabled}
+            videoEnabled={videoEnabled}
             onCreated={type => {
               setPostRevision(value => value + 1);
               setActiveFilter(
                 type === "question" ? "Questions" :
-                type === "resource" ? "Resources" : "Posts"
+                type === "resource" ? "Resources" :
+                type === "video" ? "Videos" : "Posts"
               );
             }}
           />
@@ -245,7 +258,9 @@ export function LearningFeed({
         <p className="mt-4 text-xs font-medium text-[#68758c]">
           {canUsePosts
             ? educationalEnabled
-              ? "Share posts, ask questions and recommend learning resources. Video is coming soon."
+              ? videoEnabled
+                ? "Share knowledge, videos, questions and learning resources."
+                : "Share posts, ask questions and recommend learning resources. Video is coming soon."
               : "Text posts are available. Video, questions and resources are coming soon."
             : postsEnabled
               ? "Community posting is available to eligible students."
@@ -352,20 +367,26 @@ export function LearningFeed({
           key={`${accountId}:${activeFilter}`}
           revision={postRevision}
           educationalEnabled={educationalEnabled}
+          videoEnabled={videoEnabled}
           postType={
             activeFilter === "Questions" ? "question" :
             activeFilter === "Resources" ? "resource" :
+            activeFilter === "Videos" && videoEnabled ? "video" :
             activeFilter === "Posts" ? "text" : null
           }
         />
       )}
 
-      {!canUsePosts && ["Questions", "Resources"].includes(activeFilter) && (
+      {!canUsePosts && (
+        ["Questions", "Resources"].includes(activeFilter) ||
+        (videoEnabled && activeFilter === "Videos")
+      ) && (
         <EmptyState message="Educational community content is available to eligible students." />
       )}
 
       {/* Upcoming educational community features. */}
       {showCommunity &&
+        visibleFeatures.length > 0 &&
         !(canUsePosts && activeFilter === "Posts") && (
         <section className="panel p-5">
           <SectionHeading

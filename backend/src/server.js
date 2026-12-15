@@ -120,6 +120,33 @@ app.use(
 );
 
 // Allow Express to read JSON sent from the frontend.
+
+// Mux webhook signatures require the original request body.
+
+const {
+  createMuxWebhookController
+} = require("./controllers/muxWebhookController");
+
+const {
+  createMuxWebhookProcessor
+} = require("./services/muxWebhookProcessor");
+
+const muxWebhookProcessor = createMuxWebhookProcessor({
+  database: pool
+});
+
+app.post(
+  "/api/webhooks/mux",
+  express.raw({
+    type: "application/json",
+    limit: "1mb",
+    inflate: false
+  }),
+  createMuxWebhookController({
+    processor: muxWebhookProcessor
+  })
+);
+
 app.use(express.json({ limit: "1mb" }));
 
 // Check that the backend is running.
@@ -294,6 +321,21 @@ const {
 
 const campusClassroomWorker = createCampusClassroomWorker();
 
+const {
+  createCommunityVideoCleanupWorker
+} = require("./workers/communityVideoCleanupWorker");
+
+const communityVideoCleanupWorker = (
+  process.env.COMMUNITY_VIDEOS_ENABLED === "true" ||
+  process.env.COMMUNITY_VIDEO_CLEANUP_ENABLED === "true"
+)
+  ? createCommunityVideoCleanupWorker({
+      database: pool,
+      intervalMs: 60000
+    })
+  : null;
+
+
 const SHUTDOWN_TIMEOUT_MS = 25000;
 
 let shuttingDown = false;
@@ -344,6 +386,7 @@ async function shutdown(signal, exitCode = 0) {
       tutorPresenceWorker?.stop(),
       stopCampusCleanupWorker(),
       campusClassroomWorker.stop(),
+      communityVideoCleanupWorker?.stop(),
       serverClosed,
     ]);
 
@@ -412,6 +455,13 @@ function startWorkers() {
   accountEmailWorker.start();
   startCampusCleanupWorker();
   campusClassroomWorker.start();
+
+  if (communityVideoCleanupWorker) {
+    communityVideoCleanupWorker.start();
+
+    console.log("Community video cleanup worker started.");
+  }
+
 
   if (tutorPresenceWorker) {
     try {

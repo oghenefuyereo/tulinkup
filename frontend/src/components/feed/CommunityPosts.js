@@ -11,6 +11,9 @@ import { UserAvatar } from "@/components/UserAvatar";
 import CommunityStudentAvatar from "@/components/community/CommunityStudentAvatar";
 
 import CommunityPostInteractions from "./CommunityPostInteractions";
+import CommunityVideoComposer from "./CommunityVideoComposer";
+import CommunityVideoPlayer from "./CommunityVideoPlayer";
+import { requestVideo, videoJson } from "./communityVideoApi";
 import { FeedIcon, RelativeTime, OwnerActions } from "./CommunityPostUI";
 
 const interactionsEnabled =
@@ -25,7 +28,8 @@ const fieldClass =
 const typeLabels = {
   text: "Post",
   question: "Question",
-  resource: "Resource"
+  resource: "Resource",
+  video: "Video"
 };
 
 const visibilityLabels = {
@@ -60,6 +64,63 @@ async function request(path = "", options = {}, educational = false) {
   }
 
   return data;
+}
+
+function comparePosts(a, b) {
+  const timestampDifference =
+    Date.parse(b.createdAt) - Date.parse(a.createdAt);
+
+  if (timestampDifference !== 0) {
+    return timestampDifference;
+  }
+
+  function microseconds(value) {
+    return Number(
+      (value.match(/\\.(\\d{1,6})/)?.[1] || "")
+        .padEnd(6, "0")
+        .slice(3, 6)
+    );
+  }
+
+  const precisionDifference =
+    microseconds(b.createdAt) - microseconds(a.createdAt);
+
+  if (precisionDifference !== 0) {
+    return precisionDifference;
+  }
+
+  const aId = BigInt(a.postId);
+  const bId = BigInt(b.postId);
+
+  return aId === bId ? 0 : aId > bId ? -1 : 1;
+}
+
+function mergePostPages(educational, videos) {
+  const combined = Array.from(
+    new Map(
+      [...educational.posts, ...videos.posts]
+        .map(post => [post.postId, post])
+    ).values()
+  ).sort(comparePosts);
+
+  const posts = combined.slice(0, 10);
+
+  const hasMore =
+    combined.length > 10 ||
+    educational.hasMore ||
+    videos.hasMore;
+
+  const last = posts[posts.length - 1];
+
+  return {
+    success: true,
+    posts,
+    hasMore: Boolean(hasMore && last),
+    nextCursor: hasMore && last ? {
+      postId: last.postId,
+      createdAt: last.createdAt
+    } : null
+  };
 }
 
 function PostEditor({
@@ -289,7 +350,8 @@ function PostEditor({
 
 export function CommunityPostComposer({
   onCreated,
-  educationalEnabled = false
+  educationalEnabled = false,
+  videoEnabled = false
 }) {
   const [selectedType, setSelectedType] = useState(null);
 
@@ -314,9 +376,19 @@ export function CommunityPostComposer({
           <h2 className="text-sm font-bold text-[#17233d]">
             {selectedType === "question" ? "Ask a question" :
              selectedType === "resource" ? "Share a resource" :
+             selectedType === "video" ? "Share a video" :
              "Create a post"}
           </h2>
 
+          {selectedType === "video" && videoEnabled ? (
+            <CommunityVideoComposer
+              onCreated={() => {
+                setSelectedType(null);
+                onCreated("video");
+              }}
+              onCancel={() => setSelectedType(null)}
+            />
+          ) : (
           <PostEditor
             key={selectedType}
             postType={selectedType}
@@ -328,6 +400,7 @@ export function CommunityPostComposer({
             onSubmit={createPost}
             onCancel={() => setSelectedType(null)}
           />
+          )}
         </>
       ) : (
         <div className="flex items-center gap-3">
@@ -354,8 +427,9 @@ export function CommunityPostComposer({
               key={type}
               type="button"
               disabled={
-                type === "video" ||
-                (type !== "text" && !educationalEnabled)
+                type === "video"
+                  ? !videoEnabled
+                  : type !== "text" && !educationalEnabled
               }
               onClick={() => setSelectedType(type)}
               className="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold text-[#26469b] hover:bg-[#f0f4fb] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:justify-center"
@@ -426,13 +500,23 @@ function PostCard({
   }
 
   async function updatePost(body) {
-    await request(`/${post.postId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(body)
-    }, educationalEnabled);
+    if (post.postType === "video") {
+      await requestVideo(
+        `/posts/${post.postId}`,
+        videoJson("PATCH", {
+          content: body.content,
+          visibility: body.visibility
+        })
+      );
+    } else {
+      await request(`/${post.postId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      }, educationalEnabled);
+    }
 
     onCancelEdit();
     onChanged();
@@ -507,8 +591,12 @@ function PostCard({
           initialTitle={post.title || ""}
           initialSubject={post.subject || ""}
           initialResourceUrl={post.resourceUrl || ""}
-          postType={post.postType || "text"}
-          educationalEnabled={educationalEnabled}
+          postType={
+            post.postType === "video" ? "text" : post.postType || "text"
+          }
+          educationalEnabled={
+            post.postType !== "video" && educationalEnabled
+          }
           submitLabel="Save changes"
           onSubmit={updatePost}
           onCancel={onCancelEdit}
@@ -533,19 +621,31 @@ function PostCard({
                 )}
               </div>
 
-              <h3 className="break-words text-lg font-extrabold text-[#17233d] [overflow-wrap:anywhere]">
-                {post.title}
-              </h3>
+              {post.postType !== "video" && (
+                <>
+                  <h3 className="break-words text-lg font-extrabold text-[#17233d] [overflow-wrap:anywhere]">
+                    {post.title}
+                  </h3>
 
-              <p className="break-words text-xs font-semibold text-[#68758c]">
-                Subject: {post.subject}
-              </p>
+                  <p className="break-words text-xs font-semibold text-[#68758c]">
+                    Subject: {post.subject}
+                  </p>
+                </>
+              )}
             </>
           )}
 
           <p className="whitespace-pre-wrap break-words text-sm leading-7 text-[#17233d] [overflow-wrap:anywhere]">
             {post.content}
           </p>
+
+          {post.postType === "video" && post.video && (
+            <CommunityVideoPlayer
+              key={`${post.postId}:${post.editedAt || ""}:${post.visibility}`}
+              postId={post.postId}
+              video={post.video}
+            />
+          )}
 
           {post.postType === "resource" &&
             typeof post.resourceUrl === "string" &&
@@ -648,11 +748,13 @@ function PostCard({
 export function CommunityPostFeed({
   revision,
   educationalEnabled = false,
+  videoEnabled = false,
   postType = null
 }) {
   const heading =
     postType === "question" ? "Community questions" :
     postType === "resource" ? "Learning resources" :
+    postType === "video" ? "Learning videos" :
     postType === "text" ? "Community posts" :
     educationalEnabled ? "Community learning" : "Community posts";
   const [posts, setPosts] = useState([]);
@@ -683,7 +785,7 @@ export function CommunityPostFeed({
       limit: "10"
     });
 
-    if (educationalEnabled && postType) {
+    if (educationalEnabled && postType && postType !== "video") {
       params.set("postType", postType);
     }
 
@@ -697,9 +799,26 @@ export function CommunityPostFeed({
     }
 
     try {
-      const data = await request(`?${params}`, {
-        signal: controller.signal
-      }, educationalEnabled);
+      const options = { signal: controller.signal };
+
+      let data;
+
+      if (videoEnabled && postType === "video") {
+        data = await requestVideo(`/posts?${params}`, options);
+      } else if (videoEnabled && !postType && educationalEnabled) {
+        const [educational, videos] = await Promise.all([
+          request(`?${params}`, options, true),
+          requestVideo(`/posts?${params}`, options)
+        ]);
+
+        data = mergePostPages(educational, videos);
+      } else {
+        data = await request(
+          `?${params}`,
+          options,
+          educationalEnabled
+        );
+      }
 
       if (controller.signal.aborted) return;
 
@@ -727,7 +846,7 @@ export function CommunityPostFeed({
         setLoading(false);
       }
     }
-  }, [educationalEnabled, postType]);
+  }, [educationalEnabled, videoEnabled, postType]);
 
   useEffect(() => {
     const timer = setTimeout(() => load(), 0);
