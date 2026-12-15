@@ -763,22 +763,42 @@ export function CommunityPostFeed({
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [refresh, setRefresh] = useState(0);
+  const [updatesAvailable, setUpdatesAvailable] = useState(false);
+
+  const feedHead = useRef(null);
 
   const activeRequest = useRef(null);
 
-  const load = useCallback(async (nextCursor = null) => {
+  const load = useCallback(async (
+    nextCursor = null,
+    background = false
+  ) => {
+    if (
+      background &&
+      (
+        activeRequest.current ||
+        document.visibilityState !== "visible"
+      )
+    ) {
+      return;
+    }
+
     activeRequest.current?.abort();
 
     const controller = new AbortController();
     activeRequest.current = controller;
 
-    setLoading(true);
-    setError("");
+    if (!background) {
+      setLoading(true);
+      setError("");
 
-    if (!nextCursor) {
-      setPosts([]);
-      setCursor(null);
-      setEditingId(null);
+      if (!nextCursor) {
+        setPosts([]);
+        setCursor(null);
+        setEditingId(null);
+        setUpdatesAvailable(false);
+        feedHead.current = null;
+      }
     }
 
     const params = new URLSearchParams({
@@ -822,6 +842,75 @@ export function CommunityPostFeed({
 
       if (controller.signal.aborted) return;
 
+      if (!Array.isArray(data.posts)) {
+        throw new Error("Unable to load community content.");
+      }
+
+      if (!nextCursor) {
+        const nextHead = data.posts.map(
+          post => String(post.postId)
+        );
+
+        if (
+          background &&
+          feedHead.current !== null &&
+          feedHead.current.length > 0 &&
+          nextHead.length > 0
+        ) {
+          const changed =
+            feedHead.current.length !== nextHead.length ||
+            feedHead.current.some(
+              (id, index) => id !== nextHead[index]
+            );
+
+          // Keep the current scroll position and video playback.
+          // Notify the user when the feed order has changed.
+          setUpdatesAvailable(changed);
+
+          const latestPosts = new Map(
+            data.posts.map(
+              post => [String(post.postId), post]
+            )
+          );
+
+          setPosts(previous => {
+            let updated = false;
+
+            const result = previous.map(post => {
+              const latest = latestPosts.get(
+                String(post.postId)
+              );
+
+              if (
+                !latest ||
+                JSON.stringify(latest) === JSON.stringify(post)
+              ) {
+                return post;
+              }
+
+              updated = true;
+              return latest;
+            });
+
+            return updated ? result : previous;
+          });
+
+          if (!changed) {
+            feedHead.current = nextHead;
+          }
+
+          return;
+        }
+
+        // Initial loading, explicit updates, or an empty feed.
+        feedHead.current = nextHead;
+        setUpdatesAvailable(false);
+
+        if (background) {
+          setError("");
+        }
+      }
+
       setPosts(previous => {
         const combined = nextCursor
           ? [...previous, ...data.posts]
@@ -839,10 +928,23 @@ export function CommunityPostFeed({
       );
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error.message);
+        if ([401, 403].includes(error.status)) {
+          setPosts([]);
+          setCursor(null);
+          setEditingId(null);
+          setUpdatesAvailable(false);
+          feedHead.current = null;
+          setError("Please sign in to continue.");
+        } else if (!background) {
+          setError(error.message);
+        }
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+      }
+
+      if (!controller.signal.aborted && !background) {
         setLoading(false);
       }
     }
@@ -856,6 +958,49 @@ export function CommunityPostFeed({
       activeRequest.current?.abort();
     };
   }, [load, revision, refresh]);
+
+  useEffect(() => {
+    let lastCheck = 0;
+
+    function checkForUpdates() {
+      if (
+        document.visibilityState !== "visible" ||
+        Date.now() - lastCheck < 15000
+      ) {
+        return;
+      }
+
+      lastCheck = Date.now();
+
+      void load(null, true);
+    }
+
+    const interval = window.setInterval(
+      checkForUpdates,
+      60000
+    );
+
+    window.addEventListener("focus", checkForUpdates);
+
+    document.addEventListener(
+      "visibilitychange",
+      checkForUpdates
+    );
+
+    return () => {
+      window.clearInterval(interval);
+
+      window.removeEventListener(
+        "focus",
+        checkForUpdates
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        checkForUpdates
+      );
+    };
+  }, [load]);
 
   function reload() {
     setRefresh(value => value + 1);
@@ -872,14 +1017,16 @@ export function CommunityPostFeed({
           {heading}
         </h2>
 
-        <button
-          type="button"
-          disabled={loading}
-          onClick={reload}
-          className="text-sm font-bold text-[#26469b] disabled:opacity-50"
-        >
-          Refresh
-        </button>
+        {updatesAvailable && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={reload}
+            className="rounded-full bg-[#edf1fa] px-3 py-2 text-xs font-bold text-[#26469b] hover:bg-[#dbe4f5] disabled:opacity-50"
+          >
+            New feed updates available
+          </button>
+        )}
       </div>
 
       {posts.map(post => (
