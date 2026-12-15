@@ -20,76 +20,6 @@ const filters = [
   "Videos",
 ];
 
-// Features planned for the educational community.
-const communityFeatures = [
-  {
-    title: "Educational posts",
-    description: "Share knowledge and useful learning tips.",
-    icon: "book",
-  },
-  {
-    title: "Learning videos",
-    description: "Discover educational videos from the community.",
-    icon: "courses",
-  },
-  {
-    title: "Student questions",
-    description: "Ask questions and learn from other members.",
-    icon: "message",
-  },
-  {
-    title: "Learning resources",
-    description: "Discover and share helpful study materials.",
-    icon: "bookmark",
-  },
-  {
-    title: "Followers and following",
-    description: "Follow tutors and students and stay connected with their learning journeys.",
-    icon: "user",
-  },
-  {
-    title: "Community discussions",
-    description: "Exchange ideas and participate in educational discussions.",
-    icon: "message",
-  },
-  {
-    title: "Learning collaboration",
-    description: "Connect with other learners and collaborate on educational activities.",
-    icon: "dashboard",
-  },
-];
-
-function SectionHeading({ title, href, linkLabel, icon, actions }) {
-  return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2">
-        <Icon
-          name={icon}
-          className="h-5 w-5 text-[#26469b]"
-        />
-
-        <h2 className="text-lg font-extrabold text-[#17233d]">
-          {title}
-        </h2>
-      </div>
-
-      {(href || actions) && (
-        <div className="flex shrink-0 items-center gap-3">
-          {href && (
-            <Link
-              href={href}
-              className="whitespace-nowrap text-sm font-bold text-[#26469b] hover:underline"
-            >
-              {linkLabel}
-            </Link>
-          )}
-          {actions}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function EmptyState({ message, href, label }) {
   return (
     <div className="rounded-xl bg-[#f7f9fd] p-6 text-center">
@@ -144,37 +74,6 @@ export function LearningFeed() {
       ["For you", "Posts", "Questions", "Resources"].includes(activeFilter) ||
       (videoEnabled && activeFilter === "Videos")
     );
-
-  const showCommunity =
-    activeFilter === "For you" ||
-    activeFilter === "Posts" ||
-    activeFilter === "Videos";
-
-  const visibleFeatures = communityFeatures.filter((feature) => {
-    if (
-      videoEnabled &&
-      feature.title === "Learning videos"
-    ) return false;
-    if (
-      canUsePosts &&
-      feature.title === "Educational posts"
-    ) return false;
-    if (
-      canUsePosts &&
-      educationalEnabled &&
-      ["Student questions", "Learning resources"].includes(feature.title)
-    ) return false;
-
-    if (activeFilter === "Videos") {
-      return feature.title === "Learning videos";
-    }
-
-    if (activeFilter === "Posts") {
-      return feature.title !== "Learning videos";
-    }
-
-    return true;
-  });
 
   return (
     <section
@@ -301,47 +200,6 @@ export function LearningFeed() {
         <EmptyState message="Educational community content is available to eligible students." />
       )}
 
-      {/* Upcoming educational community features. */}
-      {showCommunity &&
-        visibleFeatures.length > 0 &&
-        !(canUsePosts && activeFilter === "Posts") && (
-        <section className="panel p-5">
-          <SectionHeading
-            title="Learning community"
-            icon="courses"
-          />
-
-          <div className="space-y-3">
-            {visibleFeatures.map((feature) => (
-              <div
-                key={feature.title}
-                className="flex items-start gap-3 rounded-xl border border-[#e7eaf1] p-4"
-              >
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#edf1fa]">
-                  <Icon
-                    name={feature.icon}
-                    className="h-5 w-5 text-[#26469b]"
-                  />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-[#17233d]">
-                    {feature.title}
-                  </h3>
-
-                  <p className="mt-1 text-sm leading-6 text-[#68758c]">
-                    {feature.description}
-                  </p>
-
-                  <span className="mt-2 inline-block rounded-full bg-[#f5c518]/15 px-3 py-1 text-xs font-bold text-[#173472]">
-                    Coming soon
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </section>
   );
 }
