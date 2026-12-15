@@ -56,6 +56,7 @@ function formatCurrency(cents) {
 export function TutorCard({
   tutor,
   showQuickActions = false,
+  compact = false,
 }) {
   // Get the tutor's name or use a default value.
   const name = tutor.name || tutor.full_name || "Tutor";
@@ -121,7 +122,124 @@ export function TutorCard({
     /^[1-9]\d{0,18}$/.test(tutorUserId) &&
     BigInt(tutorUserId) <= 9223372036854775807n;
 
-  // Display the tutor's profile information inside a card.
+  // Compact card for Learning Feed recommendations only.
+  if (compact) {
+    const profileHref =
+      `/tutors/${encodeURIComponent(tutor.slug)}`;
+
+    const subjectNames = subjects
+      .map(subject =>
+        typeof subject === "string"
+          ? subject
+          : subject?.name
+      )
+      .filter(subject =>
+        typeof subject === "string" && subject.trim()
+      );
+
+    const mainSubject = subjectNames[0] || title;
+
+    return (
+      <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#e5e9f0] bg-white shadow-sm transition hover:shadow-md">
+        <Link
+          href={profileHref}
+          aria-label={`View ${name}'s tutor profile`}
+          className="relative block aspect-[4/3] overflow-hidden bg-[#eef2f8]"
+        >
+          {image ? (
+            <Image
+              src={image.url}
+              alt={image.alt || name}
+              fill
+              className="object-cover object-top"
+              sizes="(max-width: 640px) 45vw, 190px"
+            />
+          ) : (
+            <div className="grid h-full place-items-center text-4xl font-bold text-[#9aa6bd]">
+              {name.charAt(0).toUpperCase()}
+            </div>
+          )}
+        </Link>
+
+        <div className="flex min-w-0 flex-1 flex-col p-2.5 sm:p-3">
+          <div className="min-h-5 min-w-0 [&>*]:static! [&>*]:max-w-full! [&>*]:px-1.5! [&>*]:py-0.5! [&>*]:text-[10px]! [&>*]:shadow-none!">
+            <TutorPresenceBadge
+              tutorUserId={tutorUserId}
+              initialStatus={tutor.presenceStatus}
+              variant="card"
+            />
+          </div>
+
+          <Link
+            href={profileHref}
+            className="mt-1.5 block min-w-0 hover:text-[#26469b]"
+          >
+            <h3 className="line-clamp-2 min-h-10 text-sm font-extrabold leading-5 text-[#17233d]">
+              {name}
+            </h3>
+          </Link>
+
+          <p
+            title={mainSubject}
+            className="mt-0.5 truncate text-xs font-medium text-[#68758c]"
+          >
+            {mainSubject}
+          </p>
+
+          {verified && (
+            <span className="mt-1 text-[10px] font-semibold text-[#26469b]">
+              ✓ Verified tutor
+            </span>
+          )}
+
+          <div className="mt-auto pt-2.5">
+            {!hasValidRate ? (
+              <p className="text-xs font-bold text-[#68758c]">
+                Rate unavailable
+              </p>
+            ) : isFree ? (
+              <p className="text-base font-extrabold text-[#118447]">
+                Free
+              </p>
+            ) : (
+              <p className="text-sm font-extrabold text-[#173472]">
+                {formatCurrency(hourlyRateCents)}
+                <span className="ml-0.5 text-[10px] font-medium text-[#68758c]">
+                  CAD/hr
+                </span>
+              </p>
+            )}
+
+            {hasValidRate && !isFree && (
+              <p className="mt-1 text-[10px] font-medium text-[#9f7500]">
+                Paid bookings soon
+              </p>
+            )}
+
+            <Link
+              href={
+                isFree && showQuickActions
+                  ? `${profileHref}/book`
+                  : profileHref
+              }
+              className="mt-2 flex w-full items-center justify-center rounded-lg bg-[#26469b] px-2 py-2 text-center text-xs font-bold text-white transition hover:bg-[#173472]"
+              aria-label={
+                isFree && showQuickActions
+                  ? `LinkUp with ${name}`
+                  : `View ${name}'s profile`
+              }
+            >
+              {isFree && showQuickActions
+                ? "LinkUp"
+                : "View profile"}
+            </Link>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  // Display the full tutor card on marketplace pages.
   return (
     <article className="group overflow-hidden rounded-[22px] border border-[#e5e9f0] bg-white shadow-[0_12px_35px_rgba(33,52,91,.07)] transition hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(33,52,91,.12)]">
       {/* Display the tutor's profile image and availability status. */}

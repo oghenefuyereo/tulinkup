@@ -2,7 +2,7 @@
 
 import { UserAvatar } from "@/components/UserAvatar";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import {
   CommunityPostComposer,
@@ -63,7 +63,7 @@ const communityFeatures = [
   },
 ];
 
-function SectionHeading({ title, href, linkLabel, icon }) {
+function SectionHeading({ title, href, linkLabel, icon, actions }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
@@ -77,13 +77,18 @@ function SectionHeading({ title, href, linkLabel, icon }) {
         </h2>
       </div>
 
-      {href && (
-        <Link
-          href={href}
-          className="text-sm font-bold text-[#26469b] hover:underline"
-        >
-          {linkLabel}
-        </Link>
+      {(href || actions) && (
+        <div className="flex shrink-0 items-center gap-3">
+          {href && (
+            <Link
+              href={href}
+              className="whitespace-nowrap text-sm font-bold text-[#26469b] hover:underline"
+            >
+              {linkLabel}
+            </Link>
+          )}
+          {actions}
+        </div>
       )}
     </div>
   );
@@ -105,6 +110,161 @@ function EmptyState({ message, href, label }) {
         </Link>
       )}
     </div>
+  );
+}
+
+function TutorRecommendationCarousel({
+  tutors,
+  tutorsError
+}) {
+  const railRef = useRef(null);
+
+  const [edges, setEdges] = useState({
+    previous: false,
+    next: false
+  });
+
+  const recommended = tutors.slice(0, 3);
+  const count = recommended.length;
+
+  useEffect(() => {
+    const rail = railRef.current;
+
+    if (!rail) return;
+
+    function updateEdges() {
+      const previous = rail.scrollLeft > 3;
+
+      const next =
+        rail.scrollLeft + rail.clientWidth <
+        rail.scrollWidth - 3;
+
+      setEdges(current => (
+        current.previous === previous &&
+        current.next === next
+          ? current
+          : { previous, next }
+      ));
+    }
+
+    const frame = requestAnimationFrame(updateEdges);
+
+    rail.addEventListener("scroll", updateEdges, {
+      passive: true
+    });
+
+    window.addEventListener("resize", updateEdges);
+
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateEdges)
+        : null;
+
+    observer?.observe(rail);
+
+    return () => {
+      cancelAnimationFrame(frame);
+
+      observer?.disconnect();
+
+      rail.removeEventListener("scroll", updateEdges);
+      window.removeEventListener("resize", updateEdges);
+    };
+  }, [count, tutorsError]);
+
+  function move(direction) {
+    const rail = railRef.current;
+
+    if (!rail || !rail.firstElementChild) return;
+
+    const cardWidth =
+      rail.firstElementChild.getBoundingClientRect().width;
+
+    const gap =
+      Number.parseFloat(getComputedStyle(rail).columnGap) || 0;
+
+    const reduceMotion =
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    rail.scrollBy({
+      left: direction * (cardWidth + gap),
+      behavior: reduceMotion ? "auto" : "smooth"
+    });
+  }
+
+  const arrowClass =
+    "grid h-8 w-8 place-items-center rounded-full border border-[#dce3ee] bg-white text-xl font-bold text-[#26469b] hover:bg-[#edf1fa] disabled:opacity-30";
+
+  return (
+    <section className="panel min-w-0 overflow-hidden p-4 sm:p-5">
+      <SectionHeading
+        title="Tutor recommendations"
+        href="/tutors"
+        linkLabel="View all"
+        icon="user"
+        actions={
+          !tutorsError && (edges.previous || edges.next) ? (
+            <div className="hidden items-center gap-1 sm:flex">
+              <button
+                type="button"
+                aria-label="Previous tutor"
+                disabled={!edges.previous}
+                onClick={() => move(-1)}
+                className={arrowClass}
+              >
+                <span aria-hidden="true">‹</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Next tutor"
+                disabled={!edges.next}
+                onClick={() => move(1)}
+                className={arrowClass}
+              >
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          ) : null
+        }
+      />
+
+      {tutorsError ? (
+        <EmptyState
+          message="Unable to load tutors right now."
+          href="/tutors"
+          label="Browse tutors"
+        />
+      ) : count === 0 ? (
+        <EmptyState
+          message="No tutor profiles are currently available."
+          href="/tutors"
+          label="Find a tutor"
+        />
+      ) : (
+        <div
+          ref={railRef}
+          role="list"
+          aria-label="Recommended tutors"
+          tabIndex={0}
+          className="flex min-w-0 snap-x snap-mandatory items-stretch gap-2.5 overflow-x-auto overscroll-x-contain pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[#26469b] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3"
+        >
+          {recommended.map(tutor => (
+            <div
+              key={tutor.id ?? tutor.slug}
+              role="listitem"
+              className="min-w-[128px] max-w-[190px] shrink-0 basis-[44%] snap-start md:basis-[30%]"
+            >
+              <TutorCard
+                tutor={tutor}
+                showQuickActions
+                compact
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -326,40 +486,12 @@ export function LearningFeed({
         </section>
       )}
 
-      {/* Real approved tutor profiles. */}
+      {/* Compact horizontal tutor recommendations. */}
       {showTutors && (
-        <section className="panel p-4 sm:p-5">
-          <SectionHeading
-            title="Tutor recommendations"
-            href="/tutors"
-            linkLabel="View all"
-            icon="user"
-          />
-
-          {tutorsError ? (
-            <EmptyState
-              message="Unable to load tutors right now."
-              href="/tutors"
-              label="Browse tutors"
-            />
-          ) : tutors.length === 0 ? (
-            <EmptyState
-              message="No tutor profiles are currently available."
-              href="/tutors"
-              label="Find a tutor"
-            />
-          ) : (
-            <div className="grid gap-4">
-              {tutors.slice(0, 3).map((tutor) => (
-                <TutorCard
-                  key={tutor.id ?? tutor.slug}
-                  tutor={tutor}
-                  showQuickActions
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        <TutorRecommendationCarousel
+          tutors={tutors}
+          tutorsError={tutorsError}
+        />
       )}
 
       {showPosts && (
