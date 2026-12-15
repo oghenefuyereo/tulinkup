@@ -447,12 +447,12 @@ test("unauthenticated educational request rejected", async () => {
   assert.equal(res.statusCode, 401);
 });
 
-test("tutor educational request rejected", async () => {
+test("administrator educational request rejected", async () => {
   const res = response();
 
   await controller().createEducational(
     request({
-      user: { userId: "10", role: "tutor" }
+      user: { userId: "10", role: "admin" }
     }),
     res
   );
@@ -733,4 +733,76 @@ test("legacy and educational writes share rate limits", async () => {
   await api.createEducational(request(), res);
 
   assert.equal(res.statusCode, 429);
+});
+
+
+for (const input of [question, resource]) {
+  test(`verified tutor can publish ${input.postType}`, async () => {
+    const api = controller({
+      async createEducational(actor, body) {
+        assert.equal(actor, "10");
+        assert.equal(body.postType, input.postType);
+
+        return {
+          postId: "20",
+          createdAt: now,
+          visibility: body.visibility
+        };
+      }
+    });
+
+    const res = response();
+
+    await api.createEducational(request({
+      user: {
+        userId: "10",
+        role: "tutor",
+        verificationRequired: false
+      },
+      body: input
+    }), res);
+
+    assert.equal(res.statusCode, 201);
+  });
+}
+
+test("verified tutor can retrieve educational feed", async () => {
+  const api = controller({
+    async listEducational(actor) {
+      assert.equal(actor, "10");
+      return feed([databasePost()]);
+    }
+  });
+
+  const res = response();
+
+  await api.listEducational(request({
+    user: {
+      userId: "10",
+      role: "tutor",
+      verificationRequired: false
+    }
+  }), res);
+
+  assert.equal(res.statusCode, 200);
+});
+
+test("unverified tutor cannot publish educational content", async () => {
+  const api = controller({
+    async createEducational() {
+      assert.fail("Unauthorized service access");
+    }
+  });
+
+  const res = response();
+
+  await api.createEducational(request({
+    user: {
+      userId: "10",
+      role: "tutor",
+      verificationRequired: true
+    }
+  }), res);
+
+  assert.equal(res.statusCode, 403);
 });

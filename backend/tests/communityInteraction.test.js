@@ -158,12 +158,12 @@ test("authentication required", async () => {
   );
 });
 
-test("tutors cannot use student interactions", async () => {
+test("administrators cannot use community interactions", async () => {
   const { run } = setup();
 
   assert.equal(
     (await run("getSummary", {
-      user: { userId: "1", role: "tutor" }
+      user: { userId: "1", role: "admin" }
     })).statusCode,
     403
   );
@@ -480,4 +480,67 @@ test("reaction request rate limit enforced", async () => {
   } finally {
     Date.now = originalNow;
   }
+});
+
+
+const verifiedTutor = {
+  userId: "1",
+  role: "tutor",
+  verificationRequired: false
+};
+
+for (const [method, body, expected] of [
+  ["getSummary", undefined, 200],
+  ["setReaction", { reactionType: "like" }, 200],
+  ["removeReaction", undefined, 200],
+  ["listComments", undefined, 200],
+  ["createComment", { content: "Tutor comment" }, 201],
+  ["createComment", {
+    content: "Tutor reply",
+    parentCommentId: "25"
+  }, 201],
+  ["updateComment", { content: "Updated comment" }, 200],
+  ["deleteComment", undefined, 200]
+]) {
+  test(`verified tutor can ${method}`, async () => {
+    const { run } = setup();
+
+    const res = await run(method, {
+      user: verifiedTutor,
+      body
+    });
+
+    assert.equal(res.statusCode, expected);
+  });
+}
+
+test("unverified tutor interactions are denied", async () => {
+  const { run, calls } = setup();
+
+  const res = await run("getSummary", {
+    user: {
+      ...verifiedTutor,
+      verificationRequired: true
+    }
+  });
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(calls.length, 0);
+});
+
+test("database tutor interaction denial returns 403", async () => {
+  const { run } = setup({
+    async getSummary() {
+      throw Object.assign(
+        new Error("Community access denied"),
+        { code: "42501" }
+      );
+    }
+  });
+
+  const res = await run("getSummary", {
+    user: verifiedTutor
+  });
+
+  assert.equal(res.statusCode, 403);
 });

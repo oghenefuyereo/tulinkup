@@ -65,7 +65,8 @@ export function LearningFeed() {
   const canUsePosts =
     postsEnabled &&
     !authLoading &&
-    user?.role === "student" &&
+    ["student", "tutor"].includes(user?.role) &&
+    !user?.verificationRequired &&
     Boolean(accountId);
 
   const showPosts =
@@ -92,7 +93,7 @@ export function LearningFeed() {
 
         {canUsePosts ? (
           <CommunityPostComposer
-            key={String(accountId)}
+            key={`${user.role}:${accountId}`}
             educationalEnabled={educationalEnabled}
             videoEnabled={videoEnabled}
             onCreated={type => {
@@ -150,7 +151,7 @@ export function LearningFeed() {
                 : "Share posts, ask questions and recommend learning resources. Video is coming soon."
               : "Text posts are available. Video, questions and resources are coming soon."
             : postsEnabled
-              ? "Community posting is available to eligible students."
+              ? "Community posting is available to eligible students and tutors."
               : "Community posting is coming soon."}
         </p>
       </div>
@@ -180,7 +181,7 @@ export function LearningFeed() {
 
       {showPosts && (
         <CommunityPostFeed
-          key={`${accountId}:${activeFilter}`}
+          key={`${user.role}:${accountId}:${activeFilter}`}
           revision={postRevision}
           educationalEnabled={educationalEnabled}
           videoEnabled={videoEnabled}
@@ -197,7 +198,7 @@ export function LearningFeed() {
         ["Questions", "Resources"].includes(activeFilter) ||
         (videoEnabled && activeFilter === "Videos")
       ) && (
-        <EmptyState message="Educational community content is available to eligible students." />
+        <EmptyState message="Educational community content is available to eligible students and tutors." />
       )}
 
     </section>

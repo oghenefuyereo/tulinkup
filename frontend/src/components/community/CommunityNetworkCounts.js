@@ -11,7 +11,7 @@ function validCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function NetworkCounts({ accountKey }) {
+function NetworkCounts({ accountKey, postStatistic }) {
   const [counts, setCounts] = useState(null);
 
   useEffect(() => {
@@ -65,7 +65,7 @@ function NetworkCounts({ accountKey }) {
   }, [accountKey]);
 
   return (
-    <div className="mt-6 grid grid-cols-3 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
+    <div className={`mt-6 grid ${postStatistic ? "grid-cols-4" : "grid-cols-3"} divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4`}>
       {[
         { label: "Followers", key: "followers" },
         { label: "Following", key: "following" }
@@ -95,11 +95,13 @@ function NetworkCounts({ accountKey }) {
           Completed sessions
         </p>
       </div>
+
+      {postStatistic}
     </div>
   );
 }
 
-export default function CommunityNetworkCounts() {
+export default function CommunityNetworkCounts({ postStatistic = null } = {}) {
   const { user, loading } = useAuth();
 
   const accountId = user?.userId ?? user?.id;
@@ -118,6 +120,7 @@ export default function CommunityNetworkCounts() {
     <NetworkCounts
       key={accountKey}
       accountKey={accountKey}
+      postStatistic={postStatistic}
     />
   );
 }

@@ -312,6 +312,7 @@ export default async function ProfilePage({
         extras={extras}
         slug={slug}
         owner
+        ownerId={String(user.userId ?? user.id ?? "")}
         extrasUnavailable={extrasUnavailable}
       />
     </DashboardShell>

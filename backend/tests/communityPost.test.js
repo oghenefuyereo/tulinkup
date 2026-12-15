@@ -198,7 +198,7 @@ test("unauthenticated requests are rejected", async () => {
   assert.equal(res.statusCode, 401);
 });
 
-test("tutor access is rejected", async () => {
+test("administrator access is rejected", async () => {
   const controller = createCommunityPostController({
     service: {},
     enabled: () => true
@@ -207,7 +207,7 @@ test("tutor access is rejected", async () => {
   const res = response();
 
   await controller.list(request({
-    user: { userId: "2", role: "tutor" }
+    user: { userId: "2", role: "admin" }
   }), res);
 
   assert.equal(res.statusCode, 403);
@@ -272,4 +272,82 @@ test("API write rate limit rejects excess attempts", async () => {
   await controller.create(request(), res);
 
   assert.equal(res.statusCode, 429);
+});
+
+
+test("verified tutor can retrieve community posts", async () => {
+  const controller = createCommunityPostController({
+    enabled: () => true,
+    service: {
+      async list(actor) {
+        assert.equal(actor, "2");
+        return {
+          posts: [],
+          hasMore: false,
+          nextCursor: null
+        };
+      }
+    }
+  });
+
+  const res = response();
+
+  await controller.list(request({
+    user: {
+      userId: "2",
+      role: "tutor",
+      verificationRequired: false
+    }
+  }), res);
+
+  assert.equal(res.statusCode, 200);
+});
+
+test("unverified tutor cannot retrieve posts", async () => {
+  const controller = createCommunityPostController({
+    enabled: () => true,
+    service: {
+      async list() {
+        assert.fail("Unauthorized service access");
+      }
+    }
+  });
+
+  const res = response();
+
+  await controller.list(request({
+    user: {
+      userId: "2",
+      role: "tutor",
+      verificationRequired: true
+    }
+  }), res);
+
+  assert.equal(res.statusCode, 403);
+});
+
+test("database tutor eligibility denial returns 403", async () => {
+  const controller = createCommunityPostController({
+    enabled: () => true,
+    service: {
+      async list() {
+        throw Object.assign(
+          new Error("Community access denied"),
+          { code: "42501" }
+        );
+      }
+    }
+  });
+
+  const res = response();
+
+  await controller.list(request({
+    user: {
+      userId: "2",
+      role: "tutor",
+      verificationRequired: false
+    }
+  }), res);
+
+  assert.equal(res.statusCode, 403);
 });

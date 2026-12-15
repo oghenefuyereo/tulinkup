@@ -17,8 +17,8 @@ function MemberProfile({ userId, viewerRole }) {
 
   const canShowPosts =
     PROFILE_POSTS_ENABLED &&
-    viewerRole === "student" &&
-    profile?.role === "student" &&
+    ["student", "tutor"].includes(viewerRole) &&
+    ["student", "tutor"].includes(profile?.role) &&
     profile?.canViewDetails === true;
 
   const {

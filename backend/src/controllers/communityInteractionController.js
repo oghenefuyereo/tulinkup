@@ -265,7 +265,7 @@ function createCommunityInteractionController({
       }
 
       if (
-        req.user.role !== "student" ||
+        !["student", "tutor"].includes(req.user.role) ||
         req.user.verificationRequired
       ) {
         return failure(

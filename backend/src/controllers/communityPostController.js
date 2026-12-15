@@ -310,7 +310,7 @@ function createCommunityPostController({
       }
 
       if (
-        req.user.role !== "student" ||
+        !["student", "tutor"].includes(req.user.role) ||
         req.user.verificationRequired
       ) {
         return res.status(403).json({

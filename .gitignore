@@ -20,3 +20,9 @@ dist/
 
 # Editor
 .vscode/
+.vercel
+.env*
+
+# Allow safe environment templates
+!.env.example
+!.env.*.example

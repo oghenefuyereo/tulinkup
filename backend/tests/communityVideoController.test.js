@@ -175,8 +175,14 @@ async function fixture(t, overrides = {}) {
     if (account && account !== "anonymous") {
       req.user = {
         userId: "15",
-        role: account === "tutor" ? "tutor" : "student",
-        verificationRequired: account === "unverified"
+        role: account === "admin"
+          ? "admin"
+          : ["tutor", "unverified-tutor"].includes(account)
+            ? "tutor"
+            : "student",
+        verificationRequired: [
+          "unverified", "unverified-tutor"
+        ].includes(account)
       };
     }
 
@@ -286,12 +292,13 @@ test("Disabled feature blocks all video endpoints", async t => {
   assert.equal(counts.services, 0);
 });
 
-test("Anonymous, tutor and unverified users are blocked", async t => {
+test("Anonymous, administrator and unverified users are blocked", async t => {
   const { request, counts } = await fixture(t);
 
   for (const [account, status] of [
     ["anonymous", 401],
-    ["tutor", 403],
+    ["admin", 403],
+    ["unverified-tutor", 403],
     ["unverified", 403]
   ]) {
     const result = await request("GET", "/posts", {
@@ -494,4 +501,91 @@ test("Internal errors do not leak provider details", async t => {
       "Private provider information"
     )
   );
+});
+
+
+test("Verified tutor can use all six video endpoints", async t => {
+  const { request, counts } = await fixture(t);
+
+  for (const [method, path, body] of endpoints) {
+    const result = await request(method, path, {
+      account: "tutor",
+      body
+    });
+
+    assert.equal(
+      result.status,
+      method === "POST" ? 201 : 200
+    );
+
+    assert.equal(result.data.success, true);
+    assert.equal(result.cacheControl, "private, no-store");
+  }
+
+  assert.equal(counts.authenticated, 6);
+});
+
+test("Unauthorized accounts cannot access video services", async t => {
+  const { request, counts } = await fixture(t);
+
+  for (const [account, expected] of [
+    ["anonymous", 401],
+    ["admin", 403],
+    ["unverified", 403],
+    ["unverified-tutor", 403]
+  ]) {
+    for (const [method, path, body] of endpoints) {
+      const result = await request(method, path, {
+        account,
+        body
+      });
+
+      assert.equal(result.status, expected);
+      assert.equal(result.data.uploadUrl, undefined);
+      assert.equal(result.data.playbackUrl, undefined);
+    }
+  }
+
+  assert.equal(counts.services, 0);
+});
+
+test("Database tutor upload denial returns 403", async t => {
+  const { request } = await fixture(t, {
+    workflow: {
+      async createUpload() {
+        throw Object.assign(
+          new Error("Community access denied"),
+          { code: "42501" }
+        );
+      }
+    }
+  });
+
+  const result = await request("POST", "/uploads", {
+    account: "tutor",
+    body: uploadInput
+  });
+
+  assert.equal(result.status, 403);
+  assert.equal(result.data.uploadUrl, undefined);
+});
+
+test("Restricted tutor playback returns 404", async t => {
+  const { request } = await fixture(t, {
+    workflow: {
+      async createPlayback() {
+        return null;
+      }
+    }
+  });
+
+  const result = await request(
+    "GET",
+    `/posts/${postId}/playback`,
+    { account: "tutor" }
+  );
+
+  assert.equal(result.status, 404);
+  assert.equal(result.data.playbackUrl, undefined);
+  assert.equal(result.data.thumbnailUrl, undefined);
 });

@@ -10,6 +10,8 @@ import Image from "next/image";
 // Import Link to navigate between pages in Next.js.
 import Link from "next/link";
 import CommunityNetworkCounts from "@/components/community/CommunityNetworkCounts";
+import TutorProfilePosts from "@/components/feed/TutorProfilePosts";
+import TutorProfilePostCount from "@/components/feed/TutorProfilePostCount";
 
 // Import the components used on the tutor profile page.
 
@@ -76,6 +78,7 @@ export default function TutorProfileContent({
   extras,
   slug,
   owner = false,
+  ownerId = null,
   showVisitorActions = false,
   extrasUnavailable = false,
 }) {
@@ -231,6 +234,19 @@ export default function TutorProfileContent({
     );
   }
 
+  const postAuthorId = String(
+    owner
+      ? ownerId ?? ""
+      : tutor.userId ?? tutor.user_id ?? ""
+  );
+
+  const postStatistic = (
+    <TutorProfilePostCount
+      authorId={postAuthorId}
+      owner={owner}
+    />
+  );
+
   // Prepare interactive profile sections.
   const sections = [
     {
@@ -376,25 +392,10 @@ export default function TutorProfileContent({
     {
       label: "Posts",
       content: (
-        <div className="py-10 text-center">
-          <Icon
-            name="book"
-            className="mx-auto mb-3 h-10 w-10 text-[#9aa6bd]"
-          />
-
-          <h2 className="text-lg font-extrabold">
-            Educational posts
-          </h2>
-
-          <p className="mt-2 text-sm text-[#68758c]">
-            Tutors will be able to share educational
-            content and learning resources.
-          </p>
-
-          <span className="mt-4 inline-block rounded-full bg-[#fff7dc] px-3 py-1 text-xs font-bold text-[#9f7500]">
-            Coming soon
-          </span>
-        </div>
+        <TutorProfilePosts
+          authorId={postAuthorId}
+          owner={owner}
+        />
       ),
     },
 
@@ -506,9 +507,9 @@ export default function TutorProfileContent({
         </div>
 
         {owner ? (
-          <CommunityNetworkCounts />
+          <CommunityNetworkCounts postStatistic={postStatistic} />
         ) : (
-          <div className="mt-6 grid grid-cols-3 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
+          <div className="mt-6 grid grid-cols-4 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
 
             {[
               ["Followers", "Soon"],
@@ -533,6 +534,7 @@ export default function TutorProfileContent({
               </div>
             ))}
 
+            {postStatistic}
           </div>
         )}
 
