@@ -125,6 +125,7 @@ async function getBookingStartTime(client, date, time) {
 
 // Export the scheduling functions for both controllers.
 module.exports = {
+  BOOKING_TIME_ZONE,
   UPCOMING_AVAILABILITY_SQL,
   bookingFitsAvailability,
   lockTutorSchedule,

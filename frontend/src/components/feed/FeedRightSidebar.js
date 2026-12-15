@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Icon } from "../Icons";
@@ -96,61 +97,149 @@ function RecommendedTutor({ tutor }) {
   );
 }
 
-// Compact upcoming group class.
-function UpcomingClass({ groupClass }) {
-  const date = new Date(groupClass.scheduled_at);
+// Display the signed-in user's upcoming learning sessions.
+function UpcomingSessions({ role }) {
+  const [state, setState] = useState({
+    loading: true,
+    error: false,
+    sessions: [],
+  });
 
-  const validDate = Number.isFinite(date.getTime());
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const formattedDate = validDate
-    ? new Intl.DateTimeFormat("en-CA", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "America/Toronto",
-      }).format(date)
-    : "Schedule unavailable";
+    async function loadSessions() {
+      try {
+        const response = await fetch(
+          "/api/bookings/upcoming-sessions",
+          {
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
 
-  const href = groupClass.id
-    ? `/group-classes/${encodeURIComponent(groupClass.id)}`
-    : "/group-classes";
+        const data = await response.json();
+
+        if (!response.ok || data.success !== true) {
+          throw new Error("Unable to load sessions");
+        }
+
+        if (!controller.signal.aborted) {
+          setState({
+            loading: false,
+            error: false,
+            sessions: Array.isArray(data.sessions)
+              ? data.sessions
+              : [],
+          });
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setState({
+            loading: false,
+            error: true,
+            sessions: [],
+          });
+        }
+      }
+    }
+
+    loadSessions();
+
+    return () => controller.abort();
+  }, []);
+
+  if (state.loading) {
+    return (
+      <p className="text-sm text-[#68758c]">
+        Loading your sessions...
+      </p>
+    );
+  }
+
+  if (state.error) {
+    return (
+      <p className="text-sm text-[#68758c]">
+        Unable to load your upcoming sessions.
+      </p>
+    );
+  }
+
+  if (state.sessions.length === 0) {
+    return (
+      <p className="text-sm leading-6 text-[#68758c]">
+        No upcoming sessions at the moment.
+      </p>
+    );
+  }
 
   return (
-    <Link
-      href={href}
-      className="flex items-start gap-3 rounded-xl p-2 transition-colors hover:bg-[#f7f9fd]"
-    >
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#edf1fa]">
-        <Icon
-          name="calendar"
-          className="h-5 w-5 text-[#26469b]"
-        />
-      </div>
+    <div className="space-y-2">
+      {state.sessions.map((session) => {
+        const isGroup = session.kind === "group";
+        const date = new Date(session.startsAt);
 
-      <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-bold text-[#17233d]">
-          {groupClass.title}
-        </p>
+        const formattedDate = Number.isFinite(date.getTime())
+          ? new Intl.DateTimeFormat("en-CA", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZoneName: "short",
+            }).format(date)
+          : "Schedule unavailable";
 
-        <p className="mt-1 text-xs text-[#68758c]">
-          {formattedDate}
-        </p>
+        const href = isGroup
+          ? `/dashboard/${role}/group-classes`
+          : `/dashboard/${role}`;
 
-        <p className="mt-1 text-xs font-semibold text-[#26469b]">
-          {groupClass.subject}
-        </p>
-      </div>
-    </Link>
+        return (
+          <Link
+            key={`${session.kind}:${session.id}`}
+            href={href}
+            prefetch={false}
+            className="flex items-start gap-3 rounded-xl p-2 hover:bg-[#f7f9fd]"
+          >
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#edf1fa]">
+              <Icon
+                name={isGroup ? "calendar" : "user"}
+                className="h-5 w-5 text-[#26469b]"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-sm font-bold text-[#17233d]">
+                {session.title}
+              </p>
+
+              <p className="mt-1 text-xs text-[#68758c]">
+                {isGroup ? "Group class" : "One-on-one tutoring"}
+              </p>
+
+              {session.live ? (
+                <p className="mt-1 text-xs font-bold text-green-700">
+                  Live now
+                </p>
+              ) : (
+                <p className="mt-1 text-xs font-semibold text-[#26469b]">
+                  {formattedDate}
+                </p>
+              )}
+            </div>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
 // Main right sidebar for the learning feed.
 export function FeedRightSidebar({
   tutors = [],
-  classes = [],
   subjects = [],
   tutorsError = false,
-  classesError = false,
 }) {
   const pathname = usePathname() || "/";
 
@@ -164,6 +253,11 @@ export function FeedRightSidebar({
 
   const recommendationAccountId =
     user?.userId ?? user?.id;
+
+  const canViewSessions =
+    !authLoading &&
+    ["student", "tutor"].includes(user?.role) &&
+    recommendationAccountId != null;
 
   const showPeopleRecommendations =
     !authLoading &&
@@ -258,28 +352,32 @@ export function FeedRightSidebar({
       </SidebarSection>
     ),
     classes: (
-<SidebarSection
-        title="Upcoming classes"
-        href="/group-classes"
-        label="View all classes"
+      <SidebarSection
+        title="Upcoming sessions"
+        href={
+          canViewSessions
+            ? `/dashboard/${user.role}`
+            : !authLoading && !user
+              ? "/login"
+              : undefined
+        }
+        label={canViewSessions ? "View my sessions" : "Sign in"}
       >
-        {classesError ? (
+        {authLoading ? (
           <p className="text-sm text-[#68758c]">
-            Unable to load upcoming classes.
+            Loading your sessions...
           </p>
-        ) : classes.length === 0 ? (
-          <p className="text-sm text-[#68758c]">
-            No upcoming classes at the moment.
-          </p>
+        ) : canViewSessions ? (
+          <UpcomingSessions
+            key={`${user.role}:${recommendationAccountId}:${pathname}`}
+            role={user.role}
+          />
         ) : (
-          <div className="space-y-2">
-            {classes.slice(0, 3).map((groupClass) => (
-              <UpcomingClass
-                key={groupClass.id}
-                groupClass={groupClass}
-              />
-            ))}
-          </div>
+          <p className="text-sm text-[#68758c]">
+            {user
+              ? "Available to students and tutors."
+              : "Sign in to view your upcoming sessions."}
+          </p>
         )}
       </SidebarSection>
     ),

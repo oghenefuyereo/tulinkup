@@ -8,6 +8,7 @@ const { protect } = require("../middleware/authMiddleware");
 // Import the functions that handle booking requests.
 const {
   getBookings,
+  getUpcomingSessions,
   createBooking,
   updateBookingStatus,
 } = require("../controllers/bookingController");
@@ -17,6 +18,8 @@ const router = express.Router();
 
 // Protected route to get bookings for the logged-in user.
 router.get("/", protect, getBookings);
+
+router.get("/upcoming-sessions", protect, getUpcomingSessions);
 
 // Protected route to allow a user to create a new booking.
 router.post("/", protect, createBooking);

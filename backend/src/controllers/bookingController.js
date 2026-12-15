@@ -19,6 +19,7 @@ const {
 
 // Import shared scheduling conflict validation.
 const {
+  BOOKING_TIME_ZONE,
   lockTutorSchedule,
   hasGroupClassConflict,
   getBookingStartTime,
@@ -961,9 +962,101 @@ async function updateBookingStatus(req, res) {
   }
 }
 
+
+// Return a compact, account-scoped upcoming session schedule.
+async function getUpcomingSessions(req, res) {
+  res.set("Cache-Control", "private, no-store");
+  res.vary("Authorization");
+
+  try {
+    const { userId, role } = req.user || {};
+
+    if (!userId || !["student", "tutor"].includes(role)) {
+      return res.status(403).json({
+        success: false,
+        error: "Access denied.",
+      });
+    }
+
+    const bookingOwner = role === "student"
+      ? "b.student_id"
+      : "b.tutor_id";
+
+    const groupOwnership = role === "student"
+      ? `EXISTS (
+          SELECT 1
+          FROM public.group_class_enrollments e
+          WHERE e.class_id = gc.id
+            AND e.student_id = $1
+            AND e.enrollment_status = 'confirmed'
+        )`
+      : "gc.tutor_id = $1";
+
+    const result = await pool.query(
+      `
+        WITH sessions AS (
+          SELECT
+            b.id::text AS id,
+            'one_on_one'::text AS kind,
+            COALESCE(
+              NULLIF(BTRIM(b.subject_name), ''),
+              'Tutoring session'
+            ) AS title,
+            (
+              (b.booking_date + b.booking_time)
+              AT TIME ZONE $2::text
+            ) AS starts_at,
+            FALSE AS live
+          FROM public.bookings b
+          WHERE ${bookingOwner} = $1
+            AND b.status = 'accepted'
+
+          UNION ALL
+
+          SELECT
+            gc.id::text AS id,
+            'group'::text AS kind,
+            gc.title AS title,
+            gc.scheduled_at AS starts_at,
+            (gc.status = 'live') AS live
+          FROM public.group_classes gc
+          WHERE ${groupOwnership}
+            AND gc.status IN ('published', 'live')
+        )
+        SELECT id, kind, title, starts_at, live
+        FROM sessions
+        WHERE starts_at IS NOT NULL
+          AND (starts_at > CURRENT_TIMESTAMP OR live)
+        ORDER BY starts_at ASC, kind ASC, id ASC
+        LIMIT 3
+      `,
+      [userId, BOOKING_TIME_ZONE]
+    );
+
+    return res.json({
+      success: true,
+      sessions: result.rows.map((row) => ({
+        id: String(row.id),
+        kind: row.kind,
+        title: row.title,
+        startsAt: row.starts_at,
+        live: row.live === true,
+      })),
+    });
+  } catch (error) {
+    console.error("Unable to load upcoming sessions.");
+
+    return res.status(500).json({
+      success: false,
+      error: "Unable to load upcoming sessions.",
+    });
+  }
+}
+
 // Export the booking functions so they can be used in the routes.
 module.exports = {
   getBookings,
+  getUpcomingSessions,
   createBooking,
   updateBookingStatus,
 };
