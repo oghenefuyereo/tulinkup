@@ -350,6 +350,23 @@ function createCommunityPostService({ database }) {
     return result;
   }
 
+  async function count(actorId, authorId, educational, video) {
+    return execute(
+      `SELECT public.community_posts_count_v1(
+        $1::bigint,
+        $2::bigint,
+        $3::boolean,
+        $4::boolean
+      ) AS result`,
+      [
+        validId(actorId),
+        validId(authorId),
+        educational === true,
+        video === true
+      ]
+    );
+  }
+
   async function create(actorId, input) {
     const actor = validId(actorId);
     const post = validatePost(input);
@@ -526,6 +543,7 @@ function createCommunityPostService({ database }) {
   }
 
   return {
+    count,
     create,
     list,
     update,

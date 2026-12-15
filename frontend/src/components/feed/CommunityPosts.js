@@ -749,14 +749,19 @@ export function CommunityPostFeed({
   revision,
   educationalEnabled = false,
   videoEnabled = false,
-  postType = null
+  postType = null,
+  authorId = null,
+  headingOverride = null,
+  emptyMessage = null,
+  onPostsChanged = null
 }) {
-  const heading =
+  const heading = headingOverride || (
     postType === "question" ? "Community questions" :
     postType === "resource" ? "Learning resources" :
     postType === "video" ? "Learning videos" :
     postType === "text" ? "Community posts" :
-    educationalEnabled ? "Community learning" : "Community posts";
+    educationalEnabled ? "Community learning" : "Community posts"
+  );
   const [posts, setPosts] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -805,6 +810,10 @@ export function CommunityPostFeed({
       limit: "10"
     });
 
+    if (authorId) {
+      params.set("authorId", String(authorId));
+    }
+
     if (educationalEnabled && postType && postType !== "video") {
       params.set("postType", postType);
     }
@@ -844,6 +853,15 @@ export function CommunityPostFeed({
 
       if (!Array.isArray(data.posts)) {
         throw new Error("Unable to load community content.");
+      }
+
+      if (
+        authorId &&
+        data.posts.some(
+          post => String(post.authorId) !== String(authorId)
+        )
+      ) {
+        throw new Error("Unexpected profile content.");
       }
 
       if (!nextCursor) {
@@ -948,7 +966,7 @@ export function CommunityPostFeed({
         setLoading(false);
       }
     }
-  }, [educationalEnabled, videoEnabled, postType]);
+  }, [educationalEnabled, videoEnabled, postType, authorId]);
 
   useEffect(() => {
     const timer = setTimeout(() => load(), 0);
@@ -1004,6 +1022,7 @@ export function CommunityPostFeed({
 
   function reload() {
     setRefresh(value => value + 1);
+    onPostsChanged?.();
   }
 
   return (
@@ -1066,11 +1085,12 @@ export function CommunityPostFeed({
       {!loading && !error && posts.length === 0 && (
         <div className="panel p-6 text-center">
           <p className="text-sm font-bold text-[#17233d]">
-            No {heading.toLowerCase()} yet
+            {authorId ? "No posts yet" : `No ${heading.toLowerCase()} yet`}
           </p>
 
           <p className="mt-2 text-sm text-[#68758c]">
-            Share something educational or connect with other learners.
+            {emptyMessage ||
+              "Share something educational or connect with other learners."}
           </p>
         </div>
       )}

@@ -396,6 +396,43 @@ function createCommunityPostController({
   }
 
   return {
+    count: handler("read", async (req, res, actor) => {
+      const query = req.query || {};
+
+      if (Object.keys(query).some(key => key !== "authorId")) {
+        throw new TypeError("Unexpected parameters.");
+      }
+
+      const author = query.authorId == null
+        ? actor
+        : validId(query.authorId);
+
+      const educational = educationalEnabled();
+      const video =
+        educational &&
+        process.env.COMMUNITY_VIDEOS_ENABLED === "true";
+
+      const result = await service.count(
+        actor,
+        author,
+        educational,
+        video
+      );
+
+      if (
+        !result ||
+        !Number.isSafeInteger(result.count) ||
+        result.count < 0
+      ) {
+        throw new Error("Invalid post count.");
+      }
+
+      return res.status(200).json({
+        success: true,
+        count: result.count
+      });
+    }),
+
     list: handler("read", async (req, res, actor) => {
       const result = await service.list(
         actor, req.query
@@ -633,6 +670,8 @@ module.exports = {
     getController().updateEducational(req, res),
   setQuestionResolution: (req, res) =>
     getController().setResolution(req, res),
+  countPosts: (req, res) =>
+    getController().count(req, res),
   listPosts: (req, res) =>
     getController().list(req, res),
   createPost: (req, res) =>

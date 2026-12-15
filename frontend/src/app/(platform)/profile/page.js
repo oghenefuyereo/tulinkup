@@ -142,6 +142,7 @@ export default async function ProfilePage({
     return (
       <DashboardShell role={user.role} name={fullName}>
         <StudentProfileView
+          ownerId={String(user.userId ?? user.id ?? "")}
           fullName={fullName}
           emailSettings={emailSettings}
           view={

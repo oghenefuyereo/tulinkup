@@ -9,6 +9,9 @@ import StudentProfileForm from "@/components/StudentProfileForm";
 import StudentProfileAvatar from "@/components/StudentProfileAvatar";
 import StudentAccountSettings from "@/components/StudentAccountSettings";
 import { Icon } from "@/components/Icons";
+import ProfilePosts, {
+  useProfilePostCount
+} from "@/components/feed/ProfilePosts";
 
 const PROFILE_TABS = [
   "About",
@@ -73,6 +76,7 @@ function SoonLabel() {
 }
 
 export default function StudentProfileView({
+  ownerId,
   fullName,
   emailSettings,
   children,
@@ -89,6 +93,11 @@ export default function StudentProfileView({
   const [imageVersion, setImageVersion] = useState(0);
 
   const [networkCounts, setNetworkCounts] = useState(null);
+
+  const {
+    count: postCount,
+    refresh: refreshPostCount
+  } = useProfilePostCount(ownerId, view === "profile");
 
   useEffect(() => {
     if (view !== "profile") return;
@@ -380,17 +389,19 @@ export default function StudentProfileView({
             </div>
           ))}
 
-          <div className="px-1 text-center">
-            <p className="text-2xl font-extrabold">—</p>
+          <button
+            type="button"
+            onClick={() => setActiveTab("Posts")}
+            className="px-1 text-center hover:text-[#26469b]"
+          >
+            <p className="text-2xl font-extrabold">
+              {postCount ?? "—"}
+            </p>
 
             <p className="mt-1 text-sm font-semibold">
               Posts
             </p>
-
-            <p className="mt-1 text-xs text-[#68758c]">
-              Soon
-            </p>
-          </div>
+          </button>
         </div>
 
         {/* Student profile actions. */}
@@ -534,30 +545,13 @@ export default function StudentProfileView({
 
           )}
 
-          {/* Future educational posts. */}
+          {/* Published educational posts. */}
           {activeTab === "Posts" && (
-
-            <div className="py-10 text-center">
-
-              <Icon
-                name="book"
-                className="mx-auto mb-4 h-10 w-10 text-[#9aa6bd]"
-              />
-
-              <h2 className="text-xl font-extrabold">
-                My posts
-              </h2>
-
-              <p className="mt-3 text-sm text-[#68758c]">
-                Share your learning journey with the community.
-              </p>
-
-              <div className="mt-4">
-                <SoonLabel />
-              </div>
-
-            </div>
-
+            <ProfilePosts
+              authorId={ownerId}
+              owner
+              onChanged={refreshPostCount}
+            />
           )}
 
           {/* Student-only portfolio. */}

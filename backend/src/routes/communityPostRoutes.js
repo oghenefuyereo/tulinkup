@@ -7,6 +7,7 @@ const {
 } = require("../middleware/authMiddleware");
 
 const {
+  countPosts,
   listPosts,
   createPost,
   updatePost,
@@ -19,6 +20,7 @@ const {
 
 const router = express.Router();
 
+router.get("/posts/count", protect, countPosts);
 router.get("/posts", protect, listPosts);
 router.post("/posts", protect, createPost);
 router.patch("/posts/:postId", protect, updatePost);

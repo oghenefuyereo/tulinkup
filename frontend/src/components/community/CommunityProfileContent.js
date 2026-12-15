@@ -4,12 +4,24 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import CommunityFollowActions from "./CommunityFollowActions";
+import ProfilePosts, {
+  PROFILE_POSTS_ENABLED,
+  useProfilePostCount
+} from "@/components/feed/ProfilePosts";
 
 function LearnerProfile({ userId }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+
+  const {
+    count: postCount,
+    refresh: refreshPostCount
+  } = useProfilePostCount(
+    userId,
+    profile?.canViewDetails === true
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,7 +162,9 @@ function LearnerProfile({ userId }) {
         </div>
 
         {profile.canViewDetails && profile.counts && (
-          <div className="mt-6 grid grid-cols-2 divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4">
+          <div className={`mt-6 grid ${
+              PROFILE_POSTS_ENABLED ? "grid-cols-3" : "grid-cols-2"
+            } divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4`}>
             <div className="text-center">
               <p className="text-2xl font-extrabold">
                 {profile.counts.followers}
@@ -168,6 +182,17 @@ function LearnerProfile({ userId }) {
                 Following
               </p>
             </div>
+            {PROFILE_POSTS_ENABLED && (
+              <div className="text-center">
+                <p className="text-2xl font-extrabold">
+                  {postCount ?? "—"}
+                </p>
+
+                <p className="mt-1 text-sm font-semibold">
+                  Posts
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -217,6 +242,13 @@ function LearnerProfile({ userId }) {
               : "This learner's detailed profile is not currently shared with you."}
           </p>
         </section>
+      )}
+
+      {profile.canViewDetails && PROFILE_POSTS_ENABLED && (
+        <ProfilePosts
+          authorId={userId}
+          onChanged={refreshPostCount}
+        />
       )}
     </div>
   );
