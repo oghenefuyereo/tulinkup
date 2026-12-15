@@ -372,7 +372,11 @@ function createCommunityPostController({
           });
         }
 
-        console.error("Community post operation failed.");
+        console.error("Community post operation failed.", {
+          name: error?.name,
+          code: error?.code,
+          message: String(error?.message || "Unknown error").slice(0, 500)
+        });
 
         return res.status(503).json({
           success: false,

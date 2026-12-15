@@ -169,8 +169,12 @@ function createCommunityVideoCleanupWorker({
 
       success = true;
 
-    } catch {
-      console.warn("Video cleanup scheduled for retry.");
+    } catch (error) {
+      console.warn("Video cleanup scheduled for retry.", {
+        name: error?.name,
+        code: error?.code,
+        message: String(error?.message || "Unknown error").slice(0, 500)
+      });
     }
 
     await finishJob(job, success);
@@ -203,10 +207,12 @@ function createCommunityVideoCleanupWorker({
 
     timer = setTimeout(() => {
       active = runCycle()
-        .catch(() => {
-          console.warn(
-            "Community video cleanup cycle failed."
-          );
+        .catch((error) => {
+          console.error("Community video cleanup cycle failed.", {
+            name: error?.name,
+            code: error?.code,
+            message: String(error?.message || "Unknown error").slice(0, 500)
+          });
         })
         .finally(() => {
           active = null;

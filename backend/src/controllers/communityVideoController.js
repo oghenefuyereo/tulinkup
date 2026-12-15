@@ -364,7 +364,11 @@ function createCommunityVideoController({
           );
         }
 
-        console.error("Community video operation failed.");
+        console.error("Community video operation failed.", {
+          name: error?.name,
+          code: error?.code,
+          message: String(error?.message || "Unknown error").slice(0, 500)
+        });
 
         return fail(
           res,
