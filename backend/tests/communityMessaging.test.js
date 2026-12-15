@@ -84,13 +84,122 @@ test("disabled Community feature rejects creation", async () => {
   );
 });
 
-test("tutors cannot start Community conversations", async () => {
+test("administrators cannot start Community conversations", async () => {
+  await assert.rejects(
+    service.createCommunityConversation(
+      { userId: "4", role: "admin" },
+      "23"
+    ),
+    { status: 403 }
+  );
+
+  assert.equal(calls.length, 0);
+});
+
+test("approved tutors can create authorized Community conversations", async () => {
+  queryHandler = async (sql, params) => {
+    assert.match(sql, /community_create_conversation/);
+    assert.deepEqual(params, ["4", "3"]);
+
+    return {
+      rows: [{
+        result: {
+          conversationId: "101",
+          firstUserId: "3",
+          secondUserId: "4",
+          created: true
+        }
+      }]
+    };
+  };
+
+  const result = await service.createCommunityConversation(
+    { userId: "4", role: "tutor" },
+    "3"
+  );
+
+  assert.equal(result.created, true);
+  assert.equal(result.conversation.id, "101");
+  assert.equal(result.conversation.student_id, "3");
+  assert.equal(result.conversation.community_peer_id, "4");
+  assert.equal(result.conversation.tutor_id, null);
+  assert.equal(result.conversation.conversation_type, "community");
+  assert.equal(notifications.length, 1);
+});
+
+test("tutor messaging requires database relationship authorization", async () => {
+  queryHandler = async (sql, params) => {
+    assert.match(sql, /community_create_conversation/);
+    assert.deepEqual(params, ["4", "3"]);
+
+    const error = new Error("Permission denied");
+    error.code = "42501";
+    throw error;
+  };
+
+  await assert.rejects(
+    service.createCommunityConversation(
+      { userId: "4", role: "tutor" },
+      "3"
+    ),
+    { status: 403 }
+  );
+
+  assert.equal(calls.length, 1);
+  assert.equal(notifications.length, 0);
+});
+
+test("tutor-to-student Community messaging respects database denial", async () => {
+  queryHandler = async (sql, params) => {
+    assert.match(sql, /community_create_conversation/);
+    assert.deepEqual(params, ["4", "23"]);
+
+    const error = new Error("Permission denied");
+    error.code = "42501";
+    throw error;
+  };
+
   await assert.rejects(
     service.createCommunityConversation(
       { userId: "4", role: "tutor" },
       "23"
     ),
     { status: 403 }
+  );
+
+  assert.equal(calls.length, 1);
+  assert.equal(notifications.length, 0);
+});
+
+test("student-to-tutor Community messaging respects database denial", async () => {
+  queryHandler = async (sql, params) => {
+    assert.match(sql, /community_create_conversation/);
+    assert.deepEqual(params, ["2", "4"]);
+
+    const error = new Error("Permission denied");
+    error.code = "42501";
+    throw error;
+  };
+
+  await assert.rejects(
+    service.createCommunityConversation(
+      learner,
+      "4"
+    ),
+    { status: 403 }
+  );
+
+  assert.equal(calls.length, 1);
+  assert.equal(notifications.length, 0);
+});
+
+test("tutors cannot message themselves", async () => {
+  await assert.rejects(
+    service.createCommunityConversation(
+      { userId: "4", role: "tutor" },
+      "4"
+    ),
+    { status: 400 }
   );
 
   assert.equal(calls.length, 0);

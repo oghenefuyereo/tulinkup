@@ -14,6 +14,7 @@ const {
 const profile = {
   userId: "43",
   displayName: "Test Learner",
+  role: "student",
   privateAccount: true,
   canViewDetails: true,
   hasAcceptedRelationship: true,
@@ -186,7 +187,7 @@ test("rejects invalid follower counts", async () => {
   await assert.rejects(() => service.get("42", "43"));
 });
 
-test("non-student accounts cannot access Community profiles", async () => {
+test("administrator accounts cannot access Community profiles", async () => {
   const controller =
     createStudentCommunityProfileController({
       enabled: () => true,
@@ -196,7 +197,7 @@ test("non-student accounts cannot access Community profiles", async () => {
   const res = response();
 
   await controller.get({
-    user: { role: "tutor", userId: 42 },
+    user: { role: "admin", userId: 42 },
     params: { userId: "43" }
   }, res);
 

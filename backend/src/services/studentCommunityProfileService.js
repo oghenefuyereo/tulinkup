@@ -82,6 +82,7 @@ function createStudentCommunityProfileService({ database }) {
       !profile ||
       profile.userId !== targetId ||
       typeof profile.displayName !== "string" ||
+      !["student", "tutor"].includes(profile.role) ||
       typeof profile.privateAccount !== "boolean" ||
       typeof profile.canViewDetails !== "boolean" ||
       typeof profile.hasAcceptedRelationship !== "boolean" ||
@@ -141,6 +142,7 @@ function createStudentCommunityProfileService({ database }) {
     return {
       userId: targetId,
       displayName: profile.displayName,
+      role: profile.role,
       privateAccount: profile.privateAccount,
       canViewDetails: profile.canViewDetails,
       hasAcceptedRelationship: accepted,

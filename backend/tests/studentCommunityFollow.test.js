@@ -17,6 +17,7 @@ const {
 const student = {
   userId: "43",
   displayName: "Test Learner",
+  role: "student",
   privateAccount: true,
   incomingStatus: "pending",
   outgoingStatus: "none",
@@ -240,7 +241,7 @@ test("prevents self-follow before querying the database", async () => {
   );
 });
 
-test("blocks non-student access", async () => {
+test("blocks administrator access", async () => {
   const controller =
     createStudentCommunityFollowController({
       enabled: () => true,
@@ -250,7 +251,7 @@ test("blocks non-student access", async () => {
   const res = response();
 
   await controller.list({
-    user: { role: "tutor", userId: 42 }
+    user: { role: "admin", userId: 42 }
   }, res);
 
   assert.equal(res.statusCode, 403);

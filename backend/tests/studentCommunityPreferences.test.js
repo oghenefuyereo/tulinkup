@@ -143,7 +143,7 @@ test("rejects invalid database responses", async () => {
   await assert.rejects(() => service.get(42));
 });
 
-test("blocks tutor and administrator accounts", async () => {
+test("blocks administrator accounts", async () => {
   const controller =
     createStudentCommunityPreferenceController({
       enabled: () => true,
@@ -154,7 +154,7 @@ test("blocks tutor and administrator accounts", async () => {
       }
     });
 
-  for (const role of ["tutor", "admin"]) {
+  for (const role of ["admin"]) {
     const res = createResponse();
 
     await controller.get({

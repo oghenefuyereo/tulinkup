@@ -166,6 +166,7 @@ function createStudentCommunityFollowService({ database }) {
       if (
         !student ||
         typeof student.displayName !== "string" ||
+        !["student", "tutor"].includes(student.role) ||
         typeof student.privateAccount !== "boolean"
       ) {
         throw new Error("Invalid follow list student.");
@@ -180,6 +181,7 @@ function createStudentCommunityFollowService({ database }) {
       return {
         userId: otherId,
         displayName: student.displayName,
+        role: student.role,
         privateAccount: student.privateAccount,
         ...mapFollowState(student)
       };

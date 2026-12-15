@@ -13,10 +13,13 @@ function createStudentCommunityPreferenceController({
   async function handle(req, res, updating) {
     res.set("Cache-Control", "private, no-store");
 
-    if (req.user?.role !== "student") {
+    if (
+      !["student", "tutor"].includes(req.user?.role) ||
+      req.user.verificationRequired
+    ) {
       return res.status(403).json({
         success: false,
-        message: "Student account required."
+        message: "Community access denied."
       });
     }
 
