@@ -28,7 +28,10 @@ test("encrypted invitation payload is random, authenticated, and bound to meetin
 });
 test("email invite contains schedule and stop link, without token in URL query",()=>{
   const message=formatNotice({origin,authorization,invitation:{email,token},jobId});
-  assert.equal(message.to,email);assert.match(message.text,/Starts:/);assert.match(message.text,/10:00:00/);
+  assert.equal(message.to,email);assert.match(message.text,/Starts:/);assert.match(message.text,/10:00\s*a\.m\. UTC/);
+  assert.match(message.html,/Join meeting<\/a>/);assert.ok(message.html.includes("#254494"));
+  assert.ok(message.text.includes("Join meeting: "+origin+"/meetings/invite#token="+token+"&email=1"));
+  assert.match(message.html,/invalidates your invitation link/);
   assert.ok(message.text.includes(origin+"/meetings/invite#token="+token+"&email=1&stop=1"));
   assert.ok(message.html.includes("&amp;email=1&amp;stop=1"));assert.equal(message.idempotencyKey,"meeting-notice:"+jobId);
 });
@@ -36,6 +39,8 @@ test("registered reminders use account-protected meeting detail URL and no token
   const message=formatNotice({origin,authorization:{...authorization,eventType:"meeting_reminder_15"},invitation:null,jobId});
   assert.ok(message.text.includes(origin+"/meetings/"+meetingId));
   assert.ok(!message.text.includes("#token"));assert.ok(!message.text.includes("stop=1"));
+  assert.match(message.html,/Your meeting is starting soon/);
+  assert.ok(!message.html.includes("stop reminders for this invitation"));
 });
 function fixture({allowed=true,fail=false,ready=true,enabled=true,external=true,encryptedPayload,dbError=false}={}){
   const calls=[],emails=[];

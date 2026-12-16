@@ -1,6 +1,6 @@
 "use strict";
 
-const { lstat, writeFile } = require("node:fs/promises");
+const { lstat, writeFile, readFile } = require("node:fs/promises");
 const { isAbsolute, join } = require("node:path");
 
 const EMAIL_API_URL = "https://api.resend.com/emails";
@@ -43,7 +43,8 @@ async function sendEmail({
   html,
   text,
   idempotencyKey,
-  localInvitation = false
+  localInvitation = false,
+  inlineMeetingLogo = false
 } = {}) {
   if (!isValidEmail(to)) {
     throw emailError("INVALID_EMAIL_RECIPIENT");
@@ -129,6 +130,24 @@ async function sendEmail({
 
   if (config.replyTo) {
     payload.reply_to = config.replyTo;
+  }
+
+  if (inlineMeetingLogo === true) {
+    // Only the bundled TuLinkUp brand asset is allowed. Do not accept paths,
+    // remote URLs, or arbitrary attachment data from callers or users.
+    if (!html.includes('src="cid:tulinkup-meetings-logo"')) {
+      throw emailError("INVALID_EMAIL_CONTENT");
+    }
+    try {
+      const logo = await readFile(join(__dirname, "../assets/tulinkup-email-logo.png"));
+      payload.attachments = [{
+        filename: "tulinkup-logo.png",
+        content: logo.toString("base64"),
+        content_id: "tulinkup-meetings-logo"
+      }];
+    } catch {
+      throw emailError("EMAIL_LOGO_UNAVAILABLE");
+    }
   }
 
   try {

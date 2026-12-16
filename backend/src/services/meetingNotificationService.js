@@ -1,7 +1,8 @@
 "use strict";
 
 const {randomBytes,createCipheriv,createDecipheriv,createHmac,createHash}=require("node:crypto");
-const {sendEmail,escapeHtml}=require("./emailService");
+const {sendEmail}=require("./emailService");
+const {renderMeetingEmail}=require("./meetingEmailTemplate");
 const {normalizeEmail}=require("../utils/accountEmailAddress");
 const {uuid,MeetingError}=require("./meetingsService");
 
@@ -67,20 +68,28 @@ const subjects=Object.freeze({
   email_invitation:"You have a TuLinkUp meeting invitation",
   email_reminder_15:"TuLinkUp meeting invitation reminder",
 });
+const noticeCopy=Object.freeze({
+  meeting_scheduled:["Your meeting is scheduled", "Your meeting is ready. Open the details to review the time and invite participants.", "View meeting"],
+  meeting_invitation:["You're invited to a meeting", "You've been invited to join an online meeting on TuLinkUp.", "Join meeting"],
+  meeting_join_confirmed:["Your meeting is confirmed", "Your place in the meeting is confirmed. Open the meeting when it's time to join.", "View meeting"],
+  meeting_changed:["Your meeting time has changed", "The meeting has been rescheduled. Please review the updated time below.", "View meeting"],
+  meeting_reminder_60:["Your meeting is coming up", "This is a reminder that your TuLinkUp meeting is starting within an hour.", "Join meeting"],
+  meeting_reminder_15:["Your meeting is starting soon", "Your TuLinkUp meeting is coming up. Open the meeting when you're ready to join.", "Join meeting"],
+  email_invitation:["You're invited to a meeting", "You've been invited to join an online meeting on TuLinkUp.", "Join meeting"],
+  email_reminder_15:["Your meeting is starting soon", "You still have an invitation to an upcoming TuLinkUp meeting.", "Join meeting"],
+});
 function formatNotice({origin,authorization,invitation,jobId}){
   const {eventType,meetingId,startsAt,endsAt}=authorization;
   if(!Object.hasOwn(subjects,eventType))throw Error("Invalid notification type.");
-  const time=new Intl.DateTimeFormat("en-CA",{dateStyle:"full",timeStyle:"long",timeZone:"UTC"});
   const isExternal=eventType.startsWith("email_");
   if(isExternal&&!invitation)throw Error("Missing email invitation.");
   const destination=isExternal?origin+"/meetings/invite#token="+invitation.token+"&email=1":origin+"/meetings/"+uuid(meetingId);
   const stopLink=isExternal?destination+"&stop=1":null;
-  const lines=[subjects[eventType]+".", "Starts: "+time.format(new Date(startsAt)), "Ends: "+time.format(new Date(endsAt)),
-    "Open meeting: "+destination,
-    ...(isExternal?["Sign in or create a free account and verify the invited email address before accepting.","Stop reminders for this invitation: "+stopLink]:["Sign in to TuLinkUp for meeting details."])];
-  const html='<p>'+escapeHtml(lines[0])+'</p><p>'+escapeHtml(lines[1])+'<br>'+escapeHtml(lines[2])+'</p><p><a href="'+escapeHtml(destination)+'">Open meeting</a></p>'+
-    (isExternal?'<p>Sign in or create a free account and verify the invited address before accepting.</p><p><a href="'+escapeHtml(stopLink)+'">Stop reminders for this invitation</a></p>':'<p>Sign in to TuLinkUp for meeting details.</p>');
-  return {to:authorization.email,subject:subjects[eventType],text:lines.join("\n\n"),html,idempotencyKey:"meeting-notice:"+uuid(jobId)};
+  const [heading,summary,actionLabel]=noticeCopy[eventType];
+  const content=renderMeetingEmail({heading,summary,startsAt,endsAt,actionLabel,actionUrl:destination,
+    accountNote:isExternal?"Sign in or create a free TuLinkUp account and verify the invited email address to accept. You can enter the room when the host starts the meeting.":"Sign in to TuLinkUp to access the meeting details and join when the room is open.",
+    stopUrl:stopLink});
+  return {to:authorization.email,subject:subjects[eventType],...content,idempotencyKey:"meeting-notice:"+uuid(jobId)};
 }
 function createMeetingNotificationService({transact,frontendUrl,key=()=>process.env.MEETINGS_INVITATION_KEY,enabled=meetingNotificationsEnabled,emailReady=emailConfigured,deliverEmail=sendEmail}){
   const invoke=(op,...args)=>transact(c=>noticeRpc(c,op,args));

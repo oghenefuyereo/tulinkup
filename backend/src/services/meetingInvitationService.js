@@ -2,7 +2,8 @@
 
 const {randomBytes,createHash,createHmac}=require("node:crypto");
 const {MeetingError,meetingActor,uuid,empty}=require("./meetingsService");
-const {sendEmail,escapeHtml}=require("./emailService");
+const {sendEmail}=require("./emailService");
+const {renderMeetingEmail}=require("./meetingEmailTemplate");
 const {normalizeEmail}=require("../utils/accountEmailAddress");
 const {encryptInvitation,noticeRpc}=require("./meetingNotificationService");
 
@@ -78,8 +79,9 @@ function createMeetingInvitationService({
         try{
           const result=await deliverEmail({
             to:email,subject:"You have a TuLinkUp meeting invitation",
-            html:'<p>You have been invited to a meeting on TuLinkUp.</p><p><a href="'+escapeHtml(invitationUrl)+'">Open meeting invitation</a></p><p>Sign in or create a free account and verify your email address to accept. If you were not expecting this invitation, you can ignore this email.</p>',
-            text:"You have been invited to a meeting on TuLinkUp.\n\n"+invitationUrl+"\n\nSign in or create a free account and verify your email address to accept. If you were not expecting this invitation, you can ignore this email.",
+            ...renderMeetingEmail({heading:"You're invited to a meeting",summary:"You've been invited to join an online meeting on TuLinkUp.",
+              actionLabel:"Join meeting",actionUrl:invitationUrl,
+              accountNote:"Sign in or create a free TuLinkUp account and verify the invited email address to accept. If you were not expecting this invitation, you can ignore this email."}),
             idempotencyKey:"meeting-invite:"+invitationId,
           });
           if(result?.sent!==true)unavailable();

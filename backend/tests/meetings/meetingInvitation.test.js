@@ -46,6 +46,8 @@ test("email uses verified-origin URL, keyed address digest and static content; n
   assert.equal(emails[0].to,"person@example.invalid");
   assert.match(emails[0].text,/https:\/\/staging\.example\.invalid\/meetings\/invite#token=[a-f0-9]{64}/);
   assert.equal(emails[0].idempotencyKey,"meeting-invite:"+inviteId);
+  assert.match(emails[0].html,/Join meeting<\/a>/);
+  assert.ok(!emails[0].html.includes("MEETING TIME"));
   assert.equal(result.invitationUrl,undefined);assert.equal(result.email,undefined);assert.equal(result.deliver,undefined);
 });
 test("privacy-suppressed recipient gets no mail and same public result",async()=>{
