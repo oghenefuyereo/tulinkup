@@ -126,7 +126,7 @@ const RPC = Object.freeze({
   room: "SELECT public.meeting_room_action($1::bigint,$2::uuid,$3::text) AS result",
 });
 
-function createMeetingTransactions({ database, transactions, scope }) {
+function createMeetingTransactions({ database, transactions, scope, notificationsEnabled=()=>false }) {
   if (!database || !transactions) throw new TypeError("Meeting transaction dependencies required.");
   return async function transact(work, { notify = true } = {}) {
     let client;
@@ -134,6 +134,7 @@ function createMeetingTransactions({ database, transactions, scope }) {
       client = await transactions.beginBookingTransaction(database);
       if (notify) {
         await client.query("SELECT set_config('tulinkup.meeting_notification_scope',$1,true)", [scope]);
+        if(notificationsEnabled())await client.query("SELECT set_config('tulinkup.meeting_notifications_enabled','true',true)");
       }
       const result = await work(client);
       await transactions.commitBookingTransaction(client);

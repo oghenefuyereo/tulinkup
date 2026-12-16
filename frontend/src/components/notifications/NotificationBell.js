@@ -5,6 +5,10 @@ import Link from "next/link";
 import { Icon } from "../Icons";
 
 const content = {
+  meeting_scheduled: {title: "Meeting scheduled", message: "Your meeting has been scheduled.", href: "/meetings"},
+  meeting_join_confirmed: {title: "Meeting confirmed", message: "You are a confirmed participant.", href: "/meetings"},
+  meeting_reminder_60: {title: "Meeting in about an hour", message: "Open Meetings to prepare for your upcoming meeting.", href: "/meetings"},
+  meeting_reminder_15: {title: "Meeting starting soon", message: "Your meeting starts in about 15 minutes.", href: "/meetings"},
   meeting_invitation: {title: "Meeting invitation", message: "You have been invited to a meeting.", href: "/meetings"},
   meeting_invitation_accepted: {title: "Invitation accepted", message: "A participant accepted your meeting invitation.", href: "/meetings"},
   meeting_invitation_declined: {title: "Invitation declined", message: "A participant declined your meeting invitation.", href: "/meetings"},

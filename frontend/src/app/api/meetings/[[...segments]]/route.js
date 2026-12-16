@@ -45,8 +45,9 @@ async function proxy(request, {params}) {
   const target = meetingProxyTarget(request.method,segments,new URL(request.url).searchParams);
   if (!target) return fail(400,"Invalid meeting request.");
   const token = (await cookies()).get("tulinkup_token")?.value;
-  if (!token) return fail(401,"Please sign in.");
-  const headers = {Authorization: "Bearer " + token, Accept:"application/json"};
+  const publicStop=request.method==="POST"&&target==="/api/meetings/email-invitation/stop";
+  if (!token&&!publicStop) return fail(401,"Please sign in.");
+  const headers = {Accept:"application/json",...(token&&!publicStop?{Authorization:"Bearer "+token}:{})};
   let body;
   if (request.method !== "GET") {
     if (!isSameOriginAuthRequest(request)) return fail(403,"Request origin not permitted.");

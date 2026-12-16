@@ -22,6 +22,8 @@ export function meetingProxyTarget(method, rawSegments, query) {
     if (c === "slots") keys = ["date","duration"];
   } else if (a === "hosts" && n === 3 && validMeetingUserId(b) && c === "booking-page") {
     allowed = method === "GET";
+  } else if (a === "email-invitation" && b === "stop" && n === 2) {
+    allowed = method === "POST";
   } else if (a === "invitation-links" && b === "redeem" && n === 2) {
     allowed = method === "POST";
   } else if (UUID.test(a ?? "")) {

@@ -62,13 +62,17 @@ const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
 const { createMeetingTransactions, createMeetingsService } = require("./services/meetingsService");
 const { createMeetingRoomService, createMeetingRoomWorker, meetingsEnabled, meetingRoomNamespace } = require("./services/meetingRoomService");
 const { createMeetingRoutes } = require("./routes/meetingRoutes");
+const {meetingNotificationsEnabled,createMeetingNotificationService,createMeetingNotificationWorker}=require("./services/meetingNotificationService");
 const meetingTransact = createMeetingTransactions({
   database: pool,
   transactions: require("./services/bookingTransactionService"),
   scope: new URL(FRONTEND_URL).origin,
+  notificationsEnabled: meetingNotificationsEnabled,
 });
 const meetingRooms = createMeetingRoomService({ database: pool, transact: meetingTransact });
 const meetingRoomWorker = createMeetingRoomWorker({ roomService: meetingRooms });
+const meetingNotificationService=createMeetingNotificationService({transact:meetingTransact,frontendUrl:FRONTEND_URL});
+const meetingNotificationWorker=createMeetingNotificationWorker({service:meetingNotificationService});
 
 
 // Allow requests from the TuLinkUp frontend.
@@ -217,10 +221,11 @@ app.use("/api/auth", authRoutes);
 // Register protected administrator endpoints.
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
+app.post("/api/meetings/email-invitation/stop", require("./routes/meetingEmailStopRoute").createMeetingEmailStopHandler({service:meetingNotificationService}));
 app.use("/api/meetings", createMeetingRoutes({
   service: createMeetingsService({ transact: meetingTransact }),
   rooms: meetingRooms,
-  invitations: require("./services/meetingInvitationService").createMeetingInvitationService({ transact: meetingTransact, frontendUrl: FRONTEND_URL }),
+  invitations: require("./services/meetingInvitationService").createMeetingInvitationService({ transact: meetingTransact, frontendUrl: FRONTEND_URL, queueNotifications: meetingNotificationsEnabled }),
   protect: require("./middleware/authMiddleware").protect,
 }));
 app.use("/api/tutors", tutorRoutes);
@@ -405,6 +410,7 @@ async function shutdown(signal, exitCode = 0) {
       stopCampusCleanupWorker(),
       campusClassroomWorker.stop(),
       meetingRoomWorker.stop(),
+      meetingNotificationWorker.stop(),
       communityVideoCleanupWorker?.stop(),
       serverClosed,
     ]);
@@ -484,6 +490,8 @@ function startWorkers() {
   startCampusCleanupWorker();
   campusClassroomWorker.start();
   meetingRoomWorker.start();
+  meetingNotificationWorker.start();
+  if(meetingNotificationsEnabled())console.log("Meeting notification worker started.");
 
   if (communityVideoCleanupWorker) {
     communityVideoCleanupWorker.start();

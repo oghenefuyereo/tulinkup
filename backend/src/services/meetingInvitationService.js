@@ -4,6 +4,7 @@ const {randomBytes,createHash,createHmac}=require("node:crypto");
 const {MeetingError,meetingActor,uuid,empty}=require("./meetingsService");
 const {sendEmail,escapeHtml}=require("./emailService");
 const {normalizeEmail}=require("../utils/accountEmailAddress");
+const {encryptInvitation,noticeRpc}=require("./meetingNotificationService");
 
 const RPC=Object.freeze({
   create:"SELECT public.meeting_create_invitation_link($1::bigint,$2::uuid,$3::text,$4::text,$5::text,$6::text) AS result",
@@ -21,7 +22,7 @@ function exact(body,keys){
 function meetingInvitationsEnabled(){return process.env.MEETINGS_INVITATIONS_ENABLED==="true";}
 function createMeetingInvitationService({
   transact,frontendUrl,secret=()=>process.env.MEETINGS_INVITATION_KEY,
-  enabled=meetingInvitationsEnabled,deliverEmail=sendEmail,
+  enabled=meetingInvitationsEnabled,deliverEmail=sendEmail,queueNotifications=()=>false,
   emailReady=()=>process.env.EMAIL_ENABLED==="true"&&Boolean(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM),
 }){
   function config(){
@@ -58,12 +59,22 @@ function createMeetingInvitationService({
       const kind=body.kind, email=kind==="email"?normalize(body.email):null;
       if(email&&!emailReady())throw new MeetingError(503,"Email invitations are temporarily unavailable.");
       const token=randomBytes(32).toString("hex");
-      const record=await transact(c=>rpc(c,"create",[actor,id,kind,digest(token),email,email?recipientDigest(email,cfg):null]));
+      const queued=queueNotifications();
+      const record=await transact(async c=>{
+        const created=await rpc(c,"create",[actor,id,kind,digest(token),email,email?recipientDigest(email,cfg):null]);
+        if(queued&&email&&created.deliver===true){
+          const invitationId=uuid(created.invitationId);
+          const payload=encryptInvitation({origin:cfg.origin,meetingId:id,invitationId,email,token,key:cfg.key.toString("hex")});
+          const registered=await noticeRpc(c,"register",[actor,id,invitationId,email,payload]);
+          return {...created,expiresAt:registered.expiresAt};
+        }
+        return created;
+      });
       const invitationId=uuid(record.invitationId);
       const invitationUrl=cfg.origin+"/meetings/invite#token="+token;
       if(kind==="share")return {invitationId,expiresAt:record.expiresAt,invitationUrl};
       // Same response for suppressed recipients. Never return the email or its token.
-      if(record.deliver===true){
+      if(!queued&&record.deliver===true){
         try{
           const result=await deliverEmail({
             to:email,subject:"You have a TuLinkUp meeting invitation",
