@@ -5,7 +5,7 @@ import Link from "next/link";
 import {LiveKitRoom,VideoConference} from "@livekit/components-react";
 import "@livekit/components-styles";
 import {meetingRequest,meetingDate} from "@/lib/meetingsClient";
-import {MeetingGate,MeetingHeading,panelClass,muted,ErrorNotice,Notice,Status} from "./MeetingUI";
+import {MeetingGate,muted,ErrorNotice,Notice,Status} from "./MeetingUI";
 
 function Room({id}){
   const path="/"+id+"/room";
@@ -47,22 +47,34 @@ function Room({id}){
     }catch(err){setError(err.message);setRevision(v=>v+1);}
     finally{setBusy(false);}
   }
-  return <div className="space-y-4">
-    <MeetingHeading title="Meeting room" back={null}><Link href={"/meetings/"+id} className="btn-secondary" onClick={disconnect}>Back to meeting</Link></MeetingHeading>
+  const connected = Boolean(connection && room?.canJoin);
+  return <div className="space-y-3">
+    <section aria-label="Meeting controls" className="rounded-2xl border border-[#e3e7ef] bg-white px-3 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg font-extrabold text-[#173472] sm:text-xl">Meeting room</h1>
+            {room&&<Status status={room.status}/>}
+          </div>
+          {room&&!connected&&<p className={muted+" mt-1"}>{meetingDate(room.startsAt)}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={"/meetings/"+id} className="btn-secondary !px-3 !py-2" onClick={disconnect}>Back to meeting</Link>
+          {room?.canEnd&&<button className="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-bold text-red-700 transition hover:bg-red-50" disabled={busy} onClick={()=>action("end")}>End for everyone</button>}
+        </div>
+      </div>
+      {room&&!connected&&<div className="mt-3 space-y-3">
+        {room.status==="scheduled"&&!room.canStart&&<Notice>{room.isHost?"The room opens shortly before the scheduled time.":"Waiting for the host to start the meeting."}</Notice>}
+        {room.status==="live"&&!room.canJoin&&<Notice>You do not currently have permission to join.</Notice>}
+        <div className="flex flex-wrap gap-2">
+          {room.canStart&&<button className="btn-primary" disabled={busy} onClick={()=>action("start")}>Start meeting</button>}
+          {room.canJoin&&<button className="btn-primary" disabled={busy} onClick={()=>action("join")}>Join meeting</button>}
+        </div>
+      </div>}
+    </section>
     {!checked&&<Notice>Checking room access…</Notice>}
     <ErrorNotice message={error}/>
-    {room&&<section className={panelClass+" space-y-3"}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><Status status={room.status}/><p className={muted}>{meetingDate(room.startsAt)}</p></div>
-      {!connection&&room.status==="scheduled"&&!room.canStart&&<Notice>{room.isHost?"The room opens shortly before the scheduled time.":"Waiting for the host to start the meeting."}</Notice>}
-      {!connection&&room.status==="live"&&!room.canJoin&&<Notice>You do not currently have permission to join.</Notice>}
-      <div className="flex flex-wrap gap-2">
-        {!connection&&room.canStart&&<button className="btn-primary" disabled={busy} onClick={()=>action("start")}>Start meeting</button>}
-        {!connection&&room.canJoin&&<button className="btn-primary" disabled={busy} onClick={()=>action("join")}>Join meeting</button>}
-        {connection&&<button className="btn-secondary" disabled={busy} onClick={disconnect}>Leave video</button>}
-        {room.canEnd&&<button className="btn-secondary text-red-700" disabled={busy} onClick={()=>action("end")}>End for everyone</button>}
-      </div>
-    </section>}
-    {connection&&room?.canJoin&&<div className="h-[65vh] min-h-[350px] overflow-hidden rounded-2xl bg-[#171b24]">
+    {connected&&<div className="h-[max(340px,calc(100dvh_-_310px))] min-w-0 overflow-hidden rounded-2xl bg-[#171b24] lg:h-[max(420px,calc(100dvh_-_184px))]">
       <LiveKitRoom token={connection.token} serverUrl={connection.url} connect video={false} audio={false} data-lk-theme="default" style={{height:"100%"}} onDisconnected={disconnect} onError={()=>{disconnect();setError("Video disconnected. Join again when ready.");}}>
         <VideoConference/>
       </LiveKitRoom>
