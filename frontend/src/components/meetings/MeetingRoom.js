@@ -74,7 +74,7 @@ function Room({id}){
     </section>
     {!checked&&<Notice>Checking room access…</Notice>}
     <ErrorNotice message={error}/>
-    {connected&&<div className="h-[max(340px,calc(100dvh_-_310px))] min-w-0 overflow-hidden rounded-2xl bg-[#171b24] lg:h-[max(420px,calc(100dvh_-_184px))]">
+    {connected&&<div className="h-[max(340px,calc(100dvh_-_205px))] min-w-0 overflow-hidden rounded-2xl bg-[#171b24] lg:h-[max(420px,calc(100dvh_-_168px))]">
       <LiveKitRoom token={connection.token} serverUrl={connection.url} connect video={false} audio={false} data-lk-theme="default" style={{height:"100%"}} onDisconnected={disconnect} onError={()=>{disconnect();setError("Video disconnected. Join again when ready.");}}>
         <VideoConference/>
       </LiveKitRoom>

@@ -1,3 +1,11 @@
+// Identify the focused conferencing route without changing navigation elsewhere.
+export function isMeetingRoomRoute(pathname) {
+  return (
+    typeof pathname === "string" &&
+    /^\/meetings\/[^/]+\/room\/?$/.test(pathname)
+  );
+}
+
 // Define pages that use the shared TuLinkUp platform layout.
 export function isPlatformRoute(pathname) {
   if (typeof pathname !== "string") {

@@ -14,7 +14,7 @@ import Link from "next/link";
 
 // Import usePathname to detect changes in the current page.
 import { usePathname } from "next/navigation";
-import { isPlatformRoute } from "@/lib/platformRoutes";
+import { isMeetingRoomRoute, isPlatformRoute } from "@/lib/platformRoutes";
 
 // Import the icons and logo used in the header.
 import { Icon } from "./Icons";
@@ -110,6 +110,21 @@ export function Header() {
   const isDashboardRoute =
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/");
+
+  // Keep only the brand in a meeting room. The room itself provides the back
+  // and host controls, so users are not distracted by search or account menus.
+  if (isMeetingRoomRoute(pathname)) {
+    return (
+      <header
+        aria-label="TuLinkUp meeting header"
+        className="sticky top-0 z-50 border-b border-[#e7eaf1] bg-white/95 backdrop-blur"
+      >
+        <div className="mx-auto flex h-16 max-w-[1800px] items-center px-3 sm:px-4 lg:px-6">
+          <Logo />
+        </div>
+      </header>
+    );
+  }
 
   if (isPlatformRoute(pathname) || isDashboardRoute) {
     return (
