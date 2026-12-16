@@ -134,7 +134,7 @@ function createMeetingTransactions({ database, transactions, scope, notification
       client = await transactions.beginBookingTransaction(database);
       if (notify) {
         await client.query("SELECT set_config('tulinkup.meeting_notification_scope',$1,true)", [scope]);
-        if(notificationsEnabled())await client.query("SELECT set_config('tulinkup.meeting_notifications_enabled','true',true)");
+        if(notificationsEnabled())await client.query("SELECT set_config('tulinkup.meeting_notifications_enabled','true',true), set_config('tulinkup.meeting_cancellation_notices_enabled','true',true)");
       }
       const result = await work(client);
       await transactions.commitBookingTransaction(client);

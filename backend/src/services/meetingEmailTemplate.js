@@ -24,11 +24,11 @@ function meetingTimes(startsAt, endsAt) {
 // Email-safe table layout and inline colors. The logo is a CID attachment, not a remote image.
 // All supplied copy and links are escaped. The calling service constructs authorized URLs.
 function renderMeetingEmail({ heading, summary, startsAt, endsAt, actionLabel, actionUrl,
-  accountNote, stopUrl }) {
+  accountNote, stopUrl, cancelled = false }) {
   const times = meetingTimes(startsAt, endsAt);
   const schedule = times.length ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f6fc;border:1px solid #e0e7f2;border-radius:12px;">
-      <tr><td style="padding:18px 20px 0;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:.7px;color:#254494;">MEETING TIME &middot; UTC</td></tr>
+      <tr><td style="padding:18px 20px 0;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:.7px;color:#254494;">${cancelled ? "ORIGINAL MEETING TIME" : "MEETING TIME"} &middot; UTC</td></tr>
       ${times.map(({label,date,time}, i) => `<tr><td style="padding:14px 20px ${i === times.length - 1 ? '20px' : '14px'};${i ? 'border-top:1px solid #e0e7f2;' : ''}">
         <div style="font-size:13px;line-height:19px;color:#53627a;">${escapeHtml(label)}</div>
         <div style="margin-top:2px;font-size:20px;line-height:27px;font-weight:bold;color:#172e61;">${escapeHtml(time)}</div>
@@ -55,13 +55,13 @@ function renderMeetingEmail({ heading, summary, startsAt, endsAt, actionLabel, a
           <h1 style="margin:0 0 12px;font-size:26px;line-height:33px;font-weight:bold;letter-spacing:-.5px;color:#172e61;">${escapeHtml(heading)}</h1>
           <p style="margin:0 0 24px;font-size:15px;line-height:24px;color:#344563;">${escapeHtml(summary)}</p>
           ${schedule}
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:${times.length ? '24px' : '0'};">
+          ${actionUrl ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:${times.length ? '24px' : '0'};">
             <tr><td align="center" bgcolor="#254494" style="background:#254494;border-radius:9px;mso-padding-alt:16px 24px;">
               <a href="${escapeHtml(actionUrl)}" style="display:block;border-radius:9px;padding:16px 24px;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;color:#ffffff;">${escapeHtml(actionLabel)}</a>
             </td></tr>
-          </table>
+          </table>` : ""}
           <p style="margin:16px 0 0;font-size:13px;line-height:21px;color:#53627a;">${escapeHtml(accountNote)}</p>
-          ${times.length ? '<p style="margin:12px 0 0;font-size:13px;line-height:21px;color:#53627a;">Times are shown in UTC. Open the meeting to see the time in your local time zone.</p>' : ''}
+          ${times.length && !cancelled ? '<p style="margin:12px 0 0;font-size:13px;line-height:21px;color:#53627a;">Times are shown in UTC. Open the meeting to see the time in your local time zone.</p>' : ''}
           ${stopUrl ? `<p style="margin:24px 0 0;padding-top:18px;border-top:1px solid #e0e7f2;font-size:13px;line-height:21px;color:#53627a;">Not expecting this invitation? You can ignore this email or <a href="${escapeHtml(stopUrl)}" style="color:#254494;text-decoration:underline;">stop reminders for this invitation</a>. Stopping reminders also invalidates your invitation link.</p>` : ''}
         </td></tr>
         <tr><td align="center" style="padding:20px 12px 0;font-size:12px;line-height:19px;color:#53627a;">TuLinkUp &middot; By Inovenatic Group<br>This is an automated meeting email.</td></tr>
@@ -71,9 +71,10 @@ function renderMeetingEmail({ heading, summary, startsAt, endsAt, actionLabel, a
   </table>
 </body></html>`;
   const text = ["TuLinkUp | Meetings", heading, summary,
+    ...(cancelled && times.length ? ["Original meeting time (UTC):"] : []),
     ...times.map(({label,date,time}) => `${label}: ${date}, ${time}`),
-    `${actionLabel}: ${actionUrl}`, accountNote,
-    ...(times.length ? ["Times are shown in UTC. Open the meeting to see the time in your local time zone."] : []),
+    ...(actionUrl ? [`${actionLabel}: ${actionUrl}`] : []), accountNote,
+    ...(times.length && !cancelled ? ["Times are shown in UTC. Open the meeting to see the time in your local time zone."] : []),
     ...(stopUrl ? ["If you were not expecting this invitation, you can ignore this email.",
       `Stop reminders for this invitation (also invalidates the invitation link): ${stopUrl}`] : []),
     "TuLinkUp | By Inovenatic Group\nThis is an automated meeting email."

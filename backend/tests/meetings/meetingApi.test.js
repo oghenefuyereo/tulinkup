@@ -203,3 +203,12 @@ test("Unauthorized verified join is removed, other namespaces ignored",async()=>
   await service.guardVerifiedEvent({event:"participant_joined",room:{name},participant:{identity:actor.userId}});
   assert.ok(calls.some(c=>c[0]==="remove"));
 });
+
+test("notification transactions advertise cancellation email support only when notifications are enabled",async()=>{
+  const calls=[],client={query:async(sql,p)=>calls.push([sql,p])};
+  const transactions={beginBookingTransaction:async()=>client,commitBookingTransaction:async()=>{},abortBookingTransaction:async()=>{},releaseBookingTransaction:()=>{}};
+  const transact=createMeetingTransactions({database:{},transactions,scope:"https://example.invalid",notificationsEnabled:()=>true});
+  await transact(async()=>"ok");
+  assert.equal(calls.length,2);assert.match(calls[1][0],/meeting_notifications_enabled/);assert.match(calls[1][0],/meeting_cancellation_notices_enabled/);
+  calls.length=0;await transact(async()=>"ok",{notify:false});assert.equal(calls.length,0);
+});

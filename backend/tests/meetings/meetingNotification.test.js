@@ -123,3 +123,34 @@ test("enabled invitation creation encrypts payload and queues in the same transa
   assert.equal(payload.email,email);assert.equal(digest(payload.token),calls[0].args[3]);
   assert.equal(result.invitationUrl,undefined);
 });
+
+test("registered cancellation email identifies the original time and links to meeting history only",()=>{
+  const msg=formatNotice({origin,authorization:{...authorization,eventType:"meeting_cancelled"},jobId});
+  assert.equal(msg.subject,"Your TuLinkUp meeting has been cancelled");assert.match(msg.html,/Meeting cancelled/);
+  assert.match(msg.html,/ORIGINAL MEETING TIME/);assert.match(msg.text,/Original meeting time/);
+  assert.match(msg.text,/View my meetings: https:\/\/fixture\.example\.invalid\/meetings/);
+  assert.ok(!msg.html.includes("Join meeting"));assert.ok(!msg.text.includes("#token"));assert.equal(msg.inlineMeetingLogo,true);
+});
+test("external cancellation email contains no bearer token, stop link or join button",()=>{
+  const msg=formatNotice({origin,authorization:{...authorization,eventType:"email_cancelled"},jobId,invitation:{email,token}});
+  for(const body of [msg.html,msg.text]){
+    assert.match(body,/No action is needed/);assert.ok(!body.includes(token));assert.ok(!body.includes("#token"));
+    assert.ok(!body.includes("stop=1"));assert.ok(!body.includes("Join meeting"));assert.ok(!body.includes("undefined"));
+  }
+  assert.ok(!msg.html.includes("href="));assert.equal(msg.inlineMeetingLogo,true);assert.equal(msg.idempotencyKey,"meeting-notice:"+jobId);
+});
+test("worker sends cancellation email using the same authorization and durable finish path",async()=>{
+  const encryptedPayload=encryptInvitation(initial),calls=[],emails=[];let claimed=false;
+  const service=createMeetingNotificationService({frontendUrl:origin,key:()=>key,enabled:()=>true,emailReady:()=>true,
+    transact:async work=>work({query:async(sql,args)=>{
+      calls.push({sql,args});let result;
+      if(sql.includes("discover"))result={queued:0};
+      else if(sql.includes("claim")){result={job:claimed?null:{jobId,leaseId,meetingId,invitationId,encryptedPayload,eventType:"email_cancelled"}};claimed=true;}
+      else if(sql.includes("authorize"))result={...authorization,eventType:"email_cancelled"};
+      else if(sql.includes("finish"))result={updated:true};
+      return {rowCount:1,rows:[{result}]};
+    }}),deliverEmail:async msg=>{emails.push(msg);return {sent:true};}});
+  await service.cycle();assert.equal(emails.length,1);assert.ok(!emails[0].html.includes(token));assert.match(emails[0].subject,/cancelled/);
+  assert.deepEqual(calls.find(c=>c.sql.includes("authorize")).args,[jobId,leaseId,email,digest(token)]);
+  assert.deepEqual(calls.find(c=>c.sql.includes("finish")).args,[jobId,leaseId,"sent"]);
+});

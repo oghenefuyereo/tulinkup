@@ -67,6 +67,8 @@ const subjects=Object.freeze({
   meeting_reminder_15:"TuLinkUp meeting reminder: starting soon",
   email_invitation:"You have a TuLinkUp meeting invitation",
   email_reminder_15:"TuLinkUp meeting invitation reminder",
+  meeting_cancelled:"Your TuLinkUp meeting has been cancelled",
+  email_cancelled:"Your TuLinkUp meeting has been cancelled",
 });
 const noticeCopy=Object.freeze({
   meeting_scheduled:["Your meeting is scheduled", "Your meeting is ready. Open the details to review the time and invite participants.", "View meeting"],
@@ -77,17 +79,22 @@ const noticeCopy=Object.freeze({
   meeting_reminder_15:["Your meeting is starting soon", "Your TuLinkUp meeting is coming up. Open the meeting when you're ready to join.", "Join meeting"],
   email_invitation:["You're invited to a meeting", "You've been invited to join an online meeting on TuLinkUp.", "Join meeting"],
   email_reminder_15:["Your meeting is starting soon", "You still have an invitation to an upcoming TuLinkUp meeting.", "Join meeting"],
+  meeting_cancelled:["Meeting cancelled", "This TuLinkUp meeting has been cancelled and will no longer take place.", "View my meetings"],
+  email_cancelled:["Meeting cancelled", "The TuLinkUp meeting you were invited to has been cancelled and will no longer take place.", null],
 });
 function formatNotice({origin,authorization,invitation,jobId}){
   const {eventType,meetingId,startsAt,endsAt}=authorization;
   if(!Object.hasOwn(subjects,eventType))throw Error("Invalid notification type.");
   const isExternal=eventType.startsWith("email_");
   if(isExternal&&!invitation)throw Error("Missing email invitation.");
-  const destination=isExternal?origin+"/meetings/invite#token="+invitation.token+"&email=1":origin+"/meetings/"+uuid(meetingId);
-  const stopLink=isExternal?destination+"&stop=1":null;
+  const cancelled=eventType==="meeting_cancelled"||eventType==="email_cancelled";
+  // Cancelled external invites are informational only. Never expose a bearer
+  // invitation token or a join link in a cancellation email.
+  const destination=cancelled?(isExternal?null:origin+"/meetings"):(isExternal?origin+"/meetings/invite#token="+invitation.token+"&email=1":origin+"/meetings/"+uuid(meetingId));
+  const stopLink=isExternal&&!cancelled?destination+"&stop=1":null;
   const [heading,summary,actionLabel]=noticeCopy[eventType];
-  const content=renderMeetingEmail({heading,summary,startsAt,endsAt,actionLabel,actionUrl:destination,
-    accountNote:isExternal?"Sign in or create a free TuLinkUp account and verify the invited email address to accept. You can enter the room when the host starts the meeting.":"Sign in to TuLinkUp to access the meeting details and join when the room is open.",
+  const content=renderMeetingEmail({heading,summary,startsAt,endsAt,actionLabel,actionUrl:destination,cancelled,
+    accountNote:cancelled?"No action is needed. You cannot join this cancelled meeting.":isExternal?"Sign in or create a free TuLinkUp account and verify the invited email address to accept. You can enter the room when the host starts the meeting.":"Sign in to TuLinkUp to access the meeting details and join when the room is open.",
     stopUrl:stopLink});
   return {to:authorization.email,subject:subjects[eventType],...content,idempotencyKey:"meeting-notice:"+uuid(jobId)};
 }
