@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Icon } from "../Icons";
 import { useUnreadMessages } from "@/context/UnreadMessagesContext";
 import { useAuth } from "@/context/AuthContext";
+import { SAVED_POSTS_ENABLED } from "@/lib/communitySavedPostsClient";
 import UnreadMessageBadge from "@/components/messaging/UnreadMessageBadge";
 
 // Navigation for the TuLinkUp learning feed.
@@ -56,8 +57,8 @@ const navigation = [
   },
   {
     label: "Saved posts",
+    href: "/saved-posts",
     icon: "bookmark",
-    comingSoon: true,
   },
   {
     label: "My profile",
@@ -71,9 +72,17 @@ export default function FeedSidebar() {
   const { user, loading } = useAuth();
   const { unreadCount } = useUnreadMessages();
   const showMessages = user ? user.role !== "admin" : !loading;
-  const visibleNavigation = showMessages
-    ? navigation
-    : navigation.filter(item => item.href !== "/messages");
+  const showSavedPosts =
+    SAVED_POSTS_ENABLED &&
+    !loading &&
+    ["student", "tutor"].includes(user?.role) &&
+    !user?.verificationRequired;
+
+  const visibleNavigation = navigation.filter(item => {
+    if (item.href === "/messages") return showMessages;
+    if (item.href === "/saved-posts") return showSavedPosts;
+    return true;
+  });
   return (
     <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
       <div className="space-y-4">

@@ -26,6 +26,7 @@ export function isPlatformRoute(pathname) {
     "/jobs",
     "/messages",
     "/saved",
+    "/saved-posts",
     "/profile",
   ];
 

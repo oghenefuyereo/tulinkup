@@ -11,6 +11,9 @@ import { UserAvatar } from "@/components/UserAvatar";
 import CommunityStudentAvatar from "@/components/community/CommunityStudentAvatar";
 
 import CommunityPostInteractions from "./CommunityPostInteractions";
+import SavePostButton from "./SavePostButton";
+import useSavedPostStates from "./useSavedPostStates";
+import { useAuth } from "@/context/AuthContext";
 import CommunityVideoComposer from "./CommunityVideoComposer";
 import CommunityVideoPlayer from "./CommunityVideoPlayer";
 import { requestVideo, videoJson } from "./communityVideoApi";
@@ -448,8 +451,9 @@ export function CommunityPostComposer({
   );
 }
 
-function PostCard({
+export function PostCard({
   post,
+  bookmark = null,
   educationalEnabled = false,
   editing,
   onEdit,
@@ -727,6 +731,19 @@ function PostCard({
           {error}
         </p>
       )}
+      {!editing && !confirmDelete && bookmark?.enabled && (
+        <div className="flex justify-end">
+          <SavePostButton
+            enabled={bookmark.enabled}
+            saved={bookmark.saved}
+            pending={bookmark.pending}
+            loading={bookmark.loading}
+            error={bookmark.error}
+            onToggle={bookmark.onToggle}
+          />
+        </div>
+      )}
+
       {interactionsEnabled && !editing && (
         <CommunityPostInteractions
           key={`${post.postId}:${post.editedAt || ""}:${post.visibility}`}
@@ -769,6 +786,24 @@ export function CommunityPostFeed({
   const [editingId, setEditingId] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [updatesAvailable, setUpdatesAvailable] = useState(false);
+
+  const { user, loading: authLoading } = useAuth();
+
+  const viewerId = String(
+    user?.userId ?? user?.id ?? ""
+  );
+
+  const canUseBookmarks =
+    !authLoading &&
+    ["student", "tutor"].includes(user?.role) &&
+    !user?.verificationRequired &&
+    Boolean(viewerId);
+
+  const bookmarks = useSavedPostStates({
+    viewerId,
+    postIds: posts.map(post => String(post.postId)),
+    enabled: canUseBookmarks
+  });
 
   const feedHead = useRef(null);
 
@@ -1048,10 +1083,42 @@ export function CommunityPostFeed({
         )}
       </div>
 
+      {bookmarks.enabled && bookmarks.error && (
+        <div className="rounded-xl border border-[#dce3ee] bg-white p-3">
+          <p role="status" className="text-sm text-[#68758c]">
+            {bookmarks.error}
+          </p>
+
+          <button
+            type="button"
+            onClick={bookmarks.retry}
+            className="mt-2 text-sm font-semibold text-[#26469b]"
+          >
+            Retry bookmarks
+          </button>
+        </div>
+      )}
+
       {posts.map(post => (
         <PostCard
           key={post.postId}
           post={post}
+          bookmark={{
+            enabled: bookmarks.enabled,
+            saved: bookmarks.statuses[String(post.postId)],
+            pending: Boolean(
+              bookmarks.pending[String(post.postId)]
+            ),
+            loading:
+              bookmarks.loading &&
+              !Object.hasOwn(
+                bookmarks.statuses,
+                String(post.postId)
+              ),
+            error: bookmarks.errors[String(post.postId)] || "",
+            onToggle: () =>
+              bookmarks.toggle(String(post.postId))
+          }}
           educationalEnabled={educationalEnabled}
           editing={editingId === post.postId}
           onEdit={() => setEditingId(post.postId)}

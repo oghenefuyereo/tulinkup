@@ -28,8 +28,21 @@ const sources = new Map(files.map(file => [
   }).outputText,
 ]));
 
-function setup({ role, pathname = "/", loading = false } = {}) {
-  const user = role ? { role, id: "1", fullName: "Example User" } : null;
+function setup({
+  role,
+  pathname = "/",
+  loading = false,
+  verificationRequired = false,
+  savedPostsEnabled = false
+} = {}) {
+  const user = role
+    ? {
+        role,
+        id: "1",
+        fullName: "Example User",
+        verificationRequired
+      }
+    : null;
   const modules = new Map();
   const calls = [];
 
@@ -58,6 +71,11 @@ function setup({ role, pathname = "/", loading = false } = {}) {
         if (id === "@/context/RealtimeContext") return { useRealtime: () => ({}), useRealtimeEvent() {} };
         if (id === "@/lib/realtimeClient") return { MESSAGING_EVENTS: {} };
         if (id === "@/lib/messagingApi") return {};
+        if (id === "@/lib/communitySavedPostsClient") {
+          return {
+            SAVED_POSTS_ENABLED: savedPostsEnabled
+          };
+        }
         const target = id.startsWith("@/")
           ? id.slice(2)
           : path.posix.normalize(path.posix.join(path.posix.dirname(file), id));
@@ -142,3 +160,111 @@ test("the messaging API proxy preserves the Express authorization denial", async
   assert.equal(calls[0].url, "https://backend.example/api/messages/conversations");
   assert.equal(calls[0].options.headers.Authorization, "Bearer admin-session");
 });
+
+
+test("Saved posts uses the shared platform layout", () => {
+  const { load } = setup();
+  const {
+    isPlatformRoute,
+    isPlatformLinkActive
+  } = load("lib/platformRoutes");
+
+  assert.equal(isPlatformRoute("/saved-posts"), true);
+  assert.equal(isPlatformRoute("/saved-posts/"), true);
+  assert.equal(isPlatformRoute("/saved"), true);
+  assert.equal(isPlatformRoute("/saved-posts-invalid"), false);
+  assert.equal(isPlatformRoute("/tutors/example/book"), false);
+
+  assert.equal(
+    isPlatformLinkActive("/saved-posts", "/saved-posts"),
+    true
+  );
+
+  assert.equal(
+    isPlatformLinkActive("/", "/saved-posts"),
+    false
+  );
+});
+
+for (const role of ["student", "tutor"]) {
+  test(`Saved posts navigation is available to ${role}`, () => {
+    const { render } = setup({
+      role,
+      pathname: "/saved-posts",
+      savedPostsEnabled: true
+    });
+
+    const sidebar = render(
+      "components/feed/FeedSidebar",
+      "default"
+    );
+
+    const mobile = render(
+      "components/MobileNav",
+      "MobileNav"
+    );
+
+    assert.match(sidebar, /href="\/saved-posts"/);
+    assert.match(mobile, /href="\/saved-posts"/);
+    assert.match(mobile, /grid-cols-6/);
+
+    assert.match(sidebar, /Saved posts/);
+
+    for (const href of [
+      "/",
+      "/tutors",
+      "/group-classes",
+      "/courses",
+      "/profile"
+    ]) {
+      assert.ok(mobile.includes(`href="${href}"`));
+    }
+
+    assert.equal(
+      (sidebar.match(/>Soon<\/span>/g) || []).length,
+      2
+    );
+  });
+}
+
+const savedNavigationDenials = [
+  ["administrator", { role: "admin" }],
+  ["guest", {}],
+  ["unverified student", {
+    role: "student",
+    verificationRequired: true
+  }],
+  ["unverified tutor", {
+    role: "tutor",
+    verificationRequired: true
+  }],
+  ["loading account", {
+    role: "student",
+    loading: true
+  }],
+  ["disabled student feature", {
+    role: "student",
+    savedPostsEnabled: false
+  }],
+  ["disabled tutor feature", {
+    role: "tutor",
+    savedPostsEnabled: false
+  }]
+];
+
+for (const [label, options] of savedNavigationDenials) {
+  test(`Saved posts navigation is hidden for ${label}`, () => {
+    const { render } = setup({
+      pathname: "/",
+      savedPostsEnabled: true,
+      ...options
+    });
+
+    for (const html of [
+      render("components/feed/FeedSidebar", "default"),
+      render("components/MobileNav", "MobileNav")
+    ]) {
+      assert.doesNotMatch(html, /href="\/saved-posts"/);
+    }
+  });
+}

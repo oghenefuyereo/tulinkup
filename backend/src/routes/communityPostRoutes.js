@@ -108,4 +108,18 @@ const {
 
 router.use("/videos", createCommunityVideoRouter());
 
+// Protected private saved posts endpoints.
+
+const {
+  createCommunitySavedPostRoutes
+} = require("./communitySavedPostRoutes");
+
+router.use(
+  createCommunitySavedPostRoutes({
+    protect,
+    query: (sql, parameters) =>
+      require("../config/db").query(sql, parameters)
+  })
+);
+
 module.exports = router;

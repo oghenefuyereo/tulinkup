@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isPlatformRoute } from "@/lib/platformRoutes";
 import { useAuth } from "@/context/AuthContext";
+import { SAVED_POSTS_ENABLED } from "@/lib/communitySavedPostsClient";
 
 // Import the reusable icons used in the navigation.
 import { Icon } from "./Icons";
@@ -23,7 +24,7 @@ const columns = {
 export function MobileNav({ role }) {
   // Get the current page path.
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const accountRole = role ?? user?.role;
 
   const isAdmin = accountRole === "admin";
@@ -80,6 +81,21 @@ export function MobileNav({ role }) {
     { href: "/tutors", label: "Explore", icon: "search" },
     { href: "/group-classes", label: "Classes", icon: "calendar" },
     { href: "/courses", label: "Courses", icon: "courses" },
+    ...(
+      SAVED_POSTS_ENABLED &&
+      !loading &&
+      ["student", "tutor"].includes(user?.role) &&
+      !user?.verificationRequired &&
+      !isAdmin
+        ? [
+            {
+              href: "/saved-posts",
+              label: "Saved",
+              icon: "bookmark"
+            }
+          ]
+        : []
+    ),
     { href: "/profile", label: "Profile", icon: "user" },
   ];
 
