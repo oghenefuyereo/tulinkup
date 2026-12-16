@@ -120,7 +120,7 @@ test("Route factory installs auth before all meeting operations and endpoint cou
   const protect=()=>{},limiter=()=>{};
   createMeetingRoutes({service:{},rooms:{},protect,limiter,router,enabled:()=>false});
   assert.equal(uses[1],protect);assert.equal(uses[2],limiter);
-  assert.equal(registered.length,29);
+  assert.equal(registered.length,33);
   const res={set(){},status(code){assert.equal(code,404);return this},json(){}};
   uses[0]({},res,()=>assert.fail("Feature disabled but next called"));
 });

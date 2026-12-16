@@ -1,4 +1,5 @@
 export const MEETINGS_ENABLED = process.env.NEXT_PUBLIC_MEETINGS_ENABLED === "true";
+export const MEETINGS_INVITATIONS_ENABLED = MEETINGS_ENABLED && process.env.NEXT_PUBLIC_MEETINGS_INVITATIONS_ENABLED === "true";
 export const canUseMeetings = user => MEETINGS_ENABLED && ["student","tutor"].includes(user?.role) && user?.emailVerified === true && !user?.verificationRequired;
 export async function meetingRequest(path="", {method="GET",body,signal}={}) {
   const response = await fetch("/api/meetings"+path,{

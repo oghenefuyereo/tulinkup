@@ -220,6 +220,7 @@ app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.use("/api/meetings", createMeetingRoutes({
   service: createMeetingsService({ transact: meetingTransact }),
   rooms: meetingRooms,
+  invitations: require("./services/meetingInvitationService").createMeetingInvitationService({ transact: meetingTransact, frontendUrl: FRONTEND_URL }),
   protect: require("./middleware/authMiddleware").protect,
 }));
 app.use("/api/tutors", tutorRoutes);

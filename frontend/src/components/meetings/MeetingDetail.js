@@ -3,10 +3,11 @@
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {meetingRequest,meetingDate} from "@/lib/meetingsClient";
+import {meetingRequest,meetingDate,MEETINGS_INVITATIONS_ENABLED} from "@/lib/meetingsClient";
 import {validMeetingUserId} from "@/lib/meetingsProxyRules.mjs";
 import {MeetingGate,MeetingHeading,Field,fieldClass,panelClass,muted,titleClass,ErrorNotice,Notice,Status,useMeetingData} from "./MeetingUI";
 import {SlotPicker} from "./BookingPage";
+import MeetingInvitationLinks from "./MeetingInvitationLinks";
 
 function InviteForm({onInvite,busy}){
   const [value,setValue]=useState("");
@@ -92,6 +93,7 @@ function Detail({id}){
       {rescheduling&&future&&appointment&&<section className={panelClass+" space-y-4"}><h2 className={titleClass}>Reschedule appointment</h2><SlotPicker path={path+"/reschedule-slots"} initialDuration={Math.round((Date.parse(m.endsAt)-Date.parse(m.startsAt))/60000)} action="Confirm new time" onChoose={async(startsAt,durationMinutes)=>{
         await meetingRequest(path+"/reschedule",{method:"POST",body:{startsAt,durationMinutes}});setRescheduling(false);data.refresh();roster.refresh();
       }}/></section>}
+      {MEETINGS_INVITATIONS_ENABLED&&m.isHost&&!appointment&&(scheduled||m.status==="live")&&<MeetingInvitationLinks meetingId={id}/>}
       {m.isHost&&<section className={panelClass+" space-y-4"}>
         <h2 className={titleClass}>Participants</h2>
         {roster.loading&&<Notice>Loading participants…</Notice>}

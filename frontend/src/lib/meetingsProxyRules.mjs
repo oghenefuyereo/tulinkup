@@ -22,14 +22,17 @@ export function meetingProxyTarget(method, rawSegments, query) {
     if (c === "slots") keys = ["date","duration"];
   } else if (a === "hosts" && n === 3 && validMeetingUserId(b) && c === "booking-page") {
     allowed = method === "GET";
+  } else if (a === "invitation-links" && b === "redeem" && n === 2) {
+    allowed = method === "POST";
   } else if (UUID.test(a ?? "")) {
     if (n === 1) allowed = ["GET","PATCH"].includes(method);
     if (n === 2) {
-      allowed = (method === "GET" && ["participants","participant-status","room","reschedule-slots"].includes(b)) ||
-        (method === "POST" && ["cancel","participants","respond","reschedule","appointment-cancel"].includes(b));
+      allowed = (method === "GET" && ["participants","participant-status","room","reschedule-slots","invitation-links"].includes(b)) ||
+        (method === "POST" && ["cancel","participants","respond","reschedule","appointment-cancel","invitation-links"].includes(b));
       if (b === "reschedule-slots") keys = ["date","duration"];
     }
     if (n === 3) allowed = (b === "participants" && validMeetingUserId(c) && method === "DELETE") ||
+      (b === "invitation-links" && UUID.test(c) && method === "DELETE") ||
       (b === "room" && ["start","join","end"].includes(c) && method === "POST");
   }
   if (!allowed || d !== undefined) return null;

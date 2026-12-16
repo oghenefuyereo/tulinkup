@@ -31,7 +31,7 @@ function createMeetingRateLimiter({now=Date.now,maxActors=10000}={}) {
   };
 }
 
-function createMeetingRoutes({service,rooms,protect,router=null,enabled=meetingsEnabled,limiter=createMeetingRateLimiter()}) {
+function createMeetingRoutes({service,rooms,invitations,protect,router=null,enabled=meetingsEnabled,limiter=createMeetingRateLimiter()}) {
   if(typeof protect!=="function")throw new TypeError("Authentication middleware required.");
   const out=router||require("express").Router();
   out.use((req,res,next)=>{
@@ -67,6 +67,11 @@ function createMeetingRoutes({service,rooms,protect,router=null,enabled=meetings
   out.get("/book/:slug/slots",handle(r=>service.slots(u(r),r.params.slug,r.query)));
   out.post("/book/:slug/appointments",handle(async r=>({meeting:await service.book(u(r),r.params.slug,b(r))}),201));
   out.get("/hosts/:hostId/booking-page",handle(r=>service.hostBookingPage(u(r),r.params.hostId)));
+  const inviteService=()=>{if(!invitations)throw new MeetingError(404,"Meeting invitations are not available.");return invitations;};
+  out.post("/invitation-links/redeem",handle(r=>inviteService().redeem(u(r),b(r))));
+  out.get("/:meetingId/invitation-links",handle(r=>inviteService().list(u(r),m(r))));
+  out.post("/:meetingId/invitation-links",handle(r=>inviteService().create(u(r),m(r),b(r)),201));
+  out.delete("/:meetingId/invitation-links/:invitationId",handle(r=>inviteService().revoke(u(r),m(r),r.params.invitationId,b(r))));
   out.get("/:meetingId/reschedule-slots",handle(r=>service.rescheduleSlots(u(r),m(r),r.query)));
   out.get("/:meetingId",handle(async r=>({meeting:await service.get(u(r),m(r))})));
   out.patch("/:meetingId",handle(async r=>({meeting:await service.update(u(r),m(r),b(r))})));
