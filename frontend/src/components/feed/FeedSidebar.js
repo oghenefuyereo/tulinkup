@@ -11,6 +11,8 @@ import { SAVED_POSTS_ENABLED } from "@/lib/communitySavedPostsClient";
 import UnreadMessageBadge from "@/components/messaging/UnreadMessageBadge";
 
 // Navigation for the TuLinkUp learning feed.
+import {canUseMeetings} from "@/lib/meetingsClient";
+
 const navigation = [
   {
     label: "Home",
@@ -28,6 +30,7 @@ const navigation = [
     href: "/group-classes",
     icon: "calendar",
   },
+  { label: "Meetings", href: "/meetings", icon: "calendar" },
   {
     label: "Courses",
     href: "/courses",
@@ -79,6 +82,7 @@ export default function FeedSidebar() {
     !user?.verificationRequired;
 
   const visibleNavigation = navigation.filter(item => {
+    if (item.href === "/meetings") return !loading && canUseMeetings(user);
     if (item.href === "/messages") return showMessages;
     if (item.href === "/saved-posts") return showSavedPosts;
     return true;

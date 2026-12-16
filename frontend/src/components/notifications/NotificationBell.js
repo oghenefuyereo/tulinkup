@@ -5,6 +5,16 @@ import Link from "next/link";
 import { Icon } from "../Icons";
 
 const content = {
+  meeting_invitation: {title: "Meeting invitation", message: "You have been invited to a meeting.", href: "/meetings"},
+  meeting_invitation_accepted: {title: "Invitation accepted", message: "A participant accepted your meeting invitation.", href: "/meetings"},
+  meeting_invitation_declined: {title: "Invitation declined", message: "A participant declined your meeting invitation.", href: "/meetings"},
+  meeting_participant_left: {title: "Participant left", message: "A participant left your meeting.", href: "/meetings"},
+  meeting_participant_removed: {title: "Meeting access changed", message: "You were removed from a meeting.", href: "/meetings"},
+  meeting_appointment_booked: {title: "New appointment", message: "Someone booked an appointment with you.", href: "/meetings"},
+  meeting_changed: {title: "Meeting updated", message: "A meeting was updated. Check your meeting details.", href: "/meetings"},
+  meeting_cancelled: {title: "Meeting cancelled", message: "A meeting was cancelled.", href: "/meetings"},
+  meeting_started: {title: "Meeting started", message: "Your host started a meeting.", href: "/meetings"},
+
   account_suspended: {
     title: "Account suspended",
     message: "Your account was suspended. Contact TuLinkUp Support for assistance.",

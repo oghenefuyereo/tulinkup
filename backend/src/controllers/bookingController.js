@@ -679,6 +679,13 @@ async function createBooking(req, res) {
       });
     }
 
+    if (error.code === "23P01") {
+      return res.status(409).json({
+        success: false,
+        error: "This time is already reserved. Please select another time.",
+      });
+    }
+
     if (["55P03", "57014", "40P01"].includes(error.code)) {
       return res.status(503).json({
         success: false,
@@ -933,6 +940,13 @@ async function updateBookingStatus(req, res) {
     if (error.statusCode === 400) {
       return res.status(400).json({
         error: "Invalid booking information.",
+      });
+    }
+
+    if (error.code === "23P01") {
+      return res.status(409).json({
+        success: false,
+        error: "This time is already reserved. Please select another time.",
       });
     }
 

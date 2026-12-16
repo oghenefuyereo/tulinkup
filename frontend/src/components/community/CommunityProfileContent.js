@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import ProfileBookingButton from "@/components/meetings/ProfileBookingButton";
 import CommunityFollowActions from "./CommunityFollowActions";
 import ProfilePosts, {
   PROFILE_POSTS_ENABLED,
@@ -165,6 +166,7 @@ function MemberProfile({ userId, viewerRole }) {
           </div>
         </div>
 
+        <ProfileBookingButton userId={userId}/>
         {profile.canViewDetails && profile.counts && (
           <div className={`mt-6 grid ${
               canShowPosts ? "grid-cols-3" : "grid-cols-2"

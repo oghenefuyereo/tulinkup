@@ -20,11 +20,11 @@ const {
   recordVerifiedAttendance,
 } = require("../services/sessionAttendanceService");
 
-function requireWebhookContentType(presenceService) {
+function requireWebhookContentType(presenceService, meetingRooms) {
   return function(req, res, next) {
   res.set("Cache-Control", "no-store");
 
-  if (!attendanceEnabled() && !presenceService && !campusRoomNamespace()) {
+  if (!attendanceEnabled() && !presenceService && !campusRoomNamespace() && !meetingRooms) {
     return res.sendStatus(404);
   }
   if (!req.is("application/webhook+json")) return res.sendStatus(415);
@@ -39,7 +39,8 @@ function createLiveKitWebhookRouter(
     process.env.LIVEKIT_API_KEY,
     process.env.LIVEKIT_API_SECRET
   ),
-  presenceService = null
+  presenceService = null,
+  meetingRooms = null
 ) {
   const router = express.Router();
 
@@ -54,6 +55,19 @@ function createLiveKitWebhookRouter(
       );
     } catch {
       return res.sendStatus(401);
+    }
+
+    if (
+      typeof event.room?.name === "string" &&
+      event.room.name.startsWith("tulinkup-meeting-")
+    ) {
+      try {
+        if (meetingRooms) await meetingRooms.guardVerifiedEvent(event);
+        return res.sendStatus(204);
+      } catch {
+        console.error("Unable to reconcile Meetings video access.");
+        return res.sendStatus(503);
+      }
     }
 
     if (
@@ -105,7 +119,7 @@ function createLiveKitWebhookRouter(
   // LiveKit verifies the signature against the original body.
   router.post(
     "/",
-    requireWebhookContentType(presenceService),
+    requireWebhookContentType(presenceService, meetingRooms),
     express.raw({
       type: "application/webhook+json",
       limit: "256kb",

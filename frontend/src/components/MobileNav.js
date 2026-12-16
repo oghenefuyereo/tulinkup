@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isPlatformRoute } from "@/lib/platformRoutes";
 import { useAuth } from "@/context/AuthContext";
+import { canUseMeetings } from "@/lib/meetingsClient";
 import { SAVED_POSTS_ENABLED } from "@/lib/communitySavedPostsClient";
 
 // Import the reusable icons used in the navigation.
@@ -80,7 +81,7 @@ export function MobileNav({ role }) {
     { href: "/", label: "Home", icon: "home" },
     { href: "/tutors", label: "Explore", icon: "search" },
     { href: "/group-classes", label: "Classes", icon: "calendar" },
-    { href: "/courses", label: "Courses", icon: "courses" },
+    ...(!loading && canUseMeetings(user) ? [{ href: "/meetings", label: "Meetings", icon: "calendar" }] : [{ href: "/courses", label: "Courses", icon: "courses" }]),
     ...(
       SAVED_POSTS_ENABLED &&
       !loading &&

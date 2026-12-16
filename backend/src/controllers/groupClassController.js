@@ -73,6 +73,10 @@ function groupTransactionError(res, error, message) {
     );
   }
 
+  if (error.code === "23P01") {
+    return fail(res, 409, "This time is already reserved. Please select another time.");
+  }
+
   if (["55P03", "57014", "40P01"].includes(error.code)) {
     return fail(
       res,

@@ -22,6 +22,8 @@ import { Logo } from "./Logo";
 import { UserAvatar } from "./UserAvatar";
 
 // Create the main navigation header for TuLinkUp.
+import {canUseMeetings} from "@/lib/meetingsClient";
+
 export function Header() {
   // Track whether the mobile navigation menu is open.
   const [open, setOpen] = useState(false);
@@ -228,6 +230,7 @@ export function Header() {
                   Dashboard
                 </Link>
 
+                {canUseMeetings(user) && <Link href="/meetings" onClick={() => setOpen(false)} className="btn-secondary">Meetings</Link>}
                 <Link
                   href="/profile"
                   onClick={() => setOpen(false)}

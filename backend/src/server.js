@@ -59,6 +59,17 @@ const realtimeRoutes = require("./routes/realtimeRoutes");
 const app = express();
 const PORT = process.env.PORT || 5001;
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
+const { createMeetingTransactions, createMeetingsService } = require("./services/meetingsService");
+const { createMeetingRoomService, createMeetingRoomWorker, meetingsEnabled, meetingRoomNamespace } = require("./services/meetingRoomService");
+const { createMeetingRoutes } = require("./routes/meetingRoutes");
+const meetingTransact = createMeetingTransactions({
+  database: pool,
+  transactions: require("./services/bookingTransactionService"),
+  scope: new URL(FRONTEND_URL).origin,
+});
+const meetingRooms = createMeetingRoomService({ database: pool, transact: meetingTransact });
+const meetingRoomWorker = createMeetingRoomWorker({ roomService: meetingRooms });
+
 
 // Allow requests from the TuLinkUp frontend.
 app.use(
@@ -115,7 +126,8 @@ app.use(
   createLiveKitWebhookRouter(
     pool,
     undefined,
-    liveKitPresenceService
+    liveKitPresenceService,
+    meetingRoomNamespace() ? meetingRooms : null
   )
 );
 
@@ -205,6 +217,11 @@ app.use("/api/auth", authRoutes);
 // Register protected administrator endpoints.
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
+app.use("/api/meetings", createMeetingRoutes({
+  service: createMeetingsService({ transact: meetingTransact }),
+  rooms: meetingRooms,
+  protect: require("./middleware/authMiddleware").protect,
+}));
 app.use("/api/tutors", tutorRoutes);
 app.use("/api/tutor-verifications", tutorVerificationRoutes);
 app.use("/api/tutor-applications", tutorApplicationRoutes);
@@ -386,6 +403,7 @@ async function shutdown(signal, exitCode = 0) {
       tutorPresenceWorker?.stop(),
       stopCampusCleanupWorker(),
       campusClassroomWorker.stop(),
+      meetingRoomWorker.stop(),
       communityVideoCleanupWorker?.stop(),
       serverClosed,
     ]);
@@ -435,6 +453,15 @@ async function start() {
       AS ready
   `);
   if (!schema.ready) throw new Error("Required authentication migrations are missing.");
+  if (meetingsEnabled() || meetingRoomNamespace()) {
+    const { rows: [meetingsSchema] } = await pool.query(
+      "SELECT to_regprocedure('public.meeting_room_action(bigint,uuid,text)') IS NOT NULL AND to_regprocedure('public.meeting_book_appointment(bigint,text,bigint,timestamp with time zone,integer)') IS NOT NULL AS ready"
+    );
+    if (!meetingsSchema.ready) throw new Error("Required Meetings migrations are missing.");
+  }
+  if (meetingsEnabled() && process.env.MEETINGS_VIDEO_ENABLED === "true" && !meetingRoomNamespace()) {
+    throw new Error("Meetings room namespace is missing or invalid.");
+  }
   if (shuttingDown) return;
   if (require("./services/adminManagementService").invitationsEnabled()) {
     server.listen(PORT, "127.0.0.1", startWorkers);
@@ -455,6 +482,7 @@ function startWorkers() {
   accountEmailWorker.start();
   startCampusCleanupWorker();
   campusClassroomWorker.start();
+  meetingRoomWorker.start();
 
   if (communityVideoCleanupWorker) {
     communityVideoCleanupWorker.start();

@@ -20,6 +20,7 @@ export function isPlatformRoute(pathname) {
   const routes = [
     "/tutors",
     "/group-classes",
+    "/meetings",
     "/courses",
     "/campus",
     "/community",
