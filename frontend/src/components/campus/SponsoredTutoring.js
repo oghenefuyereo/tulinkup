@@ -69,7 +69,7 @@ export default function SponsoredTutoring(){
   <Link className="font-semibold text-[#26469b]" href="/campus">← Campus</Link>
   <header className="space-y-3 rounded-2xl bg-[#173472] p-6 text-white">
    <h1 className="text-2xl font-extrabold">Institution-Sponsored Peer Tutoring</h1>
-   <p>Apply separately for each course you want to tutor. An application does not guarantee a paid position. Your institution handles hiring and compensation.</p>
+   <p>Participating schools manage hiring and pay. When applications are open, apply separately for each course you want to tutor.</p>
   </header>
   {process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED!=="true"?<p>Campus applications are currently unavailable.</p>:loading?<p>Checking your account…</p>:!user?<Link className="btn-primary" href="/login">Sign in with a student account</Link>:user.role!=="student"?<p>Applications are available to verified student accounts.</p>:<div key={user.id??user.userId} className="space-y-6"><PeerCampuses/><Opportunities/></div>}
  </main>;

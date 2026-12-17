@@ -375,7 +375,7 @@ function MembershipForm({ onMembershipsChange }) {
           ))}
           {hasCurrentCampus(memberships) && (
             <Link href="/dashboard/student/sponsored" className="inline-flex rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white">
-              View sponsored tutoring opportunities
+              Check sponsored tutoring availability
             </Link>
           )}
         </div>

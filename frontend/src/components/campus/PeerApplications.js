@@ -2,6 +2,7 @@
 import {useEffect,useState,useRef} from "react";
 import Link from "next/link";
 import {partnershipRequest} from "@/lib/partnershipRequest";
+import {sponsoredCampusAccess} from "@/lib/sponsoredCampusAccess.mjs";
 import {sessionTime} from "@/lib/courseSessionTime.mjs";
 
 const panel="panel space-y-4 p-5 break-words";
@@ -30,20 +31,54 @@ function download(value){
  link.href=url;link.download="application-document.pdf";link.click();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+async function loadMemberships(){
+ const response=await fetch("/api/profile/campus/memberships",{
+  credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(15000)
+ });
+ if(!response.ok)throw new Error("Membership unavailable");
+ const data=await response.json();
+ if(data.success!==true)throw new Error("Membership unavailable");
+ return data.memberships;
+}
 export function PeerCampuses(){
- const [schools,setSchools]=useState(null),[id,select]=useState("");
+ const [access,setAccess]=useState(null),[id,select]=useState("");
+ const [retry,setRetry]=useState(0);
  useEffect(()=>{
   let active=true;
-  partnershipRequest("campus",{op:"partners"}).then(data=>{
-   if(active)setSchools(data.items.filter(item=>item.member));
-  }).catch(()=>{if(active)setSchools(false);});
+  partnershipRequest("campus",{op:"partners"})
+   .then(data=>sponsoredCampusAccess(data.items,loadMemberships))
+   .then(result=>{if(active)setAccess(result);})
+   .catch(()=>{if(active)setAccess({kind:"error"});});
   return ()=>{active=false;};
- },[]);
- if(schools===false)return <p role="alert">Could not load partner campuses. Reload this page to retry.</p>;
- if(!schools)return <p>Checking campus membership…</p>;
- if(!schools.length)return <section className={panel}><h2 className="font-bold">No connected partner campus</h2>
- <p>Verify your student email to apply. Your school also needs an active TuLinkUp campus partnership.</p>
- <Link href="/campus/join" className="btn-primary">Join your campus</Link> <Link href="/dashboard/student/campuses">My campuses</Link></section>;
+ },[retry]);
+ if(!access)return <p role="status">Checking campus membership…</p>;
+ if(access.kind==="error")return <section className={panel}>
+  <p role="alert">We couldn’t check your campus status.</p>
+  <button type="button" className="btn-secondary" onClick={()=>{setAccess(null);setRetry(value=>value+1);}}>Try again</button>
+ </section>;
+ if(access.kind==="join")return <section className={panel}>
+  <h2 className="font-bold">Join your campus to apply</h2>
+  <p>Verify your school email as a current student. Sponsored tutoring is available at participating schools.</p>
+  <Link href="/campus/join" className="btn-primary">Join your campus</Link>
+ </section>;
+ if(access.kind==="inactive")return <section className={panel}>
+  <h2 className="font-bold">Your campus is currently unavailable</h2>
+  <Link href="/dashboard/student/campuses" className="btn-secondary">My campuses</Link>
+ </section>;
+ if(access.kind==="waiting")return <section className={panel}>
+  <h2 className="text-xl font-bold text-[#173472]">Sponsored tutoring isn’t available yet</h2>
+  {access.campuses.map(m=><div key={m.institutionId} className="rounded-xl bg-slate-50 p-4">
+   <h3 className="font-bold">{m.institutionName}</h3>
+   <p className="text-sm font-semibold text-emerald-800">Verified institutional email</p>
+  </div>)}
+  <p>Your campus membership is verified. You can apply here once your school has an active TuLinkUp partnership and opens applications.</p>
+  {process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED==="true"&&<p>You can apply to volunteer as a peer tutor without a school partnership.</p>}
+  <div className={row}>
+   {process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED==="true"&&<Link href="/dashboard/student/volunteering" className="btn-primary">Explore volunteer tutoring</Link>}
+   <Link href="/dashboard/student/campuses" className="btn-secondary">My campuses</Link>
+  </div>
+ </section>;
+ const {schools}=access;
  const campus=id||schools[0].id;
  return <div className="space-y-4"><label className="block font-bold">Your campus<select className={input} value={campus} onChange={e=>select(e.target.value)}>
  {schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
