@@ -9,8 +9,8 @@ function Field({label,name,type="text",max=120,options,optional=false,placeholde
       <input className={input} required={!optional} minLength={2} maxLength={max} type={type} name={name} placeholder={placeholder}/>}
   </label>;
 }
-export default function PartnershipForm(){
-  const [demo,setDemo]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[sent,setSent]=useState("");
+export default function PartnershipForm({demoOnly=false}){
+  const [demo,setDemo]=useState(demoOnly),[busy,setBusy]=useState(false),[error,setError]=useState(""),[sent,setSent]=useState("");
   async function submit(event){
     event.preventDefault();if(busy)return;
     const form=new FormData(event.currentTarget);
@@ -32,7 +32,7 @@ export default function PartnershipForm(){
       <p className="text-sm font-bold uppercase tracking-widest text-[#f4cd3b]">TuLinkUp for institutions</p>
       <h1 className="mt-4 max-w-2xl text-4xl font-extrabold tracking-tight sm:text-5xl">Bring your campus together.</h1>
       <p className="mt-5 max-w-2xl text-lg leading-8 text-blue-100">Connect students with peer tutors, run live classes and help learners showcase the projects they build.</p>
-      {!sent&&<div className="mt-7 flex flex-wrap gap-3">
+      {!sent&&!demoOnly&&<div className="mt-7 flex flex-wrap gap-3">
         <a href="#request" className="rounded-xl bg-[#f4cd3b] px-5 py-3 font-bold text-[#173472]" onClick={()=>setDemo(false)}>Request a partnership</a>
         <a href="#request" className="rounded-xl border border-blue-200 px-5 py-3 font-bold" onClick={()=>setDemo(true)}>Request a demo</a>
       </div>}
@@ -67,7 +67,7 @@ export default function PartnershipForm(){
               <label key={s} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input name="services" type="checkbox" value={s}/>{s}</label>)}</div>
           </fieldset>
           <label className="block text-sm font-semibold">Additional information (optional)<textarea className={input} name="message" maxLength={1500} rows={4} placeholder="What would you like to achieve? Please leave out student records."/></label>
-          <label className="flex items-start gap-3 rounded-xl bg-blue-50 p-4 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={demo} onChange={e=>setDemo(e.target.checked)}/>I would like a demo.</label>
+          <label className="flex items-start gap-3 rounded-xl bg-blue-50 p-4 text-sm font-semibold"><input type="checkbox" className="mt-1" disabled={demoOnly} checked={demo} onChange={e=>setDemo(e.target.checked)}/>I would like a demo.</label>
           <label className="flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1" name="consent" required/><span>I agree that TuLinkUp may use these details to review my request and contact me. <Link href="/privacy" target="_blank" className="underline">Privacy policy</Link></span></label>
           {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
           <button className="btn-primary" disabled={busy}>{busy?"Sending…":"Send verification email"}</button>

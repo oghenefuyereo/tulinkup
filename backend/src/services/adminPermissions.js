@@ -1,6 +1,8 @@
 "use strict";
 
 const permissions = Object.freeze({
+  "demos.manage": "Manage institutional demo scheduling and requests",
+  "demos.host": "Host assigned institutional demonstrations",
   "overview.read": "Dashboard statistics",
   "users.read": "Read user accounts",
   "users.status": "Change student and tutor status",

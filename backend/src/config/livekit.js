@@ -40,6 +40,7 @@ async function generateLiveKitToken({
   roomName,
   userId,
   fullName,
+  ttl = "5m",
 }) {
   if (!roomName || !userId || !fullName) {
     throw new Error("Missing classroom participant information.");
@@ -52,7 +53,7 @@ async function generateLiveKitToken({
     {
       identity: String(userId),
       name: fullName,
-      ttl: "5m",
+      ttl,
     }
   );
 

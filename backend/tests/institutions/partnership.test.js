@@ -17,7 +17,7 @@ for(const change of [{email:"a@fakeschool.edu"},{email:"a@school.edu.fake.com"},
 }
 function setup(values,slug="campus-demo",sent=true){
  const calls=[],messages=[];
- const service=createPartnerships({origin,slug,db:{async query(sql,args){calls.push([sql,args]);return {rows:[{value:values.shift()}]};}},
+ const service=createPartnerships({origin,slug,key:()=>"b".repeat(64),db:{async query(sql,args){calls.push([sql,args]);return {rows:[{value:values.shift()}]};}},
   mail:async data=>{messages.push(data);return {sent};}});
  return {service,calls,messages};
 }
@@ -29,10 +29,10 @@ test("Application stores only token digest and never returns token",async()=>{
  assert.equal(messages[0].to,"a@dept.school.edu");assert.ok(!JSON.stringify(calls).includes(token));
 });
 test("Disabled sender cannot report success",async()=>{await assert.rejects(setup([{id}],"demo",false).service.apply(valid));});
-test("Verification uses server scope and returns configured booking",async()=>{
- const {service,calls}=setup([{demo:true,existing:false}]);
+test("Verification uses server scope and returns account-free demo access",async()=>{
+ const {service,calls}=setup([{demo:true,existing:false,applicationId:id}]);
  const token="d".repeat(64);
- assert.deepEqual(await service.verify({token,origin:"evil"}),{booking:"/meetings/book/campus-demo",existing:false});
+ assert.match((await service.verify({token,origin:"evil"})).booking,/^\/institutions\/demo#access=/);
  assert.deepEqual(calls[0][1],[origin,digest(token)]);
 });
 test("Reject malformed token",async()=>await assert.rejects(setup([]).service.verify({token:"x"}),{code:"22023"}));
@@ -50,11 +50,11 @@ for(const change of [{id:"no"},{outcome:"active"},{note:""},{action:"list",state
 }
 for(const kind of ["review","receipt","approved","declined"]){
  test("Worker delivers "+kind+" with stable key and lease",async()=>{
- const {service,calls,messages}=setup([{kind,id,demo:true,recipient:"a@school.edu",lease:"lease"},{updated:true},{}]);
+ const {service,calls,messages}=setup([{kind,id,application:id,demo:true,recipient:"a@school.edu",lease:"lease"},{updated:true},{}]);
  await service.tick();
  assert.equal(messages[0].idempotencyKey,"partnership:"+id);
  assert.equal(messages[0].text.includes("/dashboard/admin"),kind==="review");
- assert.equal(messages[0].text.includes("/meetings/book/"),["receipt","approved"].includes(kind));
+ assert.equal(messages[0].text.includes("/institutions/demo#access="),["receipt","approved"].includes(kind));
  assert.deepEqual(calls[1][1],[origin,id,"lease",true]);
  });
 }

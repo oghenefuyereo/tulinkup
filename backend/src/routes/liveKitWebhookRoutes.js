@@ -20,11 +20,11 @@ const {
   recordVerifiedAttendance,
 } = require("../services/sessionAttendanceService");
 
-function requireWebhookContentType(presenceService, meetingRooms) {
+function requireWebhookContentType(presenceService, meetingRooms, demos) {
   return function(req, res, next) {
   res.set("Cache-Control", "no-store");
 
-  if (!attendanceEnabled() && !presenceService && !campusRoomNamespace() && !meetingRooms) {
+  if (!attendanceEnabled() && !presenceService && !campusRoomNamespace() && !meetingRooms && !demos) {
     return res.sendStatus(404);
   }
   if (!req.is("application/webhook+json")) return res.sendStatus(415);
@@ -40,7 +40,7 @@ function createLiveKitWebhookRouter(
     process.env.LIVEKIT_API_SECRET
   ),
   presenceService = null,
-  meetingRooms = null
+  meetingRooms = null, demos = null
 ) {
   const router = express.Router();
 
@@ -55,6 +55,11 @@ function createLiveKitWebhookRouter(
       );
     } catch {
       return res.sendStatus(401);
+    }
+
+    if (typeof event.room?.name==="string" && event.room.name.startsWith("institution-demo-")) {
+      try { if(demos) await demos.guardVerifiedEvent(event); return res.sendStatus(204); }
+      catch { return res.sendStatus(503); }
     }
 
     if (
@@ -119,7 +124,7 @@ function createLiveKitWebhookRouter(
   // LiveKit verifies the signature against the original body.
   router.post(
     "/",
-    requireWebhookContentType(presenceService, meetingRooms),
+    requireWebhookContentType(presenceService, meetingRooms, demos),
     express.raw({
       type: "application/webhook+json",
       limit: "256kb",

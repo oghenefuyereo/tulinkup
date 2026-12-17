@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useEffect,useState} from "react";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 
@@ -48,6 +49,7 @@ export default function PartnershipInbox(){
  const current=result?.key===key?result:null;
  function load(next,start=0,message=""){setState(next);setOffset(start);setNotice(message);setVersion(n=>n+1);}
  return <section className="space-y-5">
+  <Link className="btn-secondary inline-flex" href="/dashboard/admin/demos">Demo settings and schedule →</Link>
   <h1 className="text-2xl font-extrabold text-[#173472]">Institution partnerships</h1>
   <div className="flex flex-wrap gap-2">{["pending","approved","declined"].map(s=><button key={s} onClick={()=>load(s)} aria-pressed={state===s} className={state===s?"btn-primary":"btn-secondary"}>{s[0].toUpperCase()+s.slice(1)}</button>)}
     <button className="btn-secondary" onClick={()=>load(state,offset)}>Refresh</button></div>

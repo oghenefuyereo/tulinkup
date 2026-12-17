@@ -36,12 +36,12 @@ function template(kind,link){
   approved:["Your application is approved for onboarding","Our team will follow up about the partnership agreement and onboarding. Institutional access remains inactive until that process is complete.","Book a demo"],
   declined:["Update on your partnership application","We cannot proceed with this application at this time. Thank you for your interest in TuLinkUp.",""]
  }[kind];
- const detail=body+(link&&label==="Book a demo"?" Online booking requires a verified TuLinkUp account. You may also wait for our team to contact you.":"");
+ const detail=body+(link&&label==="Book a demo"?" This private booking link expires in seven days. No TuLinkUp account is required. Please do not forward it.":"");
  return {subject,text:[subject,detail,link].filter(Boolean).join("\n\n"),inlineMeetingLogo:true,
  html:'<div style="max-width:560px;margin:auto;font:16px/1.6 Arial;color:#173472"><div style="background:#173472;border-bottom:4px solid #f2c629;color:white;padding:22px;font-weight:bold;font-size:24px"><img src="cid:tulinkup-meetings-logo" width="32" alt=""> TuLinkUp</div><div style="padding:24px"><h2>'+subject+'</h2><p>'+detail+'</p>'+(link?'<a style="display:inline-block;background:#26469b;color:white;padding:12px 18px;border-radius:8px" href="'+escapeHtml(link)+'">'+label+'</a>':'')+'</div></div>'};
 }
-function createPartnerships({db,origin,mail=sendEmail,slug=process.env.PARTNERSHIP_DEMO_SLUG}){
- const booking=typeof slug==="string"&&/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)&&slug.length<=60&&slug.length>=3?"/meetings/book/"+slug:null;
+function createPartnerships({db,origin,mail=sendEmail,key=()=>process.env.MEETINGS_INVITATION_KEY}){
+ const booking=(application,issued)=>require("./institutionDemos").guestPath(origin,application,key(),issued?Date.parse(issued):Date.now());
  const statements={
   apply:"SELECT public.institution_apply($1,$2,$3,$4) AS value",
   verify:"SELECT public.institution_verify($1,$2) AS value",
@@ -54,9 +54,10 @@ function createPartnerships({db,origin,mail=sendEmail,slug=process.env.PARTNERSH
   for(let i=0;i<10;i++){
    const job=await call("mail",null,null,null);
    if(!job.id)return;
-   const link=job.kind==="review"?origin+"/dashboard/admin/partnerships":["receipt","approved"].includes(job.kind)&&job.demo&&booking?origin+booking:null;
    let ok=false;
-   try{ok=(await mail({to:job.recipient,idempotencyKey:"partnership:"+job.id,...template(job.kind,link)}))?.sent===true;}catch{ /* retry below */ }
+   try{
+   const link=job.kind==="review"?origin+"/dashboard/admin/partnerships":["receipt","approved"].includes(job.kind)&&job.demo?origin+booking(job.application,job.issued):null;
+   ok=(await mail({to:job.recipient,idempotencyKey:"partnership:"+job.id,...template(job.kind,link)}))?.sent===true;}catch{ /* retry below */ }
    if(!ok)console.warn("Partnership email delivery failed. Check provider settings.");
    await call("mail",job.id,job.lease,ok);
   }
@@ -74,7 +75,9 @@ function createPartnerships({db,origin,mail=sendEmail,slug=process.env.PARTNERSH
   async verify(b){
    if(typeof b?.token!=="string"||!/^[a-f0-9]{64}$/.test(b.token))bad();
    const data=await call("verify",digest(b.token));
-   return {existing:data.existing,booking:data.demo?booking:null};
+   let path=null;
+   if(data.demo){try{path=booking(data.applicationId);}catch{console.error("Demo signing configuration unavailable.");}}
+   return {existing:data.existing,booking:path};
   },
   async review(b,user){
    if(user?.role!=="admin"||user.adminAccess?.tier!=="super_admin")throw Object.assign(new Error("Denied"),{code:"42501"});

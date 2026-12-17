@@ -11,6 +11,7 @@ export const adminNavigation = [
     href: "/dashboard/admin/administrators",
     permission: "super_admin",
   },
+  { id: "demos", label: "Institution demos", href: "/dashboard/admin/demos", permission: "demos.access" },
   { id: "partnerships", label: "Institution partnerships", href: "/dashboard/admin/partnerships", permission: "super_admin" },
   {
     id: "security",
@@ -135,6 +136,7 @@ export function allowedAdminNavigation(access, items = adminNavigation) {
 }
 
 export function canUseAdminPermission(access, permission) {
+  if (permission === "demos.access") return access?.tier === "super_admin" || access?.permissions?.some(p=>["demos.host","demos.manage"].includes(p));
   if (permission === "campus_volunteers.read") {
     return access?.tier === "super_admin" ||
       (
