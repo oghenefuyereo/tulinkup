@@ -41,8 +41,8 @@ async function boundedJson(body, limit, signal) {
 }
 export async function POST(request,{params}){
   const {operation}=await params;
-  if(!["apply","verify","review","demo","demos"].includes(operation))return fail(404,"Unavailable");
-  const admin=operation==="review"||operation==="demos";
+  if(!["apply","verify","review","demo","demos","setup","onboard"].includes(operation))return fail(404,"Unavailable");
+  const admin=operation==="setup"||operation==="review"||operation==="demos";
   if(!isJsonAuthRequest(request)||!(admin?isTrustedAdminOrigin(request):isSameOriginAuthRequest(request)))return fail(403,"Request unavailable");
   const headers={"Content-Type":"application/json"};
   if(admin){
@@ -52,9 +52,9 @@ export async function POST(request,{params}){
   }
   const signal=AbortSignal.timeout(25000);
   let body;
-  try{body=await boundedJson(request.body,16000,signal);}catch{return fail(400,"Invalid form");}
+  try{body=await boundedJson(request.body,operation==="onboard"?380000:16000,signal);}catch{return fail(400,"Invalid form");}
   try{
-    const path=operation==="demos"?"/api/admin/demos":admin?"/api/admin/partnerships":"/api/institutions/"+operation;
+    const path=operation==="setup"?"/api/admin/institution-setup":operation==="demos"?"/api/admin/demos":admin?"/api/admin/partnerships":"/api/institutions/"+operation;
     const res=await fetch(new URL(path,process.env.API_URL||"http://localhost:5001"),{
       method:"POST",headers,body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
     if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Request unavailable");

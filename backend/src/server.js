@@ -74,6 +74,7 @@ const meetingRoomWorker = createMeetingRoomWorker({ roomService: meetingRooms })
 const meetingNotificationService=createMeetingNotificationService({transact:meetingTransact,frontendUrl:FRONTEND_URL});
 const meetingNotificationWorker=createMeetingNotificationWorker({service:meetingNotificationService});
 const partnerships = require("./services/institutionPartnerships").createPartnerships({db:pool,origin:new URL(FRONTEND_URL).origin});
+const onboarding = require("./services/institutionOnboarding").createOnboarding({db:pool,origin:new URL(FRONTEND_URL).origin});
 const demos = require("./services/institutionDemos").createDemos({db:pool,origin:new URL(FRONTEND_URL).origin});
 
 
@@ -221,7 +222,7 @@ app.get("/api/db-test", async (req, res) => {
 app.use("/api/auth", authRoutes);
 
 // Register protected administrator endpoints.
-require("./routes/institutionRoutes").mountPartnerships(app,partnerships,demos);
+require("./routes/institutionRoutes").mountPartnerships(app,partnerships,demos,onboarding);
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.post("/api/meetings/email-invitation/stop", require("./routes/meetingEmailStopRoute").createMeetingEmailStopHandler({service:meetingNotificationService}));

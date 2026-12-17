@@ -1,4 +1,5 @@
 "use client";
+import InstitutionSetup from "./InstitutionSetup";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {partnershipRequest} from "@/lib/partnershipRequest";
@@ -34,6 +35,7 @@ function Application({item,done}){
       <button disabled={busy||!note.trim()} onClick={()=>decide("declined")} className="btn-secondary">Decline</button></div>
     {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
   </>:<div className="rounded-xl bg-blue-50 p-4 text-sm"><strong>Reviewer #{item.reviewer} · {new Date(item.decided_at).toLocaleString()}</strong><p className="whitespace-pre-wrap break-words">{item.review_note}</p></div>}
+  {item.state==="approved"&&<InstitutionSetup application={item.id}/>}
  </article>;
 }
 export default function PartnershipInbox(){
