@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import PartnerSpaces from "./PartnerSpaces";
 import {partnershipRequest} from "@/lib/partnershipRequest";
+import { hasCurrentCampus } from "@/lib/studentCampusNav.mjs";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import CampusInstitutionRequest from "./CampusInstitutionRequest";
@@ -372,6 +373,11 @@ function MembershipForm({ onMembershipsChange }) {
               </button>
             </article>
           ))}
+          {hasCurrentCampus(memberships) && (
+            <Link href="/dashboard/student/sponsored" className="inline-flex rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white">
+              View sponsored tutoring opportunities
+            </Link>
+          )}
         </div>
       )}
 

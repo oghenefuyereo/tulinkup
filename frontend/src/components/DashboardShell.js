@@ -1,3 +1,4 @@
+import { studentCampusNav } from "@/lib/studentCampusNav.mjs";
 import { UserAvatar } from "@/components/UserAvatar";
 import { AdminDashboardShell } from "@/components/AdminDashboardShell";
 
@@ -20,6 +21,11 @@ export function DashboardShell({
   if (role === "admin") {
     return <AdminDashboardShell name={name}>{children}</AdminDashboardShell>;
   }
+
+  const campusItems = role === "student" ? studentCampusNav(
+    process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true",
+    process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED === "true"
+  ) : [];
 
   // Choose the navigation links based on the user's role.
   const items =
@@ -55,17 +61,7 @@ export function DashboardShell({
             "/dashboard/student/group-classes",
           ],
 
-          ...(process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true"
-            ? [["courses", "My campuses", "/dashboard/student/campuses"]]
-            : []),
-
-          ...(process.env.NEXT_PUBLIC_CAMPUS_MEMBERSHIP_ENABLED === "true" &&
-              process.env.NEXT_PUBLIC_CAMPUS_VOLUNTEER_ENABLED === "true"
-            ? [
-              ["user", "Volunteer tutoring", "/dashboard/student/volunteering"],
-              ["calendar", "Campus sessions", "/dashboard/student/campus-bookings"]
-            ]
-            : []),
+          ...campusItems,
 
           // Manage the student's personal profile.
           [
@@ -173,11 +169,7 @@ export function DashboardShell({
                   aria-label="Campus dashboard navigation"
                   className="mb-5 flex flex-wrap gap-2 lg:hidden"
                 >
-                  {items.filter(([, , href]) =>
-                    ["/dashboard/student/campuses",
-                     "/dashboard/student/volunteering",
-                     "/dashboard/student/campus-bookings"].includes(href)
-                  ).map(([icon, label, href]) => (
+                  {campusItems.map(([icon, label, href]) => (
                     <Link
                       key={href}
                       href={href}

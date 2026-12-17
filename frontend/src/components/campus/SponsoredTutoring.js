@@ -1,19 +1,30 @@
 "use client";
 import {useState,useEffect} from "react";
+import {hasCurrentCampus} from "@/lib/studentCampusNav.mjs";
 import Link from "next/link";
 import {useAuth} from "@/context/AuthContext";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 
-const load=()=>partnershipRequest("campus",{op:"opportunities"});
+async function load(){
+ const result=await partnershipRequest("campus",{op:"opportunities"});
+ if(result.items.length)return result;
+ const response=await fetch("/api/profile/campus/memberships",{
+  cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(15000)
+ });
+ if(!response.ok)throw Object.assign(new Error("Membership unavailable"),{status:response.status});
+ const data=await response.json();
+ if(!data.success||!Array.isArray(data.memberships))throw new Error("Membership unavailable");
+ return {...result,joined:hasCurrentCampus(data.memberships)};
+}
 const field="mt-2 block w-full rounded-xl border p-3 font-normal";
 function failure(e){
  return ({400:"Check your subject and experience.",401:"Sign in again to continue.",403:"Verify your student account and sign in again.",404:"This opportunity is unavailable. Refresh to check your campus.",409:"This intake or application has changed. Refresh to see the latest status."})[e.status]||"Could not confirm the result. Refresh before trying again.";
 }
 function Opportunities(){
- const [items,setItems]=useState(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(true);
+ const [page,setPage]=useState(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(true);
  useEffect(()=>{
   let active=true;
-  load().then(r=>{if(active)setItems(r.items);}).catch(e=>{if(active)setMessage(failure(e));}).finally(()=>{if(active)setBusy(false);});
+  load().then(r=>{if(active)setPage(r);}).catch(e=>{if(active)setMessage(failure(e));}).finally(()=>{if(active)setBusy(false);});
   return ()=>{active=false;};
  },[]);
  async function run(body){
@@ -22,9 +33,9 @@ function Opportunities(){
   let saved=false;
   try{
    if(body){await partnershipRequest("campus",body);saved=true;}
-   const result=await load();setItems(result.items);
+   const result=await load();setPage(result);
    if(saved)setMessage(body.op==="applySponsored"?"Application sent. Return here to check your status.":"Application withdrawn.");
-  }catch(e){setItems(null);setMessage(saved?"Changes saved. Refresh for the latest status.":failure(e));}
+  }catch(e){setPage(null);setMessage(saved?"Changes saved. Refresh for the latest status.":failure(e));}
   finally{setBusy(false);}
  }
  return <fieldset className="min-w-0 space-y-4" disabled={busy}>
@@ -33,12 +44,18 @@ function Opportunities(){
    <button className="btn-secondary" onClick={()=>run()}>{busy?"Checking…":"Refresh"}</button>
   </div>
   {message&&<p role="status" className="rounded-xl bg-blue-50 p-4">{message}</p>}
-  {items?.length===0&&<div className="panel space-y-3 p-5">
-   <h3 className="font-bold">No current openings for your account</h3>
-   <p>Join your campus with your school email as a current student. Already verified? Your school may have applications closed.</p>
-   <Link className="btn-primary" href="/campus/join">Join or verify your campus</Link>
+  {page?.items.length===0&&<div className="panel space-y-3 p-5">
+   {page.joined?<>
+    <h3 className="font-bold">No sponsored openings right now</h3>
+    <p>Your campus membership is verified. Check back when your school opens applications.</p>
+    <Link className="btn-secondary" href="/dashboard/student/campuses">My campuses</Link>
+   </>:<>
+    <h3 className="font-bold">Join your campus to apply</h3>
+    <p>Verify your school email as a current student to see sponsored tutoring opportunities.</p>
+    <Link className="btn-primary" href="/campus/join">Join your campus</Link>
+   </>}
   </div>}
-  {items?.map(item=><article key={item.id} className="panel space-y-4 break-words p-5">
+  {page?.items.map(item=><article key={item.id} className="panel space-y-4 break-words p-5">
    <h3 className="text-xl font-bold text-[#173472]">{item.name}</h3>
    <p className="whitespace-pre-wrap">{item.terms}</p>
    {item.status?<><p className="rounded-xl bg-blue-50 p-4 font-semibold">{item.subject} · <span className="capitalize">{item.status}</span></p>
