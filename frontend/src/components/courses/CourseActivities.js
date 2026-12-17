@@ -1,4 +1,5 @@
 "use client";
+import CourseWork from "./CourseWork";
 import {useRef,useState} from "react";
 import {courseRequest} from "@/lib/coursesClient";
 
@@ -139,14 +140,14 @@ function Quiz({activity:a,preview,path}){
     </>}
   </form>;
 }
-export function LessonActivities({items=[],path,preview}){
+export function LessonActivities({base,items=[],path,preview}){
   return items.map(a=><section key={a.activityId} className={box}>
     <div><p className="text-sm font-semibold text-[#26469b]">{labels[a.kind]} · {a.points} {a.points===1?"point":"points"}</p>
       <h2 className={heading}>{a.title}</h2></div>
     {a.instructions&&<p className="whitespace-pre-wrap break-words leading-7">{a.instructions}</p>}
     {a.kind==="quiz"?<Quiz activity={a} preview={preview} path={path}/>:<>
       {a.criteria&&<div><h3 className="font-bold text-[#173472]">Assessment criteria</h3><p className="whitespace-pre-wrap break-words leading-7">{a.criteria}</p></div>}
-      <p className={caption}>Prepare your work offline. Submissions are not open yet.</p>
+      <CourseWork base={base} owner={preview} activity={a}/>
     </>}
   </section>);
 }

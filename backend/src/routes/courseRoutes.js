@@ -59,6 +59,13 @@ function createCourseRoutes({service,content=null,rawPdf=null,protect,router=nul
     out.get("/:courseId/builder",handle(r=>content.builder(r.user,r.params.courseId,r.query)));
     out.post("/:courseId/content",handle(r=>content.mutate(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/lessons/:lessonId/video",handle(r=>content.video(r.user,r.params.courseId,r.params.lessonId,r.body),201));
+    out.post("/:courseId/work",handle(r=>content.work(r.user,r.params.courseId,r.body)));
+    out.post("/:courseId/work/:activityId/:submissionId/pdf",
+      (req,res,next)=>{
+        if(req.headers["content-type"]!=="application/pdf")return res.status(400).json({success:false,message:"PDF required."});
+        rawPdf(req,res,error=>error?res.status(400).json({success:false,message:"PDF must be at most 3 MiB."}):next());
+      },
+      handle(r=>content.workPdf(r.user,r.params.courseId,r.params.activityId,r.params.submissionId,r.body),201));
     out.post("/:courseId/lessons/:lessonId/pdf",
       (req,res,next)=>{
         if(req.headers["content-type"]!=="application/pdf")return res.status(400).json({success:false,message:"PDF required."});

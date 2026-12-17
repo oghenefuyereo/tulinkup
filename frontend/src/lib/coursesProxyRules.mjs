@@ -11,7 +11,9 @@ export function courseProxyTarget(method,rawSegments,query) {
   const learning=hasCourse&&(
     n===2&&(method==="GET"&&b==="overview"||method==="POST"&&["publication","enrol","study"].includes(b))||
     n===5&&method==="GET"&&b==="study"&&UUID.test(c)&&d==="media"&&UUID.test(e));
-  const allowed=workspace||catalog||learning||
+  const work=hasCourse&&method==="POST"&&b==="work"&&
+    (n===2||n===5&&UUID.test(c)&&UUID.test(d)&&e==="pdf");
+  const allowed=work||workspace||catalog||learning||
     hasCourse&&n===1&&method==="PATCH"||
     hasCourse&&n===2&&method==="PATCH"&&b==="status"||
     builder||hasCourse&&n===2&&method==="POST"&&b==="content"||

@@ -4,6 +4,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useAuth} from "@/context/AuthContext";
 import {courseRequest,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/coursesClient";
+import CourseWork from "./CourseWork";
 import {LessonActivities} from "./CourseActivities";
 import CourseVideoPreview from "./CourseVideoPreview";
 
@@ -118,6 +119,7 @@ function Overview({base}){
       </div>
       {message&&<Feedback error={message}/>}
     </header>
+    {(c.isOwner||c.enrolled)&&<CourseWork key={base} base={base} owner={c.isOwner}/>}
     <Outline modules={data.modules}/>
   </>;
 }
@@ -151,7 +153,7 @@ function Study({base}){
       {lesson.body&&<p className="whitespace-pre-wrap break-words leading-7">{lesson.body}</p>}
       {lesson.media.filter(m=>m.kind==="pdf").map(m=><Download key={m.mediaId} path={mediaPath(m)} title={m.title}/>)}
       {lesson.links.map((r,i)=><div key={i}><a className={link+" break-words"} href={r.url} target="_blank" rel="noopener noreferrer">{r.title} ↗</a></div>)}
-      <LessonActivities items={lesson.activities} path={base+"/lessons/"+lesson.lessonId} preview={course.isOwner}/>
+      <LessonActivities base={base} items={lesson.activities} path={base+"/lessons/"+lesson.lessonId} preview={course.isOwner}/>
       <div className="flex flex-wrap justify-between gap-2 border-t border-[#dbe2ee] pt-4">
         <button className="btn-secondary" disabled={index<=0} onClick={()=>select(items[index-1].lessonId)}>Previous lesson</button>
         {index+1<items.length?<button className="btn-primary" onClick={()=>select(items[index+1].lessonId)}>Next lesson</button>:<Link className="btn-primary" href={course.isOwner?"/courses"+base:"/courses/learning"}>{course.isOwner?"Course overview":"My learning"}</Link>}

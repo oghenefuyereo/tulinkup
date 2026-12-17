@@ -6,6 +6,7 @@ const PDF_MAX=3*1024*1024,VIDEO_MAX=500*1024*1024,BUCKET="course-materials";
 const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const RPC=Object.freeze({
+  work:"SELECT public.course_work($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::text,$8::text,$9::integer) AS result",
   activity:"SELECT public.course_activity_save($1::bigint,$2::uuid,$3::uuid,$4::integer,$5::text,$6::uuid,$7::jsonb) AS result",
   submitQuiz:"SELECT public.course_quiz_submit($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::jsonb,$7::text) AS result",
   publication:"SELECT public.course_publication($1::bigint,$2::uuid,$3::integer,$4::integer,$5::boolean,$6::text) AS result",
@@ -107,6 +108,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
       return {kind:"pdf",downloadUrl:validUploadUrl(result.data.signedUrl)};
   }
   return {
+    ...require("./courseWork").courseWork(run,storage,scope),
     activity(u,c,l,b){
       return run("activity",[...owner(u,c,l),...activityInput(b)]);
     },
