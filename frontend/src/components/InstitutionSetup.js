@@ -1,6 +1,8 @@
 "use client";
+import {CampusConnection} from "./InstitutionCampus";
 import {useState} from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 
 const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 font-normal text-slate-900";
@@ -53,7 +55,7 @@ export function Onboarding(){
    <h1 className="mt-2 text-3xl font-extrabold">{done?"Thank you":info?.primary?"Set up your institution":"Institution invitation"}</h1>
   </header>
   <div className="rounded-b-2xl border border-slate-200 bg-white p-6">
-   {done?<p role="status">{info.primary?"Your profile is ready for review. TuLinkUp will check your domain and confirm activation separately.":"You have accepted your institution administrator assignment."}</p>:
+   {done?<><p role="status">{info.primary?"Your profile is ready for review. TuLinkUp will check your domain and confirm activation separately.":"You have accepted your institution administrator assignment."}</p>{!info.primary&&<Link href="/institutions/dashboard" className="btn-primary mt-4 inline-flex">Institution administrator sign-in</Link>}</>:
     <form onSubmit={submit}><fieldset disabled={busy} className="min-w-0 space-y-5">
      {!info?<p>Review the institution and your assignment before accepting. Only continue if you expected this invitation.</p>:<>
       <p className="break-words font-bold">{info.name} · {info.domain}</p>
@@ -114,6 +116,7 @@ export default function InstitutionSetup({application}){
    {["invited","review","suspended"].includes(status)&&<>
     <Domain info={info}/><button className="btn-secondary" onClick={()=>act("verify")}>Check DNS record</button>
    </>}
+   {status==="active"&&<CampusConnection application={application}/>}
    {info.staff.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-sm">
     <div className="break-all"><strong>{s.email}</strong><p>{s.primary?"Primary administrator":"Administrator"} · {s.revoked?"Revoked":s.accepted?s.active?"Active":"Accepted · access paused":"Invitation expires "+date(s.expires)}</p></div>
     {!s.primary&&!s.revoked&&<>

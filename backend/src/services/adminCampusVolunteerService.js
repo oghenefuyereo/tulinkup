@@ -120,6 +120,7 @@ async function listVolunteerApplications(
       const { rows } = await client.query(
         `SELECT
            a.application_id,
+           public.institution_review_label($2,a.application_id) AS school_decision,
            a.user_id,
            a.institution_id,
            a.topic_type,
@@ -161,13 +162,14 @@ async function listVolunteerApplications(
                   a.application_id
 
          LIMIT 100`,
-        [status]
+        [status,new URL(process.env.FRONTEND_URL||"http://localhost:3000").origin]
       );
 
       return rows.map(row => ({
         applicationId: row.application_id,
         userId: String(row.user_id),
         applicantName: row.applicant_name,
+        schoolDecision: row.school_decision,
         institutionId: String(row.institution_id),
         institutionName: row.institution_name,
         topicType: row.topic_type,

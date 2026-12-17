@@ -41,11 +41,11 @@ async function boundedJson(body, limit, signal) {
 }
 export async function POST(request,{params}){
   const {operation}=await params;
-  if(!["apply","verify","review","demo","demos","setup","onboard"].includes(operation))return fail(404,"Unavailable");
-  const admin=operation==="setup"||operation==="review"||operation==="demos";
+  if(!["apply","verify","review","demo","demos","setup","onboard","portal","board","link"].includes(operation))return fail(404,"Unavailable");
+  const admin=operation==="link"||operation==="setup"||operation==="review"||operation==="demos";
   if(!isJsonAuthRequest(request)||!(admin?isTrustedAdminOrigin(request):isSameOriginAuthRequest(request)))return fail(403,"Request unavailable");
   const headers={"Content-Type":"application/json"};
-  if(admin){
+  if(admin||operation==="board"){
     const token=(await cookies()).get("tulinkup_token")?.value;
     if(!token)return fail(401,"Sign in again");
     headers.Authorization="Bearer "+token;
@@ -54,12 +54,30 @@ export async function POST(request,{params}){
   let body;
   try{body=await boundedJson(request.body,operation==="onboard"?380000:16000,signal);}catch{return fail(400,"Invalid form");}
   try{
-    const path=operation==="setup"?"/api/admin/institution-setup":operation==="demos"?"/api/admin/demos":admin?"/api/admin/partnerships":"/api/institutions/"+operation;
+    const portal=operation==="portal";
+    const cookie="institution_portal";
+    const settings={httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/api/institutions/portal"};
+    if(portal){
+      if(!body||typeof body.op!=="string"||"session" in body)return fail(400,"Invalid request");
+      if(!["request","exchange"].includes(body.op)){
+        body.session=(await cookies()).get(cookie)?.value;
+        if(!body.session)return fail(401,"Sign in again");
+      }
+    }
+    const path=operation==="link"?"/api/admin/institution-link":operation==="setup"?"/api/admin/institution-setup":operation==="demos"?"/api/admin/demos":admin?"/api/admin/partnerships":"/api/institutions/"+operation;
     const res=await fetch(new URL(path,process.env.API_URL||"http://localhost:5001"),{
       method:"POST",headers,body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
     if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Request unavailable");
     const data=await boundedJson(res.body,300000,signal);
     if(data?.success!==true)return fail(503,"Unavailable");
-    return reply(data);
+    if(portal&&body.op==="exchange"){
+      if(typeof data.session!=="string"||!/^[0-9a-f]{64}$/.test(data.session))return fail(503,"Unavailable");
+      const response=reply({success:true});
+      response.cookies.set(cookie,data.session,{...settings,maxAge:3600});
+      return response;
+    }
+    const response=reply(data);
+    if(portal&&body.op==="logout")response.cookies.set(cookie,"",{...settings,maxAge:0});
+    return response;
   }catch{return fail(503,"Unavailable");}
 }

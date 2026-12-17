@@ -89,4 +89,4 @@ function createOnboarding({db,origin,mail=sendEmail,lookup=name=>new Resolver({t
  }
  return {setup,onboard};
 }
-module.exports={createOnboarding,logo};
+module.exports={createOnboarding,logo,invitation};

@@ -24,6 +24,7 @@ export function InstitutionPartnership({ compact = false }) {
       <Link href="/institutions/partner" className="btn-secondary mt-4 inline-flex">
         Partner with TuLinkUp →
       </Link>
+      <Link className="mt-3 block text-sm font-bold text-[#26469b]" href="/institutions/dashboard">Institution administrator sign-in</Link>
     </section>
   );
 }

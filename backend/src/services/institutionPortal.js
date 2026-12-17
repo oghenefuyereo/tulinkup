@@ -1,0 +1,81 @@
+"use strict";
+const {randomBytes,createHash}=require("node:crypto");
+const {sendEmail,escapeHtml}=require("./emailService");
+const {invitation}=require("./institutionOnboarding");
+const secret=()=>randomBytes(32).toString("hex");
+const digest=v=>createHash("sha256").update(v).digest("hex");
+function bad(code="22023"){throw Object.assign(new Error("Portal unavailable"),{code});}
+function valid(v,pattern){if(typeof v!=="string"||!pattern.test(v))bad();return v;}
+const uuid=v=>valid(v,/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
+const numeric=v=>{valid(v,/^[1-9]\d{0,18}$/);if(BigInt(v)>9223372036854775807n)bad();};
+function fields(b,keys){
+ if(!b||typeof b!=="object"||Object.keys(b).length!==keys.length||keys.some(k=>!Object.hasOwn(b,k)))bad();
+}
+const shape={request:["domain","email"],exchange:["token"],overview:[],logout:[],profile:["summary","color","version"],invite:["email"],revoke:["id"],
+ students:["offset"],updates:["offset"],sessions:["offset"],tutors:["offset"],publish:["title","body","starts"],remove:["id"],review:["id","decision"],pause:["student","paused"]};
+function parse(b){
+ const op=b?.op;if(typeof op!=="string"||!Object.hasOwn(shape,op))bad();
+ fields(b,["op",...shape[op],...(["request","exchange"].includes(op)?[]:["session"])]);
+ const data={...b};delete data.op;delete data.session;delete data.token;
+ if("offset" in data&&(!Number.isInteger(data.offset)||data.offset<0||data.offset>100000))bad();
+ if("id" in data)uuid(data.id);
+ if("email" in data)data.email=valid(data.email,/^[a-zA-Z0-9_+.'-]{1,64}@[a-zA-Z0-9.-]{1,189}$/).toLowerCase();
+ if(op==="request")data.domain=valid(data.domain,/^[a-zA-Z0-9.-]{1,240}$/).toLowerCase().replace(/^www\./,"");
+ if(op==="review"&&!["approved","declined"].includes(data.decision))bad();
+ if(op==="pause"){numeric(data.student);if(typeof data.paused!=="boolean")bad();}
+ if(op==="profile"){
+  valid(data.color,/^#[a-fA-F0-9]{6}$/);
+  if(!Number.isSafeInteger(data.version)||data.version<0||data.version>2147483646)bad();
+ }
+ for(const [name,min,max] of [["title",2,120],["body",2,1500],["summary",10,1200]])if(name in data){
+  const v=data[name];if(typeof v!=="string"||v.trim().length<min||v.length>max||v.includes("\0"))bad();data[name]=v.trim();
+ }
+ if(op==="publish"&&data.starts!==null){
+  valid(data.starts,/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/);
+  if(!Number.isFinite(Date.parse(data.starts))||new Date(data.starts).toISOString()!==data.starts)bad();
+ }
+ return data;
+}
+function createPortal({db,origin,mail=sendEmail}){
+ async function run(sql,params){return (await db.query(sql,[origin,...params])).rows[0].value;}
+ async function deliver(to,key,body){
+  try{return (await mail({to,idempotencyKey:"institution-portal:"+key,...body}))?.sent===true;}
+  catch{return false;}
+ }
+ async function portal(b){
+  const data=parse(b),op=b.op;
+  const call=(key,payload)=>run("SELECT public.institution_portal($1,$2,$3,$4) AS value",[op,digest(key),payload]);
+  if(op==="request"){
+   const key=secret(),row=await call(key,data);
+   if(row.to){
+    const url=origin+"/institutions/dashboard#login="+key;
+    const text="Use this private link within 10 minutes. Do not forward it. If you did not request access, ignore this email.";
+    void deliver(row.to,digest(key),{subject:"Sign in to your TuLinkUp institution dashboard",text:text+"\n"+url,
+     html:'<div style="font:16px/1.6 Arial;color:#173472"><h2>TuLinkUp for institutions</h2><p>'+text+'</p><a href="'+escapeHtml(url)+'">Sign in to your dashboard</a></div>'}).then(ok=>{if(!ok)console.warn("Institution sign-in mail unavailable.");});
+   }
+   return {};
+  }
+  if(op==="exchange"){
+   const next=secret();await call(valid(b.token,/^[a-f0-9]{64}$/),{next:digest(next)});return {session:next};
+  }
+  if(typeof b.session!=="string"||!/^[a-f0-9]{64}$/.test(b.session))bad("42501");
+  if(op==="invite"){
+   const key=secret();await call(b.session,{...data,digest:digest(key)});
+   return {sent:await deliver(data.email,digest(key),invitation(origin,key,false))};
+  }
+  return call(b.session,data);
+ }
+ async function link(b,user){
+  if(user?.role!=="admin"||user.adminAccess?.tier!=="super_admin"||!user.sessionDigest||!Number.isInteger(user.sessionVersion)||!user.userId)bad("42501");
+  fields(b,["application","op","campus"]);
+  if(!["options","link","unlink"].includes(b.op))bad();
+  if(b.op!=="options")numeric(b.campus);else if(b.campus!==null)bad();
+  return run("SELECT public.institution_link($1,$2,$3,$4,$5,$6,$7) AS value",[user.userId,user.sessionVersion,user.sessionDigest,uuid(b.application),b.op,b.campus]);
+ }
+ async function board(b,user){
+  fields(b,[]);if(user?.role!=="student"||!user.userId)bad("42501");
+  return run("SELECT public.institution_feed($1,$2) AS value",[user.userId]);
+ }
+ return {portal,link,board};
+}
+module.exports={createPortal,parse};

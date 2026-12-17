@@ -495,6 +495,7 @@ export default function AdminCampusVolunteerApplications({
             </p>
           </div>
 
+          {application.schoolDecision && <p className="font-bold">Institution review · {application.schoolDecision}</p>}
           {application.decisionReason && (
             <p className="text-sm text-slate-600">
               Latest decision:{" "}
