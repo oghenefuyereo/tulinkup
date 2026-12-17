@@ -325,7 +325,7 @@ export default function CampusContent() {
         />
       )}
 
-      {showTutoring && (
+      {showTutoring && !showMembership && (
         <>
       {/* Institution-managed tutoring programs */}
       <section className="panel p-5">
