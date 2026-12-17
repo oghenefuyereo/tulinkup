@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import {useAuth} from "@/context/AuthContext";
 import {COURSES_ENABLED,COURSE_FORMATS,courseRequest,uploadCoursePdf} from "@/lib/coursesClient";
 import {uploadVideoFile} from "@/components/feed/communityVideoApi";
+import {ActivityBuilder} from "./CourseActivities";
 import CourseVideoPreview from "./CourseVideoPreview";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6";
@@ -116,6 +117,7 @@ function Builder({courseId}){
   const [selected,setSelected]=useState(null),[state,setState]=useState(null),[version,setVersion]=useState(0);
   const [editor,setEditor]=useState(null),[adding,setAdding]=useState(null),[busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(""),[error,setError]=useState("");
+  const [editingActivity,setEditingActivity]=useState(null);
   const operation=useRef(null);
   const base="/"+courseId;
   const key=selected??"";
@@ -152,7 +154,7 @@ function Builder({courseId}){
       router.replace("/courses/"+courseId);
     },null,false);
   }
-  const disabled=busy||!fresh;
+  const disabled=busy||!fresh||Boolean(editingActivity);
   return <div className="space-y-4">
     <header className={panel}>
       <Link href="/courses" className="text-sm font-semibold text-[#26469b]">← My courses</Link>
@@ -164,7 +166,7 @@ function Builder({courseId}){
     </header>
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}
-    {state?.error?<section className={panel}><Notice error>{state.error}</Notice><button className="btn-secondary mt-3" onClick={()=>{setSelected(null);refresh();}}>Refresh builder</button></section>:null}
+    {state?.error?<section className={panel}><Notice error>{state.error}</Notice><button className="btn-secondary mt-3" onClick={()=>{setEditingActivity(null);setSelected(null);refresh();}}>Refresh builder</button></section>:null}
     {!data&&!state?.error&&<Notice>Loading course content…</Notice>}
     {data&&<>
       <section className={panel+" space-y-4"}>
@@ -197,8 +199,10 @@ function Builder({courseId}){
       {selected&&!lesson&&!state?.error&&<Notice>Loading lesson…</Notice>}
       {lesson&&<section className={panel+" space-y-5"}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-extrabold text-[#173472]">Lesson content</h2>
-          <SmallButton disabled={disabled||lesson.links.length>0||lesson.media.length>0} onClick={()=>{if(window.confirm("Delete this lesson and its notes?"))void apply("lesson_delete",{lessonId:lesson.lessonId},null);}}>Delete lesson</SmallButton></div>
+          <SmallButton disabled={disabled||Boolean(lesson.activities?.length)||lesson.links.length>0||lesson.media.length>0} onClick={()=>{if(window.confirm("Delete this lesson and its notes?"))void apply("lesson_delete",{lessonId:lesson.lessonId},null);}}>Delete lesson</SmallButton></div>
         <LessonDetails key={JSON.stringify([lesson.lessonId,lesson.title,lesson.body])} lesson={lesson} onSave={apply} disabled={disabled}/>
+        <ActivityBuilder key={lesson.lessonId} lesson={lesson} revision={data.revision} path={base+"/lessons/"+lesson.lessonId}
+          run={run} disabled={busy||!fresh||Boolean(editor||adding)} editing={editingActivity} setEditing={setEditingActivity}/>
         <div className="border-t border-[#e3e7ef] pt-4"><MediaPanel key={lesson.lessonId} lesson={lesson} path={base+"/lessons/"+lesson.lessonId} disabled={disabled} run={run} refresh={refresh}/></div>
         <div className="border-t border-[#e3e7ef] pt-4"><LinkMaterials key={lesson.lessonId} lesson={lesson} onSave={apply} disabled={disabled}/></div>
       </section>}

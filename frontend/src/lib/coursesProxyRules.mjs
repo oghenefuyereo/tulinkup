@@ -16,7 +16,7 @@ export function courseProxyTarget(method,rawSegments,query) {
     hasCourse&&n===2&&method==="PATCH"&&b==="status"||
     builder||hasCourse&&n===2&&method==="POST"&&b==="content"||
     hasCourse&&b==="lessons"&&UUID.test(c??"")&&(
-      n===4&&method==="POST"&&["video","pdf"].includes(d)||
+      n===4&&method==="POST"&&["video","pdf","activity","submit-quiz"].includes(d)||
       n===6&&d==="media"&&UUID.test(e??"")&&(
         f==="remove"&&method==="POST"||f==="access"&&method==="GET"
       ));

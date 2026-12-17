@@ -4,7 +4,10 @@ const {actor,object,text,uuid,revision,choice,invalid,CourseError,mapCourseError
 const {createMuxVideoService}=require("./muxVideoService");
 const PDF_MAX=3*1024*1024,VIDEO_MAX=500*1024*1024,BUCKET="course-materials";
 const providerId=/^[A-Za-z0-9_-]{1,255}$/;
+const {activityInput,attemptInput}=require("./courseActivityInput");
 const RPC=Object.freeze({
+  activity:"SELECT public.course_activity_save($1::bigint,$2::uuid,$3::uuid,$4::integer,$5::text,$6::uuid,$7::jsonb) AS result",
+  submitQuiz:"SELECT public.course_quiz_submit($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::jsonb,$7::text) AS result",
   publication:"SELECT public.course_publication($1::bigint,$2::uuid,$3::integer,$4::integer,$5::boolean,$6::text) AS result",
   catalog:"SELECT public.course_catalog($1::bigint,$2::text,$3::text,$4::text,$5::text,$6::integer) AS result",
   overview:"SELECT public.course_overview($1::bigint,$2::uuid,$3::text) AS result",
@@ -104,6 +107,12 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
       return {kind:"pdf",downloadUrl:validUploadUrl(result.data.signedUrl)};
   }
   return {
+    activity(u,c,l,b){
+      return run("activity",[...owner(u,c,l),...activityInput(b)]);
+    },
+    submitQuiz(u,c,l,b){
+      return run("submitQuiz",[actor(u),uuid(c),uuid(l),...attemptInput(b),scope]);
+    },
     publication(u,c,b){
       const id=actor(u,true);
       object(b,["revision","contentRevision","publish"]);

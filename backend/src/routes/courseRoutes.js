@@ -48,6 +48,8 @@ function createCourseRoutes({service,content=null,rawPdf=null,protect,router=nul
   out.patch("/:courseId/status",handle(async r=>({course:await service.setStatus(r.user,r.params.courseId,r.body)})));
   if(content){
     if(typeof rawPdf!=="function")throw new TypeError("PDF parser required.");
+    out.post("/:courseId/lessons/:lessonId/activity",handle(r=>content.activity(r.user,r.params.courseId,r.params.lessonId,r.body)));
+    out.post("/:courseId/lessons/:lessonId/submit-quiz",handle(r=>content.submitQuiz(r.user,r.params.courseId,r.params.lessonId,r.body)));
     out.get("/catalog",handle(r=>content.catalog(r.user,r.query)));
     out.get("/:courseId/overview",handle(r=>content.overview(r.user,r.params.courseId)));
     out.post("/:courseId/publication",handle(r=>content.publication(r.user,r.params.courseId,r.body)));
