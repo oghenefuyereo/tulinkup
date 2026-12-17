@@ -399,7 +399,7 @@ export function FeedRightSidebar({
           </div>
 
           <p className="mt-2 text-xs leading-5 text-[#68758c]">
-            {process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? "Approved tutors can now prepare course drafts. Learner enrolment is coming next." : "Structured courses, video lessons and self-paced learning are coming to TuLinkUp."}
+            {process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? "Explore free self-paced courses and pick up where you left off in My learning." : "Structured courses, video lessons and self-paced learning are coming to TuLinkUp."}
           </p>
 
           <span className="mt-3 inline-block text-xs font-bold text-[#26469b]">

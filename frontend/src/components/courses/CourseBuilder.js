@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {useAuth} from "@/context/AuthContext";
 import {COURSES_ENABLED,COURSE_FORMATS,courseRequest,uploadCoursePdf} from "@/lib/coursesClient";
 import {uploadVideoFile} from "@/components/feed/communityVideoApi";
@@ -111,6 +112,7 @@ function MediaPanel({lesson,path,disabled,run,refresh}){
   </div>;
 }
 function Builder({courseId}){
+  const router=useRouter();
   const [selected,setSelected]=useState(null),[state,setState]=useState(null),[version,setVersion]=useState(0);
   const [editor,setEditor]=useState(null),[adding,setAdding]=useState(null),[busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(""),[error,setError]=useState("");
@@ -143,12 +145,22 @@ function Builder({courseId}){
       if(nextLesson!==undefined)setSelected(nextLesson);
     },"Course content saved.");
   }
+  function publish(){
+    if(!window.confirm("Publish this saved course for free? Verified students and tutors can enrol. Save any unfinished edits first."))return;
+    void run(async signal=>{
+      await courseRequest(base+"/publication",{method:"POST",body:{publish:true,revision:data.course.revision,contentRevision:data.revision},signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});
+      router.replace("/courses/"+courseId);
+    },null,false);
+  }
   const disabled=busy||!fresh;
   return <div className="space-y-4">
     <header className={panel}>
       <Link href="/courses" className="text-sm font-semibold text-[#26469b]">← My courses</Link>
       <h1 className="mt-3 break-words text-2xl font-extrabold text-[#173472]">{data?.course?.title??"Course builder"}</h1>
       {data&&<p className={muted}>{COURSE_FORMATS[data.course.format]?.label} · Private draft</p>}
+      {data&&(data.course.format==="self_paced"?
+        <button className="btn-primary mt-3" disabled={disabled||pending||Boolean(editor||adding)} onClick={publish}>Publish for free</button>:
+        <p className={muted}>Live and hybrid publishing will be available with course scheduling.</p>)}
     </header>
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}

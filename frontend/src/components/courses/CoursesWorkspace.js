@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useAuth} from "@/context/AuthContext";
+import {Catalog} from "./CourseLearning";
 import {Icon} from "@/components/Icons";
 import {COURSE_FORMATS,COURSE_LEVELS,courseRequest} from "@/lib/coursesClient";
 
@@ -66,7 +67,8 @@ function Editor({course,onClose,onSaved}){
     </div>
   </form>;
 }
-function Workspace({role}){
+function Workspace(){
+  const [view,setView]=useState("discover");
   const [status,setStatus]=useState("draft");
   const [offset,setOffset]=useState(0);
   const [refresh,setRefresh]=useState(0);
@@ -106,20 +108,22 @@ function Workspace({role}){
     <header className={panel+" flex flex-wrap items-start justify-between gap-3"}>
       <div><h1 className="text-2xl font-extrabold tracking-tight text-[#173472] sm:text-3xl">Courses</h1>
         <p className={muted}>{canManage?"Create and manage structured learning experiences.":"Learn through structured courses and practical projects."}</p></div>
-      {canManage&&<button disabled={Boolean(editor||action)} onClick={()=>{setNotice("");setError("");setEditor({...blank,courseId:crypto.randomUUID(),revision:0});}} className="btn-primary">Create course</button>}
+      {canManage&&<button disabled={Boolean(editor||action)} onClick={()=>{setNotice("");setError("");setView("drafts");setEditor({...blank,courseId:crypto.randomUUID(),revision:0});}} className="btn-primary">Create course</button>}
     </header>
+    <nav aria-label="Courses" className="flex flex-wrap gap-2">
+      <button className={view==="discover"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("discover")}>Discover</button>
+      <Link href="/courses/learning" className="btn-secondary" target={editor?"_blank":undefined}>My learning</Link>
+      {canManage&&<><button className={view==="drafts"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("drafts")}>My drafts</button>
+        <button className={view==="teaching"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("teaching")}>Published</button></>}
+    </nav>
     {current?.error&&<section className={panel}><Notice error>{current.error}</Notice><button onClick={reload} className="btn-secondary mt-3">Retry</button></section>}
     {!current&&<Notice>Loading courses…</Notice>}
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}
     {canManage&&editor&&<Editor key={editor.courseId} course={editor} onClose={()=>setEditor(null)} onSaved={saved}/>}
-    {data&&!canManage&&<section className={panel+" py-10 text-center"}>
-      <Icon name="courses" className="mx-auto mb-4 h-10 w-10 text-[#26469b]"/>
-      <h2 className="text-xl font-bold text-[#173472]">No published courses yet</h2>
-      <p className={muted}>{role==="tutor"?"Approved tutors can prepare course drafts. Existing tutoring services are unaffected.":"Courses will be available to enrol in once they are published."}</p>
-      <Link href={role==="tutor"?"/dashboard/tutor/verification":"/group-classes"} className="btn-secondary mt-4">{role==="tutor"?"View tutor verification":"Explore group classes"}</Link>
-    </section>}
-    {canManage&&<section className={panel+" space-y-4"}>
+    {data&&view==="discover"&&<Catalog view="discover"/>}
+    {canManage&&view==="teaching"&&<Catalog view="teaching"/>}
+    {canManage&&view==="drafts"&&<section className={panel+" space-y-4"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-extrabold text-[#173472]">My courses</h2>
         <button disabled={Boolean(editor||action)} onClick={reload} className="text-sm font-semibold text-[#26469b]">Refresh</button>
@@ -136,7 +140,7 @@ function Workspace({role}){
         </div>
         {course.description&&<p className={muted+" mt-3 line-clamp-3 break-words whitespace-pre-line"}>{course.description}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
-          {course.status==="draft"&&!editor&&!action&&<Link href={"/courses/"+course.courseId+"/builder"} className="btn-primary">Build course</Link>}
+          {course.status==="draft"&&!action&&<Link target={editor?"_blank":undefined} rel="noopener" href={"/courses/"+course.courseId+"/builder"} className="btn-primary">{editor?"Build course in new tab":"Build course"}</Link>}
           {course.status==="draft"&&<button disabled={Boolean(editor||action)} onClick={()=>{setError("");setNotice("");setEditor(course);}} className="btn-secondary">Edit details</button>}
           <button disabled={Boolean(editor||action)} onClick={()=>changeStatus(course)} className="btn-secondary">{action===course.courseId?"Saving…":course.status==="draft"?"Archive":"Restore draft"}</button>
         </div>
@@ -154,5 +158,5 @@ export default function CoursesWorkspace(){
   if(!user)return <section className={panel}><h1 className="text-2xl font-extrabold text-[#173472]">Courses</h1><p className={muted+" my-3"}>Sign in to TuLinkUp to access your learning and course authoring workspace.</p><Link href="/login" className="btn-primary">Sign in</Link></section>;
   if(!["student","tutor"].includes(user.role))return <section className={panel}><h1 className="text-xl font-bold text-[#173472]">Courses</h1><p className={muted}>Courses are available to students and tutors.</p></section>;
   if(!user.emailVerified||user.verificationRequired)return <section className={panel}><h1 className="text-xl font-bold text-[#173472]">Verify your email</h1><p className={muted+" my-3"}>Verify your email to access courses.</p><Link href="/verify-email" className="btn-primary">Verify email</Link></section>;
-  return <Workspace key={user.role+":"+String(user.id??user.userId)} role={user.role}/>;
+  return <Workspace key={user.role+":"+String(user.id??user.userId)}/>;
 }

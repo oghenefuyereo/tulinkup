@@ -46,6 +46,8 @@ export function DashboardShell({
             "/group-classes",
           ],
 
+          ...(process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? [["courses", "My learning", "/courses/learning"]] : []),
+
           // View and manage enrolled group classes.
           [
             "book",

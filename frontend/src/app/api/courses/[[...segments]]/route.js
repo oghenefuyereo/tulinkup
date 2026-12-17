@@ -94,12 +94,13 @@ async function proxy(request, {params}) {
     });
     const data = await boundedJson(upstream.body,1048576,signal);
     if (upstream.ok && data?.success === true) return reply(data,upstream.status);
-    const status = upstream.ok ? 503 : [400,401,403,404,409,429,503].includes(upstream.status) ? upstream.status : 503;
+    const status = upstream.ok ? 503 : [400,401,403,404,409,422,429,503].includes(upstream.status) ? upstream.status : 503;
     // Explicit bounded messages; never pass raw provider or SQL errors.
     const messages = {
       400:"Check the course information.",401:"Please sign in again.",
       403:"You do not have access to this action.",404:"Course not found.",
       409:"This course has changed. Refresh before retrying.",
+      422:"Add a description and at least one module. Every module needs lessons. Give each lesson notes or a ready file, and resolve incomplete uploads.",
       429:"Course limit reached or too many requests. Please try again later.",503:"Courses are temporarily unavailable. Refresh before retrying."
     };
     return fail(status,messages[status]);

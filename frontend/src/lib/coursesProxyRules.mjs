@@ -7,7 +7,11 @@ export function courseProxyTarget(method,rawSegments,query) {
   const hasCourse=UUID.test(a??"");
   const workspace=n===0&&["GET","POST"].includes(method);
   const builder=hasCourse&&n===2&&b==="builder"&&method==="GET";
-  const allowed=workspace||
+  const catalog=n===1&&a==="catalog"&&method==="GET";
+  const learning=hasCourse&&(
+    n===2&&(method==="GET"&&b==="overview"||method==="POST"&&["publication","enrol","study"].includes(b))||
+    n===5&&method==="GET"&&b==="study"&&UUID.test(c)&&d==="media"&&UUID.test(e));
+  const allowed=workspace||catalog||learning||
     hasCourse&&n===1&&method==="PATCH"||
     hasCourse&&n===2&&method==="PATCH"&&b==="status"||
     builder||hasCourse&&n===2&&method==="POST"&&b==="content"||
@@ -20,7 +24,9 @@ export function courseProxyTarget(method,rawSegments,query) {
   const seen=new Set();
   for(const [key,value] of query.entries()){
     if(method!=="GET"||seen.has(key))return null;
-    if(builder){if(key!=="lessonId"||!UUID.test(value))return null;}
+    if(catalog){
+      if(!["view","q","level","offset"].includes(key)||value.length>(key==="q"?100:12))return null;
+    }else if(builder){if(key!=="lessonId"||!UUID.test(value))return null;}
     else if(!(workspace&&["status","limit","offset"].includes(key)&&value.length<=12))return null;
     seen.add(key);
   }

@@ -5,6 +5,12 @@ const {createMuxVideoService}=require("./muxVideoService");
 const PDF_MAX=3*1024*1024,VIDEO_MAX=500*1024*1024,BUCKET="course-materials";
 const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const RPC=Object.freeze({
+  publication:"SELECT public.course_publication($1::bigint,$2::uuid,$3::integer,$4::integer,$5::boolean,$6::text) AS result",
+  catalog:"SELECT public.course_catalog($1::bigint,$2::text,$3::text,$4::text,$5::text,$6::integer) AS result",
+  overview:"SELECT public.course_overview($1::bigint,$2::uuid,$3::text) AS result",
+  enrol:"SELECT public.course_enrol($1::bigint,$2::uuid,$3::text) AS result",
+  study:"SELECT public.course_study($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
+  studyMedia:"SELECT public.course_study_media($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text) AS result",
   builder:"SELECT public.course_builder($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
   mutate:"SELECT public.course_content_apply($1::bigint,$2::uuid,$3::integer,$4::text,$5::jsonb) AS result",
   reserve:"SELECT public.course_media_reserve($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::bigint,$8::text) AS result",
@@ -62,6 +68,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
         throw new CourseError(503,"Course content unavailable.");
       return result.rows[0].result;
     }catch(error){
+      if(error?.code==="P0422")throw new CourseError(422,"Complete the course before publishing.");
       if(error?.code==="22P02")throw new CourseError(400,"Check the course information.");
       if(error?.code==="23505")throw new CourseError(409,"Course content already exists. Refresh before retrying.");
       if(error?.code==="P0429")throw new CourseError(429,"Course content or daily upload limit reached.");
@@ -86,7 +93,42 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     return {id,objectKey:reservation.objectKey};
   }
   async function remove(ids,id){return run("remove",[...ids,id,scope]);}
+  async function signMedia(access,ids,id){
+      if(access.kind==="video"){
+        return {kind:"video",...provider().createPlaybackAccess(validProviderId(access.playbackId))};
+      }
+      if(access.kind!=="pdf"||access.objectKey!==mediaPath(ids[1],ids[2],id))throw new CourseError(503,"Course file unavailable.");
+      const files=await bucket();
+      const result=await files.createSignedUrl(access.objectKey,120,{download:true});
+      if(result.error||typeof result.data?.signedUrl!=="string")throw new CourseError(503,"Course file unavailable.");
+      return {kind:"pdf",downloadUrl:validUploadUrl(result.data.signedUrl)};
+  }
   return {
+    publication(u,c,b){
+      const id=actor(u,true);
+      object(b,["revision","contentRevision","publish"]);
+      if(typeof b.publish!=="boolean")invalid();
+      return run("publication",[id,uuid(c),revision(b.revision,1),revision(b.contentRevision,1),b.publish,scope]);
+    },
+    catalog(u,q={}){
+      object(q,[],["view","q","level","offset"]);
+      const view=choice(q.view??"discover",["discover","learning","teaching"]);
+      const offset=q.offset??"0";
+      if(typeof offset!=="string"||!/^(0|[1-9][0-9]{0,5})$/.test(offset)||Number(offset)>100000)invalid();
+      return run("catalog",[actor(u,view==="teaching"),scope,view,text(q.q??"",0,100),
+        choice(q.level??"",["","all","beginner","intermediate","advanced"]),Number(offset)]);
+    },
+    overview(u,c){return run("overview",[actor(u),uuid(c),scope]);},
+    enrol(u,c,b){object(b,[]);return run("enrol",[actor(u),uuid(c),scope]);},
+    study(u,c,b){
+      object(b,[],["lessonId"]);
+      return run("study",[actor(u),uuid(c),b.lessonId===undefined?null:uuid(b.lessonId),scope]);
+    },
+    async studyMedia(u,c,l,m){
+      const ids=[actor(u),uuid(c),uuid(l)],id=uuid(m);
+      const access=await run("studyMedia",[...ids,id,scope]);
+      return signMedia(access,ids,id);
+    },
     builder(u,c,q={}){
       object(q,[],["lessonId"]);
       return run("builder",[actor(u,true),uuid(c),q.lessonId===undefined?null:uuid(q.lessonId),scope]);
@@ -140,14 +182,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     async access(u,c,l,m){
       const ids=owner(u,c,l),id=uuid(m);
       const access=await run("access",[...ids,id,scope]);
-      if(access.kind==="video"){
-        return {kind:"video",...provider().createPlaybackAccess(validProviderId(access.playbackId))};
-      }
-      if(access.kind!=="pdf"||access.objectKey!==mediaPath(ids[1],ids[2],id))throw new CourseError(503,"Course file unavailable.");
-      const files=await bucket();
-      const result=await files.createSignedUrl(access.objectKey,120,{download:true});
-      if(result.error||typeof result.data?.signedUrl!=="string")throw new CourseError(503,"Course file unavailable.");
-      return {kind:"pdf",downloadUrl:validUploadUrl(result.data.signedUrl)};
+      return signMedia(access,ids,id);
     },
     claim(){return run("claim",[scope]);},
     finish(job,outcome,{asset=null,playback=null,duration=null}={}){
