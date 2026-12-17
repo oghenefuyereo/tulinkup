@@ -75,6 +75,8 @@ const meetingNotificationService=createMeetingNotificationService({transact:meet
 const meetingNotificationWorker=createMeetingNotificationWorker({service:meetingNotificationService});
 const partnerships = require("./services/institutionPartnerships").createPartnerships({db:pool,origin:new URL(FRONTEND_URL).origin});
 const institutionPortal = require("./services/institutionPortal").createPortal({db:pool,origin:new URL(FRONTEND_URL).origin});
+const {createRecruitment,mountRecruitment}=require("./services/recruitment");
+const recruitment=createRecruitment({db:pool,origin:new URL(FRONTEND_URL).origin});
 const onboarding = require("./services/institutionOnboarding").createOnboarding({db:pool,origin:new URL(FRONTEND_URL).origin});
 const demos = require("./services/institutionDemos").createDemos({db:pool,origin:new URL(FRONTEND_URL).origin});
 
@@ -224,6 +226,7 @@ app.use("/api/auth", authRoutes);
 
 // Register protected administrator endpoints.
 require("./routes/institutionRoutes").mountPartnerships(app,partnerships,demos,onboarding,institutionPortal);
+mountRecruitment(app,recruitment);
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.post("/api/meetings/email-invitation/stop", require("./routes/meetingEmailStopRoute").createMeetingEmailStopHandler({service:meetingNotificationService}));
@@ -429,6 +432,7 @@ async function shutdown(signal, exitCode = 0) {
       meetingRoomWorker.stop(),
       meetingNotificationWorker.stop(),
       partnerships.stop(),
+      recruitment.stop(),
       demos.stop(),
       communityVideoCleanupWorker?.stop(),
       courseMediaWorker.stop(),
@@ -512,6 +516,7 @@ function startWorkers() {
   meetingRoomWorker.start();
   meetingNotificationWorker.start();
   partnerships.start();
+  recruitment.start();
   demos.start();
   console.log("Institution demo worker started.");
   console.log("Institution partnership worker started.");

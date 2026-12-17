@@ -31,7 +31,7 @@ export default function PartnershipForm({demoOnly=false}){
       <div className="mb-5 h-1 w-14 rounded bg-[#f4c827]"/>
       <p className="text-sm font-bold uppercase tracking-widest text-[#f4cd3b]">TuLinkUp for institutions</p>
       <h1 className="mt-4 max-w-2xl text-4xl font-extrabold tracking-tight sm:text-5xl">Bring your campus together.</h1>
-      <p className="mt-5 max-w-2xl text-lg leading-8 text-blue-100">Connect students with peer tutors, run live classes and help learners showcase the projects they build.</p>
+      <p className="mt-5 max-w-2xl text-lg leading-8 text-blue-100">Connect students with peer tutors, run live classes and recruit students for campus jobs, internships and co-op placements.</p>
       {!sent&&!demoOnly&&<div className="mt-7 flex flex-wrap gap-3">
         <a href="#request" className="rounded-xl bg-[#f4cd3b] px-5 py-3 font-bold text-[#173472]" onClick={()=>setDemo(false)}>Request a partnership</a>
         <a href="#request" className="rounded-xl border border-blue-200 px-5 py-3 font-bold" onClick={()=>setDemo(true)}>Request a demo</a>
@@ -63,7 +63,7 @@ export default function PartnershipForm({demoOnly=false}){
             <Field name="phone" max={35} label="Phone" type="tel" optional/>
           </div>
           <fieldset><legend className="font-bold">Which services interest you?</legend>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">{["Peer tutoring","Sponsored tutoring","Courses","Virtual classrooms","Campus community","Reporting"].map(s=>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">{["Peer tutoring","Sponsored tutoring","Courses","Virtual classrooms","Campus community","Reporting","Jobs and recruitment"].map(s=>
               <label key={s} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input name="services" type="checkbox" value={s}/>{s}</label>)}</div>
           </fieldset>
           <label className="block text-sm font-semibold">Additional information (optional)<textarea className={input} name="message" maxLength={1500} rows={4} placeholder="What would you like to achieve? Please leave out student records."/></label>

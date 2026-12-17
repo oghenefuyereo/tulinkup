@@ -51,7 +51,6 @@ const navigation = [
     label: "Jobs",
     href: "/jobs",
     icon: "briefcase",
-    comingSoon: true,
   },
   {
     label: "Messages",

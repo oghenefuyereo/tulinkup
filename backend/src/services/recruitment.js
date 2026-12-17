@@ -1,0 +1,138 @@
+"use strict";
+const {createHash,randomBytes}=require("node:crypto");
+const {validateResourceUrl}=require("./communityPostService");
+const {sendEmail,escapeHtml}=require("./emailService");
+const {crypt}=require("./peerHiring");
+const hash=x=>createHash("sha256").update(x).digest("hex");
+const secret=()=>randomBytes(32).toString("hex");
+const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const token=/^[a-f0-9]{64}$/;
+const common={network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
+const shapes={
+ school:common,employer:{...common,request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
+ admin:{employers:"page",verify:"id revision state note"},
+ student:{browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
+};
+function deny(code="22023"){throw Object.assign(new Error("Recruitment unavailable"),{code});}
+function str(v,max,min=1){
+ if(typeof v!=="string"||v.length>max||v.trim().length<min||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v))deny();
+ return v.trim();
+}
+function url(v){
+ try{return validateResourceUrl(str(v,500));}catch{deny();}
+}
+function workAddress(value){
+ const address=str(value,254).toLowerCase();
+ if(!/^[a-z0-9_+.'-]{1,64}@[a-z0-9.-]+$/.test(address)||address.includes(".."))deny();
+ const domain=address.split("@")[1];
+ url("https://"+domain);
+ if(!domain.includes(".")||/(^|\.)(gmail|outlook|hotmail|yahoo|icloud|protonmail|proton|live|aol|googlemail)\.com$/.test(domain))deny();
+ return address;
+}
+function validate(mode,b,origin){
+ const spec=shapes[mode];
+ if(!spec||typeof b?.op!=="string"||!Object.hasOwn(spec,b.op))deny();
+ const op=b.op,keys=spec[op]?spec[op].split(" "):[];
+ if(mode==="school"||mode==="employer"&&!["exchange","request"].includes(op)){
+  keys.push("session");if(typeof b.session!=="string"||!token.test(b.session))deny("42501");
+ }
+ if(Object.keys(b).length!==keys.length+1||keys.some(k=>!Object.hasOwn(b,k)))deny();
+ const d={...b};delete d.session;delete d.op;
+ for(const key of ["job","id"])if(key in d&&(typeof d[key]!=="string"||!uuid.test(d[key])))deny();
+ if("page" in d&&(!Number.isInteger(d.page)||d.page<0||d.page>10000))deny();
+ if("revision" in d&&(!Number.isInteger(d.revision)||d.revision<1||d.revision>2147483646))deny();
+ if("consent" in d&&d.consent!==true)deny();
+ if(op==="partner"&&!(mode==="school"?["invite","remove"]:["accept","remove"]).includes(d.state))deny();
+ if(op==="request")return {email:workAddress(d.email)};
+ if(op==="exchange"){if(typeof d.token!=="string"||!token.test(d.token))deny();return {};}
+ if(op==="register"){
+  const site=new URL(url(d.website));
+  return {revision:d.revision,domain:site.hostname.replace(/^www\./,""),profile:{name:str(d.name,120,2),website:site.origin,representative:str(d.representative,100,2),role:str(d.role,80),about:str(d.about,800,20)}};
+ }
+ if(op==="publish"){
+  if((mode!=="school"&&d.type==="Campus event")||!["Full-time","Part-time","Internship","Co-op","Contract","Campus event"].includes(d.type)||!["Remote","Hybrid","On-site"].includes(d.arrangement)||typeof d.deadline!=="string"||!Number.isFinite(Date.parse(d.deadline))||new Date(d.deadline).toISOString()!==d.deadline)deny();
+  return {id:d.id,deadline:d.deadline,info:{title:str(d.title,110,3),description:str(d.description,3500,30),location:str(d.location,100),pay:str(d.pay,120),type:d.type,arrangement:d.arrangement}};
+ }
+ if(op==="saveProfile")return {profile:{headline:str(d.headline,120,3),skills:str(d.skills,500,2),experience:str(d.experience,1500,0),portfolio:d.portfolio?url(d.portfolio):"",certificate:d.certificate?url(d.certificate):""}};
+ if(op==="apply"){
+  d.letter=str(d.letter,1800,20);
+  if(d.file!==null){
+   if(typeof d.file!=="string"||d.file.length>700000)deny();
+   const p=Buffer.from(d.file,"base64");
+   if(p.length>524288||p.toString("base64")!==d.file||p.subarray(0,5).toString()!=="%PDF-"||!p.subarray(-1024).includes(Buffer.from("%%EOF")))deny();
+   d.resume=crypt(origin,d.id,"jobs-pdf",p);
+  }
+  delete d.file;
+ }
+ if(op==="verify"||op==="decision"){
+  d.note=str(d.note,500,op==="verify"?3:0);
+  if(!(op==="verify"?["approved","declined","suspended"]:["shortlisted","interview","hired","declined"]).includes(d.state))deny();
+  if(d.state==="interview"){
+   const prefix=origin+"/meetings/invite#token=";
+   if(typeof d.url!=="string"||!d.url.startsWith(prefix)||!token.test(d.url.slice(prefix.length)))deny();
+   d.digest=hash(d.url.slice(prefix.length));d.secret=crypt(origin,d.id,"jobs-interview",Buffer.from(d.url));
+  }
+  delete d.url;
+ }
+ if(op==="browse"){d.query=str(d.query,100,0);if(!["all","saved","placements","campus"].includes(d.filter))deny();}
+ if(op==="mine"&&!["all","interviews"].includes(d.filter))deny();
+ if(op==="save"&&typeof d.saved!=="boolean")deny();
+ return d;
+}
+function createRecruitment({db,origin,mail=sendEmail}){
+ async function rpc(mode,actor,version,proof,op,data){
+  return (await db.query("SELECT public.hiring_api($1,$2,$3,$4,$5,$6,$7) AS value",[origin,mode,actor,version,proof,op,data])).rows[0].value;
+ }
+ async function deliver(to,key,subject,message,link){
+  try{return (await mail({to,idempotencyKey:"recruitment:"+key,subject,text:message+"\n"+link,html:'<div style="font:16px/1.6 Arial;color:#173472"><h2>TuLinkUp Jobs</h2><p>'+escapeHtml(message)+'</p><a href="'+escapeHtml(link)+'">Open TuLinkUp</a></div>'}))?.sent===true;}catch{return false;}
+ }
+ async function call(mode,b,user,ip){
+  if(mode==="student"&&(user?.role!=="student"||!user.userId)||mode==="admin"&&(!user?.userId||!user.sessionDigest))deny("42501");
+  const d=validate(mode,b,origin),op=b.op;
+  const signed=["student","admin"].includes(mode);
+  if(op==="request"){
+   const code=secret();
+   const answer=await rpc(mode,null,null,hash(code),op,{...d,hash:hash(d.email),ip:hash(ip||"unknown")});
+   if(answer.to&&!await deliver(answer.to,hash(code),"Sign in to TuLinkUp for employers","Use this private link within 10 minutes. If you did not request it, ignore this email.",origin+"/employers#login="+code))deny("MAIL");
+   return {};
+  }
+  if(op==="exchange"){
+   const session=secret();await rpc(mode,null,null,hash(b.token),op,{next:hash(session)});return {session};
+  }
+  const value=await rpc(mode,signed?user.userId:null,mode==="admin"?user.sessionVersion:null,mode==="admin"?user.sessionDigest:signed?null:hash(b.session),op,d);
+  if(op==="resume")return {file:crypt(origin,d.id,"jobs-pdf",value.resume,true).toString("base64")};
+  if(op==="mine")for(const x of value.items)if(x.invite)x.invite=crypt(origin,x.id,"jobs-interview",x.invite,true).toString();
+  return value;
+ }
+ let timer,running;
+ async function drain(){
+  const run=(action,data)=>rpc("mail",null,null,null,action,data);
+  for(let i=0;i<10;i++){
+   const item=await run("claim",{});
+   if(item.skip)continue;
+   if(!item.id)break;
+   const employer=item.kind.startsWith("employer_");
+   const path=employer||item.kind==="company_application"?"/employers":item.kind==="school_application"?"/institutions/dashboard":"/jobs?applications=1";
+   const msg=employer?"Your employer account review has been updated.":item.kind.endsWith("_application")?"A candidate has applied to one of your listings. Open your recruitment dashboard.":"Your application status has changed. Check My applications for the latest update.";
+   const sent=await deliver(item.to,item.id,"TuLinkUp Jobs update",msg,origin+path);
+   await run("finish",{id:item.id,lease:item.lease,sent});
+  }
+ }
+ function tick(){return running??=drain().catch(()=>console.warn("Recruitment worker unavailable")).finally(()=>{running=null;});}
+ return {call,tick,start(){if(!timer){timer=setInterval(tick,30000);timer.unref();void tick();}},stop(){clearInterval(timer);timer=null;return running;}};
+}
+function mountRecruitment(app,service){
+ const {protect}=require("../middleware/authMiddleware"),{requireAdmin,requireSuperAdmin}=require("../middleware/adminMiddleware");
+ for(const mode of Object.keys(shapes)){
+  const auth=mode==="admin"?[protect,requireAdmin,requireSuperAdmin]:mode==="student"?[protect]:[];
+  app.post("/api/recruitment/"+mode,...auth,async(req,res)=>{
+   res.set("Cache-Control","private, no-store");
+   try{
+    if(!req.is("application/json")||!req.body||Buffer.byteLength(JSON.stringify(req.body))>(mode==="student"&&req.body.op==="apply"?740000:24000))deny();
+    const result=await service.call(mode,req.body,req.user,req.ip);
+    return res.json({success:true,...result});
+   }catch(e){return res.status(new Map([["42501",403],["22023",400],["P0404",404],["P0409",409]]).get(e.code)||503).json({success:false});}
+  });
+ }
+}
+module.exports={validate,createRecruitment,mountRecruitment};

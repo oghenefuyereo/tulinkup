@@ -68,7 +68,7 @@ export async function POST(request,{params}){
     const res=await fetch(new URL(path,process.env.API_URL||"http://localhost:5001"),{
       method:"POST",headers,body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
     if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Request unavailable");
-    const data=await boundedJson(res.body,portal&&body.op==="peerRead"?740000:300000,signal);
+    const data=await boundedJson(res.body,portal&&(body.op==="peerRead"||body.op==="recruitment"&&body.payload?.op==="resume")?740000:300000,signal);
     if(data?.success!==true)return fail(503,"Unavailable");
     if(portal&&body.op==="exchange"){
       if(typeof data.session!=="string"||!/^[0-9a-f]{64}$/.test(data.session))return fail(503,"Unavailable");

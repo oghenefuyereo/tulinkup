@@ -429,12 +429,12 @@ export function FeedRightSidebar({
             />
 
             <h3 className="text-sm font-extrabold text-[#173472]">
-              Jobs are coming soon!
+              Explore TuLinkUp Jobs
             </h3>
           </div>
 
           <p className="mt-2 text-xs leading-5 text-[#68758c]">
-            Career opportunities, internships and graduate positions are coming to TuLinkUp.
+            Find jobs, internships and co-op opportunities from schools and approved employers.
           </p>
 
           <span className="mt-3 inline-block text-xs font-bold text-[#26469b]">

@@ -10,8 +10,8 @@ function clean(v,max,min=1){
 }
 function validate(b){
  if(!b||typeof b.demo!=="boolean"||b.consent!==true||b.trap!==""||!Array.isArray(b.services)||
- !b.services.length||b.services.length>6||new Set(b.services).size!==b.services.length||
- b.services.some(s=>!["Peer tutoring","Sponsored tutoring","Courses","Virtual classrooms","Campus community","Reporting"].includes(s))||
+ !b.services.length||b.services.length>7||new Set(b.services).size!==b.services.length||
+ b.services.some(s=>!["Peer tutoring","Sponsored tutoring","Courses","Virtual classrooms","Campus community","Reporting","Jobs and recruitment"].includes(s))||
  !["College","University","School","Training provider","Other"].includes(b.type)||
  !["Under 500","500–1,999","2,000–9,999","10,000+"].includes(b.size))bad();
  const email=clean(b.email,254).toLowerCase();

@@ -13,6 +13,7 @@ export const adminNavigation = [
   },
   { id: "demos", label: "Institution demos", href: "/dashboard/admin/demos", permission: "demos.access" },
   { id: "partnerships", label: "Institution partnerships", href: "/dashboard/admin/partnerships", permission: "super_admin" },
+  { id: "employers", label: "Employer approvals", href: "/dashboard/admin/employers", permission: "super_admin" },
   {
     id: "security",
     label: "Account security",

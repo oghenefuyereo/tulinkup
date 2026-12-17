@@ -16,7 +16,7 @@ function Field({label,area,...props}){
 function Pdf({required}){
  return <Field name="file" label={"Transcript or supporting document · PDF up to 512 KiB"+(required?"":" (optional)")} type="file" accept="application/pdf,.pdf" required={required}/>;
 }
-async function readPdf(file){
+export async function readPdf(file){
  if(!file?.name)return null;
  if(!file.size||file.size>524288)throw new Error("pdf");
  const bytes=new Uint8Array(await file.arrayBuffer());
@@ -25,10 +25,10 @@ async function readPdf(file){
  if(!binary.startsWith("%PDF-")||!binary.slice(-1024).includes("%%EOF"))throw new Error("pdf");
  return btoa(binary);
 }
-function download(value){
+export function download(value,filename="application-document.pdf"){
  const link=document.createElement("a");
  const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(value),c=>c.charCodeAt(0))],{type:"application/pdf"}));
- link.href=url;link.download="application-document.pdf";link.click();
+ link.href=url;link.download=filename;link.click();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function loadMemberships(){

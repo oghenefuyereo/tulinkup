@@ -18,13 +18,19 @@ export function InstitutionPartnership({ compact = false }) {
       </h2>
 
       <p className="mt-2 text-sm leading-6 text-[#68758c]">
-        Explore peer tutoring, courses and live classrooms for your learning community.
+        Explore peer tutoring, courses, live classrooms and recruitment for your learning community.
       </p>
 
       <Link href="/institutions/partner" className="btn-secondary mt-4 inline-flex">
         Partner with TuLinkUp →
       </Link>
       <Link className="mt-3 block text-sm font-bold text-[#26469b]" href="/institutions/dashboard">Institution administrator sign-in</Link>
+      <div className="mt-6 border-t pt-5">
+        <h2 className="font-bold text-[#173472]">Looking to hire students?</h2>
+        <p className="my-2 text-sm">Post jobs and internships and review applicants on TuLinkUp.</p>
+        <Link className="btn-secondary" href="/employers">Join as an employer</Link>
+        <Link className="mt-3 block text-sm font-bold text-[#26469b]" href="/employers">Employer sign-in</Link>
+      </div>
     </section>
   );
 }

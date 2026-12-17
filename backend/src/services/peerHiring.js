@@ -87,4 +87,4 @@ async function peerHiring(run,origin,b,user,isStaff){
  }
  return result;
 }
-module.exports={peerHiring};
+module.exports={peerHiring,crypt};
