@@ -73,6 +73,7 @@ const meetingRooms = createMeetingRoomService({ database: pool, transact: meetin
 const meetingRoomWorker = createMeetingRoomWorker({ roomService: meetingRooms });
 const meetingNotificationService=createMeetingNotificationService({transact:meetingTransact,frontendUrl:FRONTEND_URL});
 const meetingNotificationWorker=createMeetingNotificationWorker({service:meetingNotificationService});
+const partnerships = require("./services/institutionPartnerships").createPartnerships({db:pool,origin:new URL(FRONTEND_URL).origin});
 
 
 // Allow requests from the TuLinkUp frontend.
@@ -219,6 +220,7 @@ app.get("/api/db-test", async (req, res) => {
 app.use("/api/auth", authRoutes);
 
 // Register protected administrator endpoints.
+require("./routes/institutionRoutes").mountPartnerships(app,partnerships);
 app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.post("/api/meetings/email-invitation/stop", require("./routes/meetingEmailStopRoute").createMeetingEmailStopHandler({service:meetingNotificationService}));
@@ -423,6 +425,7 @@ async function shutdown(signal, exitCode = 0) {
       campusClassroomWorker.stop(),
       meetingRoomWorker.stop(),
       meetingNotificationWorker.stop(),
+      partnerships.stop(),
       communityVideoCleanupWorker?.stop(),
       courseMediaWorker.stop(),
       serverClosed,
@@ -504,6 +507,8 @@ function startWorkers() {
   campusClassroomWorker.start();
   meetingRoomWorker.start();
   meetingNotificationWorker.start();
+  partnerships.start();
+  console.log("Institution partnership worker started.");
   if(process.env.COURSES_ENABLED==="true"){courseMediaWorker.start();console.log("Course media worker started.");}
   if(meetingNotificationsEnabled())console.log("Meeting notification worker started.");
 

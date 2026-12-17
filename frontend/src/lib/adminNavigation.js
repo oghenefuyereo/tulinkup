@@ -11,6 +11,7 @@ export const adminNavigation = [
     href: "/dashboard/admin/administrators",
     permission: "super_admin",
   },
+  { id: "partnerships", label: "Institution partnerships", href: "/dashboard/admin/partnerships", permission: "super_admin" },
   {
     id: "security",
     label: "Account security",

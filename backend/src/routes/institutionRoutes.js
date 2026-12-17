@@ -1,0 +1,21 @@
+"use strict";
+function mountPartnerships(app,service){
+ const {protect}=require("../middleware/authMiddleware");
+ const {requireAdmin,requireSuperAdmin}=require("../middleware/adminMiddleware");
+ const handler=name=>async(req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  try{
+   if(!req.is("application/json")||!req.body||Buffer.byteLength(JSON.stringify(req.body))>16000)return res.status(400).json({success:false});
+   const result=await service[name](req.body,req.user);
+   return res.json({success:true,...result});
+  }catch(e){
+   const status=new Map([["22023",400],["42501",403],["P0404",404],["P0409",409],["P0429",429]]).get(e.code)||503;
+   if(status===503)console.error("Institution request unavailable",name);
+   return res.status(status).json({success:false});
+  }
+ };
+ app.post("/api/institutions/apply",handler("apply"));
+ app.post("/api/institutions/verify",handler("verify"));
+ app.post("/api/admin/partnerships",protect,requireAdmin,requireSuperAdmin,handler("review"));
+}
+module.exports={mountPartnerships};

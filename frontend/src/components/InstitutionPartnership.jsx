@@ -1,17 +1,8 @@
+import Link from "next/link";
 import { Icon } from "./Icons";
 
-// Informational preview of future institutional partnerships.
 export function InstitutionPartnership({ compact = false }) {
-  if (compact) {
-    return (
-      <div>
-        <span>Partner with TuLinkUp</span>
-        <span className="mt-1 block text-xs text-blue-100/60">
-          Coming soon
-        </span>
-      </div>
-    );
-  }
+  if (compact) return <Link href="/institutions/partner">Partner with TuLinkUp</Link>;
 
   return (
     <section
@@ -27,16 +18,12 @@ export function InstitutionPartnership({ compact = false }) {
       </h2>
 
       <p className="mt-2 text-sm leading-6 text-[#68758c]">
-        Bring TuLinkUp to your learning community.
+        Explore peer tutoring, courses and live classrooms for your learning community.
       </p>
 
-      <p className="mt-3 text-sm font-bold text-[#26469b]">
-        Partner with TuLinkUp
-      </p>
-
-      <p className="mt-1 text-xs text-[#68758c]">
-        Coming soon
-      </p>
+      <Link href="/institutions/partner" className="btn-secondary mt-4 inline-flex">
+        Partner with TuLinkUp →
+      </Link>
     </section>
   );
 }

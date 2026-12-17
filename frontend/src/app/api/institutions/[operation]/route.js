@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { isSameOriginAuthRequest, isJsonAuthRequest } from "@/lib/authMutationSecurity";
+import { isTrustedAdminOrigin } from "@/lib/adminMutationSecurity";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function reply(data, status = 200) {
+  return NextResponse.json(data, { status, headers: {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    ...(status === 429 ? {"Retry-After":"60"} : {})
+  }});
+}
+function fail(status, message) { return reply({success:false,message},status); }
+
+async function boundedJson(body, limit, signal) {
+  if (!body) throw new Error("Missing body");
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8",{fatal:true});
+  let size = 0, content = "";
+  const abort = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener("abort",abort,{once:true});
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const {done,value} = await reader.read();
+      signal.throwIfAborted();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) throw new Error("Response limit exceeded");
+      content += decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(content + decoder.decode());
+  } finally {
+    signal.removeEventListener("abort",abort);
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+export async function POST(request,{params}){
+  const {operation}=await params;
+  if(!["apply","verify","review"].includes(operation))return fail(404,"Unavailable");
+  const admin=operation==="review";
+  if(!isJsonAuthRequest(request)||!(admin?isTrustedAdminOrigin(request):isSameOriginAuthRequest(request)))return fail(403,"Request unavailable");
+  const headers={"Content-Type":"application/json"};
+  if(admin){
+    const token=(await cookies()).get("tulinkup_token")?.value;
+    if(!token)return fail(401,"Sign in again");
+    headers.Authorization="Bearer "+token;
+  }
+  const signal=AbortSignal.timeout(25000);
+  let body;
+  try{body=await boundedJson(request.body,16000,signal);}catch{return fail(400,"Invalid form");}
+  try{
+    const path=admin?"/api/admin/partnerships":"/api/institutions/"+operation;
+    const res=await fetch(new URL(path,process.env.API_URL||"http://localhost:5001"),{
+      method:"POST",headers,body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
+    if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Request unavailable");
+    const data=await boundedJson(res.body,300000,signal);
+    if(data?.success!==true)return fail(503,"Unavailable");
+    return reply(data);
+  }catch{return fail(503,"Unavailable");}
+}
