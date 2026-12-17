@@ -13,7 +13,8 @@ export function courseProxyTarget(method,rawSegments,query) {
     n===5&&method==="GET"&&b==="study"&&UUID.test(c)&&d==="media"&&UUID.test(e));
   const work=hasCourse&&method==="POST"&&b==="work"&&
     (n===2||n===5&&UUID.test(c)&&UUID.test(d)&&e==="pdf");
-  const allowed=work||workspace||catalog||learning||
+  const progress=method==="POST"&&(n===1&&a==="certificates"||hasCourse&&n===2&&["complete","progress"].includes(b));
+  const allowed=progress||work||workspace||catalog||learning||
     hasCourse&&n===1&&method==="PATCH"||
     hasCourse&&n===2&&method==="PATCH"&&b==="status"||
     builder||hasCourse&&n===2&&method==="POST"&&b==="content"||

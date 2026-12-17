@@ -232,6 +232,7 @@ app.use("/api/meetings", createMeetingRoutes({
 const courseContentService=require("./services/courseContentService").createCourseContentService({
   database:pool, storage:require("./config/supabase").storage, scope:new URL(FRONTEND_URL).origin
 });
+app.get("/api/verify-course/:id", require("./routes/courseVerification").verification(courseContentService));
 const courseMediaWorker=require("./workers/courseMediaWorker").createCourseMediaWorker({service:courseContentService});
 // Course authoring uses the existing verified tutor account.
 app.use("/api/courses", require("./routes/courseRoutes").createCourseRoutes({

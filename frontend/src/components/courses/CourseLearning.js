@@ -4,6 +4,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useAuth} from "@/context/AuthContext";
 import {courseRequest,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/coursesClient";
+import {ProgressBar,ProgressPanel,CompleteLesson} from "./CourseProgress";
 import CourseWork from "./CourseWork";
 import {LessonActivities} from "./CourseActivities";
 import CourseVideoPreview from "./CourseVideoPreview";
@@ -66,6 +67,7 @@ export function Catalog({view}){
         const base="/courses/"+course.courseId;
         return <article className="space-y-3 rounded-xl border border-[#dbe2ee] p-4" key={course.courseId}>
           <Summary course={course}/>
+          <ProgressBar value={course.progress}/>
           <p className={muted+" line-clamp-3 break-words"}>{course.description}</p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm font-semibold text-[#16664b]">{course.isOwner?course.enrolmentCount+" enrolled":course.enrolled?"Enrolled":"Free"}</span>
@@ -80,13 +82,13 @@ export function Catalog({view}){
     </>}
   </section>;
 }
-function Outline({modules,current,select}){
+function Outline({modules,current,select,completed=[]}){
   return <section className={panel+" space-y-4"}>
     <h2 className="text-lg font-extrabold text-[#173472]">Course outline</h2>
     {modules.map((mod,i)=><div key={i} className="space-y-1">
       <h3 className="break-words font-bold text-[#173472]">{i+1}. {mod.title}</h3>
       <ol>{mod.lessons.map(item=><li key={item.lessonId} className={muted+" break-words"}>
-        {select?<button aria-current={item.lessonId===current?"step":undefined} className={"w-full rounded-lg px-3 py-2 text-left "+(item.lessonId===current?"bg-[#edf1fa] font-bold text-[#173472]":"hover:bg-slate-50")} onClick={()=>select(item.lessonId)}>{item.title}</button>:item.title}
+        {select?<button aria-current={item.lessonId===current?"step":undefined} className={"w-full rounded-lg px-3 py-2 text-left "+(item.lessonId===current?"bg-[#edf1fa] font-bold text-[#173472]":"hover:bg-slate-50")} onClick={()=>select(item.lessonId)}>{completed.includes(item.lessonId)?"✓ ":""}{item.title}</button>:item.title}
       </li>)}</ol>
     </div>)}
   </section>;
@@ -119,6 +121,7 @@ function Overview({base}){
       </div>
       {message&&<Feedback error={message}/>}
     </header>
+    {c.isOwner?<ProgressPanel base={base}/>:<ProgressBar value={c.progress}/>}
     {(c.isOwner||c.enrolled)&&<CourseWork key={base} base={base} owner={c.isOwner}/>}
     <Outline modules={data.modules}/>
   </>;
@@ -137,12 +140,13 @@ function Download({path,title}){
 }
 function Study({base}){
   const [id,setId]=useState(null);
+  const [progress,setProgress]=useState(null);
   const {data,error,retry}=useCourse(base+"/study",JSON.stringify(id?{lessonId:id}:{}));
   if(!data)return <Feedback error={error} retry={retry}/>;
   const {course,modules,lesson}=data;
   const items=modules.flatMap(m=>m.lessons);
   const index=items.findIndex(l=>l.lessonId===lesson.lessonId);
-  function select(next){if(next!==lesson.lessonId){setId(next);window.scrollTo(0,0);}}
+  function select(next){if(next!==lesson.lessonId){setProgress(null);setId(next);window.scrollTo(0,0);}}
   const mediaPath=m=>base+"/study/"+lesson.lessonId+"/media/"+m.mediaId;
   return <>
     <article className={panel+" space-y-4"} key={lesson.lessonId}>
@@ -154,12 +158,13 @@ function Study({base}){
       {lesson.media.filter(m=>m.kind==="pdf").map(m=><Download key={m.mediaId} path={mediaPath(m)} title={m.title}/>)}
       {lesson.links.map((r,i)=><div key={i}><a className={link+" break-words"} href={r.url} target="_blank" rel="noopener noreferrer">{r.title} ↗</a></div>)}
       <LessonActivities base={base} items={lesson.activities} path={base+"/lessons/"+lesson.lessonId} preview={course.isOwner}/>
+      {!course.isOwner&&<CompleteLesson base={base} lessonId={lesson.lessonId} progress={progress??course.progress} changed={setProgress}/>}
       <div className="flex flex-wrap justify-between gap-2 border-t border-[#dbe2ee] pt-4">
         <button className="btn-secondary" disabled={index<=0} onClick={()=>select(items[index-1].lessonId)}>Previous lesson</button>
         {index+1<items.length?<button className="btn-primary" onClick={()=>select(items[index+1].lessonId)}>Next lesson</button>:<Link className="btn-primary" href={course.isOwner?"/courses"+base:"/courses/learning"}>{course.isOwner?"Course overview":"My learning"}</Link>}
       </div>
     </article>
-    <Outline modules={modules} current={lesson.lessonId} select={select}/>
+    <Outline modules={modules} current={lesson.lessonId} select={select} completed={(progress??course.progress)?.completed}/>
   </>;
 }
 export default function CourseLearning({view,courseId}){
@@ -172,6 +177,6 @@ export default function CourseLearning({view,courseId}){
   const base="/"+courseId;
   return <div className="space-y-4" key={String(user.id??user.userId)+":"+view+":"+courseId}>
     <nav className="flex gap-4"><Link href="/courses" className={link}>← Courses</Link>{view!=="learning"&&<Link href="/courses/learning" className={link}>My learning</Link>}</nav>
-    {view==="learning"?<><h1 className={heading}>My learning</h1><Catalog view="learning"/></>:view==="overview"?<Overview base={base}/>:<Study base={base}/>}
+    {view==="learning"?<><h1 className={heading}>My learning</h1><ProgressPanel/><Catalog view="learning"/></>:view==="overview"?<Overview base={base}/>:<Study base={base}/>}
   </div>;
 }

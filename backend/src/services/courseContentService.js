@@ -6,6 +6,10 @@ const PDF_MAX=3*1024*1024,VIDEO_MAX=500*1024*1024,BUCKET="course-materials";
 const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const RPC=Object.freeze({
+  complete:"SELECT public.course_complete_lesson($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
+  roster:"SELECT public.course_progress_roster($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
+  awards:"SELECT public.course_awards($1::bigint,$2::text,$3::integer,$4::uuid,$5::boolean) AS result",
+  verify:"SELECT public.course_verify_certificate($1::uuid,$2::text) AS result",
   work:"SELECT public.course_work($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::text,$8::text,$9::integer) AS result",
   activity:"SELECT public.course_activity_save($1::bigint,$2::uuid,$3::uuid,$4::integer,$5::text,$6::uuid,$7::jsonb) AS result",
   submitQuiz:"SELECT public.course_quiz_submit($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::jsonb,$7::text) AS result",
@@ -109,6 +113,26 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
   }
   return {
     ...require("./courseWork").courseWork(run,storage,scope),
+    complete(u,c,b){
+      object(b,["lessonId"]);
+      return run("complete",[actor(u),uuid(c),uuid(b.lessonId),scope]);
+    },
+    roster(u,c,b){
+      object(b,["offset"]);
+      if(revision(b.offset,0)>100000)invalid();
+      return run("roster",[actor(u,true),uuid(c),scope,b.offset]);
+    },
+    awards(u,b){
+      object(b,["offset"],["certificateId","shared"]);
+      if(revision(b.offset,0)>100000)invalid();
+      const update=Object.hasOwn(b,"certificateId");
+      if(update?typeof b.shared!=="boolean":Object.hasOwn(b,"shared"))invalid();
+      return run("awards",[actor(u),scope,b.offset,update?uuid(b.certificateId):null,update?b.shared:null]);
+    },
+    async verify(id){
+      const {name,title,issuedAt}=await run("verify",[uuid(id),scope]);
+      return {id:uuid(id),name,title,issuedAt};
+    },
     activity(u,c,l,b){
       return run("activity",[...owner(u,c,l),...activityInput(b)]);
     },
