@@ -34,7 +34,7 @@ export function CompleteLesson({base,lessonId,progress,changed}){
     {done?<p className="font-bold text-emerald-800" role="status">{progress.percent===100?"Course complete!":"✓ Lesson complete"}</p>:<>
       <p className={muted}>Finish the lesson, pass its quizzes and get a final grade on each assignment or project.</p>
       <button className="btn-primary" disabled={busy} onClick={complete}>{busy?"Checking…":pending.length?"Check again and complete":"Mark lesson complete"}</button>
-      {pending.length>0&&<ul role="status" className="list-inside list-disc text-sm">{pending.map(item=><li key={item.kind}>{item.kind==="quiz"?"Pass the quiz":"A final grade is needed for"} “{item.title}”</li>)}</ul>}
+      {pending.length>0&&<ul role="status" className="list-inside list-disc text-sm">{pending.map(item=><li key={item.kind}>{item.kind==="live"?item.title:(item.kind==="quiz"?"Pass the quiz · ":"A final grade is needed for · ")+item.title}</li>)}</ul>}
     </>}
     {progress?.percent===100&&progress.awarded&&<Link href="/courses/learning#certificates" className="btn-primary">View my certificates</Link>}
     {error&&<p role="alert">{error}</p>}

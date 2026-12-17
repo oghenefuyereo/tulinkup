@@ -28,7 +28,7 @@ function requireVideo(enabled) {
 }
 
 function createMeetingRoomService({ database, transact, livekit = null,
-  namespace = meetingRoomNamespace(), enabled = meetingVideoEnabled }) {
+  courseScope=null, namespace = meetingRoomNamespace(), enabled = meetingVideoEnabled }) {
   const provider = () => livekit || require("../config/livekit");
   const lockRoom = (client,id) => client.query(
     "SELECT pg_advisory_xact_lock(hashtextextended('meeting-room:' || $1::text,0))",[id]);
@@ -90,10 +90,26 @@ function createMeetingRoomService({ database, transact, livekit = null,
       }
     }
   }
+  async function setCourseScope(client){
+    if(courseScope)await client.query("SELECT set_config('tulinkup.course_scope',$1,true)",[courseScope]);
+  }
+  async function attendance(client,id,ids){
+    if(!courseScope||!ids.length)return;
+    // A transient attendance failure must not eject an authorized participant.
+    await client.query("SAVEPOINT course_attendance");
+    try {
+      await client.query("SELECT public.course_record_attendance($1::uuid,$2::bigint[],$3::text)",[id,ids,courseScope]);
+    } catch {
+      await client.query("ROLLBACK TO SAVEPOINT course_attendance");
+      console.warn("Attendance write failed. The next active room check will retry.");
+    }
+    await client.query("RELEASE SAVEPOINT course_attendance");
+  }
   async function reconcile(idValue) {
     const id=uuid(idValue),name=roomName(id,namespace);
     return transact(async client=>{
       await lockRoom(client,id);
+      await setCourseScope(client);
       const read=async finish=>{
         const {rows}=await client.query(
           "SELECT public.meeting_room_reconcile($1::uuid,$2::boolean,$3::boolean) AS result",
@@ -110,6 +126,7 @@ function createMeetingRoomService({ database, transact, livekit = null,
       if (rooms.some(r=>r.name===name)) {
         const participants=await service.listParticipants(name);
         const allowed=new Set(state.allowedIds);
+        if(!state.shouldClose)await attendance(client,id,participants.filter(p=>allowed.has(p.identity)&&Number(p.state)===2).map(p=>p.identity));
         for (const p of participants) {
           if (typeof p.identity==="string" && (state.shouldClose || !allowed.has(p.identity))) {
             if (state.shouldClose) {
@@ -153,11 +170,13 @@ function createMeetingRoomService({ database, transact, livekit = null,
     try {
       await transact(async client=>{
         await lockRoom(client,id);
+        await setCourseScope(client);
         let allowed=false;
         if(enabled() && validId(identity)) {
           allowed=await authorized(client,identity,id);
         }
         if(!allowed) await remove(provider().roomService,name,identity);
+        else await attendance(client,id,[identity]);
       },{notify:false});
     } catch {
       // Authorization cannot be confirmed. Prefer ejecting a legitimate

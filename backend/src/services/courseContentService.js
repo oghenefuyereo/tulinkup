@@ -5,7 +5,9 @@ const {createMuxVideoService}=require("./muxVideoService");
 const PDF_MAX=3*1024*1024,VIDEO_MAX=500*1024*1024,BUCKET="course-materials";
 const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
+const {sessionArgs,liveStatement}=require("./courseLive");
 const RPC=Object.freeze({
+  session:"SELECT public.course_schedule_session($1::bigint,$2::uuid,$3::text,$4::integer,$5::uuid,$6::timestamptz,$7::integer) AS result",
   complete:"SELECT public.course_complete_lesson($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
   roster:"SELECT public.course_progress_roster($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
   awards:"SELECT public.course_awards($1::bigint,$2::text,$3::integer,$4::uuid,$5::boolean) AS result",
@@ -71,11 +73,13 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
   const provider=()=>mux??(mux=muxFactory());
   async function run(name,values){
     try{
-      const result=await database.query({text:RPC[name],values,query_timeout:10000});
+      const result=await database.query({text:liveStatement(name,RPC[name]),values,query_timeout:10000});
       if(result.rowCount!==1||!result.rows[0]?.result||typeof result.rows[0].result!=="object"||Array.isArray(result.rows[0].result))
         throw new CourseError(503,"Course content unavailable.");
       return result.rows[0].result;
     }catch(error){
+      const liveErrors={P0410:[409,"Session time conflict."],P0411:[410,"Enrolment closed."],P0412:[412,"End the active session first."],P0413:[422,"Check live course requirements."],P0414:[503,"Meeting services unavailable."]};
+      if(Object.hasOwn(liveErrors,error?.code))throw new CourseError(...liveErrors[error.code]);
       if(error?.code==="P0422")throw new CourseError(422,"Complete the course before publishing.");
       if(error?.code==="22P02")throw new CourseError(400,"Check the course information.");
       if(error?.code==="23505")throw new CourseError(409,"Course content already exists. Refresh before retrying.");
@@ -113,6 +117,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
   }
   return {
     ...require("./courseWork").courseWork(run,storage,scope),
+    session(u,c,b){return run("session",sessionArgs(u,c,scope,b));},
     complete(u,c,b){
       object(b,["lessonId"]);
       return run("complete",[actor(u),uuid(c),uuid(b.lessonId),scope]);

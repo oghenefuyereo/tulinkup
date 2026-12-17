@@ -59,6 +59,7 @@ function Detail({id}){
   const [error,setError]=useState("");
   const [editing,setEditing]=useState(false);
   const [rescheduling,setRescheduling]=useState(false);
+  const course=m?.courseId;
   const appointment=m?.meetingType==="appointment";
   const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer);},[]);
@@ -79,28 +80,29 @@ function Detail({id}){
     {m&&<>
       <section className={panelClass+" space-y-4"}>
         <dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className={muted}>Starts</dt><dd className="font-semibold">{meetingDate(m.startsAt)}</dd></div><div><dt className={muted}>Ends</dt><dd className="font-semibold">{meetingDate(m.endsAt)}</dd></div><div><dt className={muted}>Type</dt><dd className="font-semibold">{appointment?"Appointment":m.meetingMode==="group"?"Group meeting":"One-on-one"}</dd></div><div><dt className={muted}>People</dt><dd className="font-semibold">Up to {m.maxParticipants}</dd></div></dl>
+        {course&&<Link className="btn-secondary" href={"/courses/"+course}>View course and schedule</Link>}
         {m.description&&<p className="whitespace-pre-wrap break-words text-sm">{m.description}</p>}
         {editing?<EditInfo meeting={m} busy={busy} onClose={()=>setEditing(false)} onSave={async body=>{if(await action("","PATCH",body))setEditing(false);}}/>:null}
         {participant==="invited"&&(scheduled||m.status==="live")&&<div className="rounded-xl border border-[#e3e7ef] p-3 space-y-3"><p className="font-semibold text-[#173472]">You have been invited to this meeting.</p><div className="flex gap-2"><button disabled={busy} className="btn-primary" onClick={()=>action("/respond","POST",{action:"accept"})}>Accept</button><button disabled={busy} className="btn-secondary" onClick={()=>action("/respond","POST",{action:"decline"},true)}>Decline</button></div></div>}
         <div className="flex flex-wrap gap-2">
           {(scheduled||m.status==="live")&&(m.isHost||participant==="accepted")&&<Link className="btn-primary" href={"/meetings/"+id+"/room"}>{m.status==="live"?"Join meeting":"Open meeting room"}</Link>}
-          {scheduled&&m.isHost&&!appointment&&!editing&&<button className="btn-secondary" disabled={busy} onClick={()=>setEditing(true)}>Edit details</button>}
+          {scheduled&&m.isHost&&!course&&!appointment&&!editing&&<button className="btn-secondary" disabled={busy} onClick={()=>setEditing(true)}>Edit details</button>}
           {future&&appointment&&<button className="btn-secondary" disabled={busy} onClick={()=>setRescheduling(v=>!v)}>{rescheduling?"Close reschedule":"Reschedule"}</button>}
-          {scheduled&&(m.isHost||appointment)&&<button className="btn-secondary text-red-700" disabled={busy} onClick={cancel}>Cancel {appointment?"appointment":"meeting"}</button>}
-          {!m.isHost&&!appointment&&participant==="accepted"&&(scheduled||m.status==="live")&&<button className="btn-secondary" disabled={busy} onClick={()=>{if(window.confirm("Leave this meeting?"))void action("/respond","POST",{action:"leave"},true);}}>Leave meeting</button>}
+          {!course&&scheduled&&(m.isHost||appointment)&&<button className="btn-secondary text-red-700" disabled={busy} onClick={cancel}>Cancel {appointment?"appointment":"meeting"}</button>}
+          {!m.isHost&&!course&&!appointment&&participant==="accepted"&&(scheduled||m.status==="live")&&<button className="btn-secondary" disabled={busy} onClick={()=>{if(window.confirm("Leave this meeting?"))void action("/respond","POST",{action:"leave"},true);}}>Leave meeting</button>}
         </div>
       </section>
       {rescheduling&&future&&appointment&&<section className={panelClass+" space-y-4"}><h2 className={titleClass}>Reschedule appointment</h2><SlotPicker path={path+"/reschedule-slots"} initialDuration={Math.round((Date.parse(m.endsAt)-Date.parse(m.startsAt))/60000)} action="Confirm new time" onChoose={async(startsAt,durationMinutes)=>{
         await meetingRequest(path+"/reschedule",{method:"POST",body:{startsAt,durationMinutes}});setRescheduling(false);data.refresh();roster.refresh();
       }}/></section>}
-      {MEETINGS_INVITATIONS_ENABLED&&m.isHost&&!appointment&&(scheduled||m.status==="live")&&<MeetingInvitationLinks meetingId={id}/>}
+      {MEETINGS_INVITATIONS_ENABLED&&m.isHost&&!course&&!appointment&&(scheduled||m.status==="live")&&<MeetingInvitationLinks meetingId={id}/>}
       {m.isHost&&<section className={panelClass+" space-y-4"}>
         <h2 className={titleClass}>Participants</h2>
         {roster.loading&&<Notice>Loading participants…</Notice>}
         <ErrorNotice message={roster.error}/>
         {roster.data?.participants?.length===0&&<p className={muted}>No participants invited yet.</p>}
-        {roster.data?.participants?.map(p=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e7ef] pb-3" key={p.userId}><div><Link href={"/community/"+p.userId} className="text-sm font-semibold text-[#173472]">{p.displayName}</Link><p className={muted}>{p.role}</p></div><div className="flex items-center gap-2"><Status status={p.participantStatus}/>{!appointment&&(scheduled||m.status==="live")&&["invited","accepted"].includes(p.participantStatus)&&<button className="text-sm text-red-700 font-semibold" disabled={busy} onClick={()=>{if(window.confirm("Remove this participant?"))void action("/participants/"+p.userId,"DELETE");}}>Remove</button>}</div></div>)}
-        {!appointment&&scheduled&&<InviteForm busy={busy} onInvite={userId=>action("/participants","POST",{userId})}/>}
+        {roster.data?.participants?.map(p=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e7ef] pb-3" key={p.userId}><div><Link href={"/community/"+p.userId} className="text-sm font-semibold text-[#173472]">{p.displayName}</Link><p className={muted}>{p.role}</p></div><div className="flex items-center gap-2"><Status status={p.participantStatus}/>{!course&&!appointment&&(scheduled||m.status==="live")&&["invited","accepted"].includes(p.participantStatus)&&<button className="text-sm text-red-700 font-semibold" disabled={busy} onClick={()=>{if(window.confirm("Remove this participant?"))void action("/participants/"+p.userId,"DELETE");}}>Remove</button>}</div></div>)}
+        {!course&&!appointment&&scheduled&&<InviteForm busy={busy} onInvite={userId=>action("/participants","POST",{userId})}/>}
       </section>}
     </>}
   </div>;

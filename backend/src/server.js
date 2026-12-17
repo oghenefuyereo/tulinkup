@@ -69,7 +69,7 @@ const meetingTransact = createMeetingTransactions({
   scope: new URL(FRONTEND_URL).origin,
   notificationsEnabled: meetingNotificationsEnabled,
 });
-const meetingRooms = createMeetingRoomService({ database: pool, transact: meetingTransact });
+const meetingRooms = createMeetingRoomService({ database: pool, transact: meetingTransact, courseScope:new URL(FRONTEND_URL).origin });
 const meetingRoomWorker = createMeetingRoomWorker({ roomService: meetingRooms });
 const meetingNotificationService=createMeetingNotificationService({transact:meetingTransact,frontendUrl:FRONTEND_URL});
 const meetingNotificationWorker=createMeetingNotificationWorker({service:meetingNotificationService});

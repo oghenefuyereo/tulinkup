@@ -60,6 +60,7 @@ function createCourseRoutes({service,content=null,rawPdf=null,protect,router=nul
     out.post("/:courseId/content",handle(r=>content.mutate(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/lessons/:lessonId/video",handle(r=>content.video(r.user,r.params.courseId,r.params.lessonId,r.body),201));
     out.post("/certificates",handle(r=>content.awards(r.user,r.body)));
+    out.post("/:courseId/session",handle(r=>content.session(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/complete",handle(r=>content.complete(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/progress",handle(r=>content.roster(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/work",handle(r=>content.work(r.user,r.params.courseId,r.body)));

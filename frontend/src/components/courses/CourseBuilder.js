@@ -6,6 +6,7 @@ import {useAuth} from "@/context/AuthContext";
 import {COURSES_ENABLED,COURSE_FORMATS,courseRequest,uploadCoursePdf} from "@/lib/coursesClient";
 import {uploadVideoFile} from "@/components/feed/communityVideoApi";
 import {ActivityBuilder} from "./CourseActivities";
+import {ScheduleEditor,Agenda} from "./CourseSessions";
 import CourseVideoPreview from "./CourseVideoPreview";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6";
@@ -148,7 +149,7 @@ function Builder({courseId}){
     },"Course content saved.");
   }
   function publish(){
-    if(!window.confirm("Publish this saved course for free? Verified students and tutors can enrol. Save any unfinished edits first."))return;
+    if(!window.confirm(data.course.format!=="self_paced"?"Publish for free, reserve all dates and notify enrolled learners? Save all lesson changes first.":"Publish this saved course for free? Verified students and tutors can enrol. Save any unfinished edits first."))return;
     void run(async signal=>{
       await courseRequest(base+"/publication",{method:"POST",body:{publish:true,revision:data.course.revision,contentRevision:data.revision},signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});
       router.replace("/courses/"+courseId);
@@ -160,10 +161,12 @@ function Builder({courseId}){
       <Link href="/courses" className="text-sm font-semibold text-[#26469b]">← My courses</Link>
       <h1 className="mt-3 break-words text-2xl font-extrabold text-[#173472]">{data?.course?.title??"Course builder"}</h1>
       {data&&<p className={muted}>{COURSE_FORMATS[data.course.format]?.label} · Private draft</p>}
-      {data&&(data.course.format==="self_paced"?
-        <button className="btn-primary mt-3" disabled={disabled||pending||Boolean(editor||adding)} onClick={publish}>Publish for free</button>:
-        <p className={muted}>Live and hybrid publishing will be available with course scheduling.</p>)}
+      {data&&<>
+        {data.course.format!=="self_paced"&&<p className={muted}>Schedule sessions inside lessons. Up to 24 learners can enrol before the first session starts. {data.course.format==="hybrid"?"Include at least one ready recorded video.":""}</p>}
+        <button className="btn-primary mt-3" disabled={disabled||pending||Boolean(editor||adding)} onClick={publish}>Publish for free</button>
+      </>}
     </header>
+    <Agenda items={data?.sessions} draft/>
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}
     {state?.error?<section className={panel}><Notice error>{state.error}</Notice><button className="btn-secondary mt-3" onClick={()=>{setEditingActivity(null);setSelected(null);refresh();}}>Refresh builder</button></section>:null}
@@ -199,8 +202,11 @@ function Builder({courseId}){
       {selected&&!lesson&&!state?.error&&<Notice>Loading lesson…</Notice>}
       {lesson&&<section className={panel+" space-y-5"}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-extrabold text-[#173472]">Lesson content</h2>
-          <SmallButton disabled={disabled||Boolean(lesson.activities?.length)||lesson.links.length>0||lesson.media.length>0} onClick={()=>{if(window.confirm("Delete this lesson and its notes?"))void apply("lesson_delete",{lessonId:lesson.lessonId},null);}}>Delete lesson</SmallButton></div>
+          <SmallButton disabled={disabled||data.sessions?.some(s=>s.lessonId===lesson.lessonId)||Boolean(lesson.activities?.length)||lesson.links.length>0||lesson.media.length>0} onClick={()=>{if(window.confirm("Delete this lesson and its notes?"))void apply("lesson_delete",{lessonId:lesson.lessonId},null);}}>Delete lesson</SmallButton></div>
         <LessonDetails key={JSON.stringify([lesson.lessonId,lesson.title,lesson.body])} lesson={lesson} onSave={apply} disabled={disabled}/>
+        {(data.course.format!=="self_paced"||data.sessions?.some(s=>s.lessonId===lesson.lessonId))&&
+          <ScheduleEditor key={lesson.lessonId+":"+data.revision} session={data.sessions?.find(s=>s.lessonId===lesson.lessonId)}
+            base={base} revision={data.revision} lessonId={lesson.lessonId} disabled={disabled} run={run}/>}
         <ActivityBuilder key={lesson.lessonId} lesson={lesson} revision={data.revision} path={base+"/lessons/"+lesson.lessonId}
           run={run} disabled={busy||!fresh||Boolean(editor||adding)} editing={editingActivity} setEditing={setEditingActivity}/>
         <div className="border-t border-[#e3e7ef] pt-4"><MediaPanel key={lesson.lessonId} lesson={lesson} path={base+"/lessons/"+lesson.lessonId} disabled={disabled} run={run} refresh={refresh}/></div>

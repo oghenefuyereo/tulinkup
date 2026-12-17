@@ -2,8 +2,9 @@
 import {useState,useEffect} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
+import {Agenda} from "./CourseSessions";
 import {useAuth} from "@/context/AuthContext";
-import {courseRequest,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/coursesClient";
+import {courseRequest,COURSE_FORMATS,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/coursesClient";
 import {ProgressBar,ProgressPanel,CompleteLesson} from "./CourseProgress";
 import CourseWork from "./CourseWork";
 import {LessonActivities} from "./CourseActivities";
@@ -37,7 +38,7 @@ function Summary({course}){
   return <div className="space-y-1">
     <p className="break-words text-sm font-semibold text-[#26469b]">{course.subject} · {COURSE_LEVELS[course.level]}</p>
     <h3 className="break-words text-lg font-extrabold text-[#173472]">{course.title}</h3>
-    <p className={muted+" break-words"}>By {course.tutorName} · {course.lessonCount} {course.lessonCount===1?"lesson":"lessons"} · Self-paced</p>
+    <p className={muted+" break-words"}>By {course.tutorName} · {course.lessonCount} {course.lessonCount===1?"lesson":"lessons"} · {COURSE_FORMATS[course.format]?.label}</p>
   </div>;
 }
 export function Catalog({view}){
@@ -60,7 +61,7 @@ export function Catalog({view}){
     </form>
     {!data?<Feedback error={error} retry={retry}/>:<>
       {!data.courses.length&&<div className="space-y-3 py-6 text-center">
-        <p className={muted}>{term||level||offset?"No courses match this page.":learning?"You have no available enrolments.":teaching?"Publish a self-paced course from its builder to see it here.":"No courses have been published yet."}</p>
+        <p className={muted}>{term||level||offset?"No courses match this page.":learning?"You have no available enrolments.":teaching?"Publish a course from its builder to see it here.":"No courses have been published yet."}</p>
         {(term||level||offset)?<button className={link} onClick={()=>{setQuery("");setTerm("");setLevel("");setOffset(0);}}>Clear filters</button>:learning&&<Link className="btn-primary" href="/courses">Discover courses</Link>}
       </div>}
       {data.courses.map(course=>{
@@ -101,7 +102,8 @@ function Overview({base}){
   const c=data.course;
   async function change(){
     if(busy)return;
-    if(c.isOwner&&!window.confirm("Return this course to drafts? Learners will lose access until you publish it again. Their enrolments will be preserved."))return;
+    if(!c.isOwner&&data.sessions?.length&&!window.confirm("Reserve every live session on your schedule? You will receive meeting confirmations and reminders."))return;
+    if(c.isOwner&&!window.confirm(data.sessions?.length?"Unpublishing cancels all scheduled rooms and notifies learners. Their enrolments and completed sessions are preserved. Continue?":"Return this course to drafts? Learners will lose access until you publish it again. Their enrolments will be preserved."))return;
     setBusy(true);setMessage("");
     try{
       await courseRequest(base+(c.isOwner?"/publication":"/enrol"),{method:"POST",body:c.isOwner?{publish:false,revision:c.revision,contentRevision:c.contentRevision}:{}});
@@ -110,17 +112,18 @@ function Overview({base}){
   }
   return <>
     <header className={panel+" space-y-3"}>
-      <p className={muted+" break-words"}>{c.subject} · {COURSE_LEVELS[c.level]} · Self-paced</p>
+      <p className={muted+" break-words"}>{c.subject} · {COURSE_LEVELS[c.level]} · {COURSE_FORMATS[c.format]?.label}</p>
       <h1 className={heading}>{c.title}</h1>
       <p className="break-words font-semibold text-[#26469b]">By {c.tutorName}</p>
       <p className="whitespace-pre-wrap break-words leading-7">{c.description}</p>
       <p className={muted}>{c.moduleCount} {c.moduleCount===1?"module":"modules"} · {c.lessonCount} {c.lessonCount===1?"lesson":"lessons"} · Free{c.isOwner?" · "+c.enrolmentCount+" enrolled":""}</p>
       <div className="flex flex-wrap gap-2">
         {(c.isOwner||c.enrolled)&&<Link href={"/courses"+base+"/learn"} className="btn-primary">{c.isOwner?"Preview lessons":c.lastLessonId?"Continue learning":"Start learning"}</Link>}
-        {!c.enrolled&&<button disabled={busy} onClick={change} className={c.isOwner?"btn-secondary":"btn-primary"}>{busy?"Saving…":c.isOwner?"Unpublish to edit":"Enrol for free"}</button>}
+        {!c.isOwner&&!c.enrolled&&data.enrolmentClosed?<p className={muted}>Enrolment closed. This cohort is full or has started.</p>:!c.enrolled&&<button disabled={busy} onClick={change} className={c.isOwner?"btn-secondary":"btn-primary"}>{busy?"Saving…":c.isOwner?"Unpublish to edit":"Enrol for free"}</button>}
       </div>
       {message&&<Feedback error={message}/>}
     </header>
+    <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
     {c.isOwner?<ProgressPanel base={base}/>:<ProgressBar value={c.progress}/>}
     {(c.isOwner||c.enrolled)&&<CourseWork key={base} base={base} owner={c.isOwner}/>}
     <Outline modules={data.modules}/>
@@ -153,6 +156,7 @@ function Study({base}){
       <Link href={"/courses"+base} className={link+" break-words"}>{course.title}</Link>
       <p className={muted}>Lesson {index+1} of {items.length}{course.isOwner?" · Tutor preview":""}</p>
       <h1 className={heading}>{lesson.title}</h1>
+      <Agenda items={data.sessions?.filter(s=>s.lessonId===lesson.lessonId)} owner={course.isOwner}/>
       {lesson.media.filter(m=>m.kind==="video").map(m=><CourseVideoPreview key={m.mediaId} path={mediaPath(m)}/>)}
       {lesson.body&&<p className="whitespace-pre-wrap break-words leading-7">{lesson.body}</p>}
       {lesson.media.filter(m=>m.kind==="pdf").map(m=><Download key={m.mediaId} path={mediaPath(m)} title={m.title}/>)}
