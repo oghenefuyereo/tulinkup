@@ -196,8 +196,7 @@ export default function CampusContent() {
     Array.isArray(membershipSnapshot.memberships)
   );
 
-  const canManageVolunteer =
-    campusVolunteerEnabled &&
+  const hasStudentCampus =
     membershipLoaded &&
     membershipSnapshot.memberships.some(
       membership =>
@@ -205,6 +204,7 @@ export default function CampusContent() {
         membership.institutionEnabled === true
     );
 
+  const canManageVolunteer = campusVolunteerEnabled && hasStudentCampus;
   const showTutoring = !campusMembershipEnabled || (!loading && role!=="student") || membershipLoaded;
 
   const showMembership =
@@ -318,8 +318,9 @@ export default function CampusContent() {
         </section>
       )}
 
-      {canManageVolunteer && (
+      {hasStudentCampus && (
         <CampusVolunteerDirectory
+          volunteerEnabled={campusVolunteerEnabled}
           key={accountId}
           memberships={membershipSnapshot.memberships}
         />

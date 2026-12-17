@@ -31,7 +31,7 @@ export default function SchoolPortal(){
  },[mode,busy]);
  async function run(op,body={},next=tab,start=offset){
   if(busy)return;
-  if(["remove","revoke","review","pause","unlist","hide","answer","decideSponsored","openSponsored","pauseSponsored"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
+  if(["remove","revoke","review","pause","unlist","hide","answer","decideSponsored","openSponsored","pauseSponsored","confirmTutor","removeTutor"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
   setBusy(true);setError("");setNotice("");
   try{
    if(op==="request"){
@@ -122,7 +122,7 @@ export default function SchoolPortal(){
    {tab==="sponsored"&&<section className={panel}>
     <h2 className="text-xl font-bold">Sponsored peer tutoring</h2>
     {!list.enabled?<p>Ask your TuLinkUp administrator to enable sponsored tutoring for this campus.</p>:<>
-     <p>Your institution manages hiring and payment directly. Shortlisting a student does not grant teaching access.</p>
+     <p>Your institution manages hiring and payment directly. After hiring a shortlisted student, confirm their role and provide a public tutoring page on your school domain. The tutor chooses whether to appear in the directory.</p>
      {list.accepting?<><p className="whitespace-pre-wrap break-words">{list.terms}</p>
       <button className="btn-secondary" onClick={()=>run("pauseSponsored",{intake:list.intake})}>Pause applications</button></>:
       <form key={list.intake} className="space-y-3" onSubmit={submit("openSponsored")}>
@@ -158,6 +158,19 @@ export default function SchoolPortal(){
     {tab==="sponsored"&&<>
      <p className="break-words">{row.subject} · {date(row.submitted_at)} · {row.status}</p>
      <p className="whitespace-pre-wrap break-words">{row.experience}</p>
+     {row.status==="shortlisted"&&(row.listing?<div className="space-y-2 rounded-xl bg-blue-50 p-4">
+      <p>{row.listing.visible?"Listed on Campus":"Confirmed · private"} · {row.listing.subject}</p>
+      <p className="break-all">{row.listing.url}</p>
+      <button className="btn-secondary" onClick={()=>run("removeTutor",{intake:list.intake,id:row.id,listing:row.listing.id})}>Remove tutor confirmation</button>
+     </div>:<form className="space-y-3" onSubmit={submit("confirmTutor")}>
+      <input type="hidden" name="intake" value={list.intake}/>
+      <input type="hidden" name="id" value={row.id}/>
+      <label className="block">Public subject or course code<input className={field} required name="subject" minLength={2} maxLength={100} defaultValue={row.subject}/></label>
+      <label className="block">Public school tutoring page<input className={field} required name="url" type="url" maxLength={1000} placeholder={"https://"+school.domain+"/tutoring"}/></label>
+      <p>Use the school domain or a subdomain, without query parameters, access codes or fragments.</p>
+      <label className="block"><input required type="checkbox"/> Our institution has appointed this student as a sponsored peer tutor.</label>
+      <button className="btn-primary">Confirm sponsored tutor</button>
+     </form>)}
      {row.status==="pending"&&<div className="flex flex-wrap gap-2">{["shortlisted","declined"].map(decision=><button key={decision} className="btn-secondary" onClick={()=>run("decideSponsored",{intake:list.intake,id:row.id,decision})}>{decision==="shortlisted"?"Shortlist":"Decline"}</button>)}</div>}
     </>}
     {tab==="resources"&&<>

@@ -5,7 +5,11 @@ import { Icon } from "@/components/Icons";
 import Link from "next/link";
 import CampusVolunteerBookingForm from "./CampusVolunteerBookingForm";
 
-export default function CampusVolunteerDirectory({ memberships }) {
+import SponsoredDirectory from "./SponsoredDirectory";
+
+export default function CampusVolunteerDirectory({ memberships, volunteerEnabled = true }) {
+  const [type, setType] = useState(volunteerEnabled ? "all" : "sponsored");
+  const showVolunteers = volunteerEnabled && type !== "sponsored";
   const campuses = memberships.filter(
     membership =>
       membership.affiliationType === "student" &&
@@ -35,7 +39,7 @@ export default function CampusVolunteerDirectory({ memberships }) {
     : null;
 
   useEffect(() => {
-    if (!institutionId) return;
+    if (!institutionId || !showVolunteers) return;
 
     const controller = new AbortController();
 
@@ -84,7 +88,7 @@ export default function CampusVolunteerDirectory({ memberships }) {
     void load();
 
     return () => controller.abort();
-  }, [institutionId, search, page, requestKey]);
+  }, [institutionId, search, page, requestKey, showVolunteers]);
 
   if (!campus) return null;
 
@@ -94,11 +98,12 @@ export default function CampusVolunteerDirectory({ memberships }) {
     <section className="panel space-y-5 p-5">
       <div>
         <h2 className="text-xl font-extrabold text-[#173472]">
-          Find volunteer peer tutors
+          Find campus peer tutors
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          Get free academic support from approved
-          TuLinkUp volunteers at your campus.
+          {volunteerEnabled
+            ? "Search for institution-sponsored tutors and free volunteer tutors at your campus."
+            : "Search for institution-sponsored tutors at your campus."}
         </p>
       </div>
 
@@ -123,6 +128,18 @@ export default function CampusVolunteerDirectory({ memberships }) {
         </select>
       </label>
 
+      {volunteerEnabled && (
+        <div role="group" aria-label="Tutor type" className="flex flex-wrap gap-2">
+          {[["all","All"],["sponsored","Institution-sponsored"],["volunteer","Volunteer"]].map(([id,label]) => (
+            <button key={id} type="button" aria-pressed={type===id}
+              className={type===id?"btn-primary":"btn-secondary"}
+              onClick={()=>{setType(id);setPage(1);setRefresh(value=>value+1);}}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={event => {
@@ -134,7 +151,7 @@ export default function CampusVolunteerDirectory({ memberships }) {
       >
         <input
           type="search"
-          aria-label="Search volunteer tutors"
+          aria-label="Search campus tutors"
           placeholder="Search tutors, subjects or course codes"
           maxLength={100}
           value={draftSearch}
@@ -150,6 +167,15 @@ export default function CampusVolunteerDirectory({ memberships }) {
         </button>
       </form>
 
+      {type !== "volunteer" && (
+        <SponsoredDirectory
+          key={JSON.stringify([institutionId, search, refresh])}
+          campus={institutionId} school={campus.institutionName} search={search}
+        />
+      )}
+
+      {showVolunteers && <section className="space-y-4" aria-label="Volunteer tutors">
+      <h3 className="font-bold text-[#173472]">Volunteer tutors</h3>
       {!result && (
         <p role="status" className="text-sm text-slate-600">
           Finding campus volunteers...
@@ -278,12 +304,13 @@ export default function CampusVolunteerDirectory({ memberships }) {
         </div>
       )}
 
-      <Link
+      </section>}
+      {volunteerEnabled && <Link
         href="/dashboard/student/campus-bookings"
         className="inline-block text-sm font-bold text-[#26469b]"
       >
         View my campus sessions
-      </Link>
+      </Link>}
     </section>
   );
 }

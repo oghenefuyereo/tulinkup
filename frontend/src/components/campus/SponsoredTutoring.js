@@ -34,7 +34,7 @@ function Opportunities(){
   try{
    if(body){await partnershipRequest("campus",body);saved=true;}
    const result=await load();setPage(result);
-   if(saved)setMessage(body.op==="applySponsored"?"Application sent. Return here to check your status.":"Application withdrawn.");
+   if(saved)setMessage(body.op==="visibility"?"Directory preference saved.":body.op==="applySponsored"?"Application sent. Return here to check your status.":"Application withdrawn.");
   }catch(e){setPage(null);setMessage(saved?"Changes saved. Refresh for the latest status.":failure(e));}
   finally{setBusy(false);}
  }
@@ -58,7 +58,14 @@ function Opportunities(){
   {page?.items.map(item=><article key={item.id} className="panel space-y-4 break-words p-5">
    <h3 className="text-xl font-bold text-[#173472]">{item.name}</h3>
    <p className="whitespace-pre-wrap">{item.terms}</p>
-   {item.status?<><p className="rounded-xl bg-blue-50 p-4 font-semibold">{item.subject} · <span className="capitalize">{item.status}</span></p>
+   {item.status?<><p className="rounded-xl bg-blue-50 p-4 font-semibold">{item.subject} · <span className="capitalize">{item.listing?"Confirmed":item.status}</span></p>
+    {item.listing&&<div className="space-y-3 rounded-xl border p-4">
+     <h4 className="font-bold">Campus tutor directory</h4>
+     <p>{item.listing.visible?"Listed":"Private"} · {item.listing.subject}</p>
+     <p className="break-all">{item.listing.url}</p>
+     <p>Listing shares your name, subject and school tutoring link with verified current students at this campus.</p>
+     <button className="btn-primary" onClick={()=>run({op:"visibility",listing:item.listing.id,visible:!item.listing.visible})}>{item.listing.visible?"Hide my listing":"List me as a sponsored tutor"}</button>
+    </div>}
     {["pending","shortlisted"].includes(item.status)&&<button className="btn-secondary" onClick={()=>{if(window.confirm("Withdraw your application? You cannot reapply during this intake."))void run({op:"withdrawSponsored",intake:item.id});}}>Withdraw application</button>}
    </>:item.accepting&&<form className="space-y-4" onSubmit={e=>{
     e.preventDefault();const f=new FormData(e.currentTarget);
