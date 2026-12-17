@@ -96,6 +96,7 @@ async function proxy(request, {params}) {
     if (upstream.ok && data?.success === true) return reply(data,upstream.status);
     const status = upstream.ok ? 503 : [400,401,403,404,409,410,412,422,429,503].includes(upstream.status) ? upstream.status : 503;
     // Explicit bounded messages; never pass raw provider or SQL errors.
+    if(target==="/api/courses/portfolio"&&status===409)return fail(409,"This project changed. Refresh your portfolio.");
     const messages = {
       400:"Check the course information.",401:"Please sign in again.",
       403:"You do not have access to this action.",404:"Course not found.",

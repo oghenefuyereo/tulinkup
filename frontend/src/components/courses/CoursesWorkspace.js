@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useAuth} from "@/context/AuthContext";
+import CoursePortfolio from "./CoursePortfolio";
 import {Catalog} from "./CourseLearning";
 import {Icon} from "@/components/Icons";
 import {COURSE_FORMATS,COURSE_LEVELS,courseRequest} from "@/lib/coursesClient";
@@ -113,6 +114,7 @@ function Workspace(){
     <nav aria-label="Courses" className="flex flex-wrap gap-2">
       <button className={view==="discover"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("discover")}>Discover</button>
       <Link href="/courses/learning" className="btn-secondary" target={editor?"_blank":undefined}>My learning</Link>
+      <button className={view==="portfolio"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("portfolio")}>My portfolio</button>
       {canManage&&<><button className={view==="drafts"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("drafts")}>My drafts</button>
         <button className={view==="teaching"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("teaching")}>Published</button></>}
     </nav>
@@ -121,6 +123,7 @@ function Workspace(){
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}
     {canManage&&editor&&<Editor key={editor.courseId} course={editor} onClose={()=>setEditor(null)} onSaved={saved}/>}
+    {data&&view==="portfolio"&&<CoursePortfolio/>}
     {data&&view==="discover"&&<Catalog view="discover"/>}
     {canManage&&view==="teaching"&&<Catalog view="teaching"/>}
     {canManage&&view==="drafts"&&<section className={panel+" space-y-4"}>

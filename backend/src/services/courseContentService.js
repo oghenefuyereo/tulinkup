@@ -10,6 +10,7 @@ const RPC=Object.freeze({
   session:"SELECT public.course_schedule_session($1::bigint,$2::uuid,$3::text,$4::integer,$5::uuid,$6::timestamptz,$7::integer) AS result",
   complete:"SELECT public.course_complete_lesson($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
   roster:"SELECT public.course_progress_roster($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
+  portfolio:"SELECT public.course_portfolio($1::bigint,$2::text,$3::text,$4::uuid,$5::uuid,$6::text,$7::text,$8::text,$9::text,$10::integer) AS result",
   awards:"SELECT public.course_awards($1::bigint,$2::text,$3::integer,$4::uuid,$5::boolean) AS result",
   verify:"SELECT public.course_verify_certificate($1::uuid,$2::text) AS result",
   work:"SELECT public.course_work($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::text,$8::text,$9::integer) AS result",
@@ -127,6 +128,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
       if(revision(b.offset,0)>100000)invalid();
       return run("roster",[actor(u,true),uuid(c),scope,b.offset]);
     },
+    portfolio(u,b){return run("portfolio",require("./coursePortfolio").portfolioArgs(u,scope,b));},
     awards(u,b){
       object(b,["offset"],["certificateId","shared"]);
       if(revision(b.offset,0)>100000)invalid();

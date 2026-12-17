@@ -101,6 +101,7 @@ export default function CourseWork({base,owner,activity}){
       <p className="font-bold text-[#26469b]">{states[item.state]}{item.state==="graded"?" · "+item.marks+" / "+item.points:""}</p>
       {!activity&&<details><summary className="cursor-pointer text-sm">Task and criteria</summary><p className="whitespace-pre-wrap break-words">{item.instructions}{"\n"}{item.criteria}</p></details>}
       {item.pdf?<button className={button} disabled={busy} onClick={()=>download(item.submissionId)}>Download submitted PDF</button>:<p className="whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3">{item.response}</p>}
+      {!owner&&item.state==="graded"&&["project","final_project"].includes(item.kind)&&<p className={caption}>Add this project from Courses → My portfolio → Add graded projects.</p>}
       {item.feedback&&<div className="rounded-xl bg-blue-50 p-3"><strong>Tutor feedback</strong><p className="whitespace-pre-wrap break-words">{item.feedback}</p></div>}
       {owner&&item.state==="submitted"&&<Review item={item} busy={busy} save={body=>write(()=>post(body),"Review saved.")}/>}
     </article>)}

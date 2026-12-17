@@ -5,6 +5,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import CoursePortfolio from "./courses/CoursePortfolio";
+import { COURSES_ENABLED } from "@/lib/coursesClient";
 import StudentProfileForm from "@/components/StudentProfileForm";
 import StudentProfileAvatar from "@/components/StudentProfileAvatar";
 import StudentAccountSettings from "@/components/StudentAccountSettings";
@@ -555,7 +557,7 @@ export default function StudentProfileView({
           )}
 
           {/* Student-only portfolio. */}
-          {activeTab === "Portfolio" && (
+          {activeTab === "Portfolio" && (COURSES_ENABLED ? <CoursePortfolio /> : (
 
             <div>
 
@@ -611,7 +613,7 @@ export default function StudentProfileView({
 
             </div>
 
-          )}
+          ))}
 
           {/* Future private learning history. */}
           {activeTab === "Learning history" && (
