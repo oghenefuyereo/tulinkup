@@ -35,7 +35,7 @@ const navigation = [
     label: "Courses",
     href: "/courses",
     icon: "courses",
-    comingSoon: true,
+    comingSoon: process.env.NEXT_PUBLIC_COURSES_ENABLED !== "true",
   },
   {
     label: "Campus",

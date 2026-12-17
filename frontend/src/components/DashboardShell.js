@@ -101,6 +101,8 @@ export function DashboardShell({
             "/dashboard/tutor/availability",
           ],
 
+          ...(process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? [["courses", "My courses", "/courses"]] : []),
+
           // Create and manage group live classes.
           [
             "book",

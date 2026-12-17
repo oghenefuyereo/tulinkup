@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icons";
+import CoursesWorkspace from "@/components/courses/CoursesWorkspace";
 
 
 export const metadata = {
-  title: "Courses — Coming Soon",
+  title: process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? "Courses" : "Courses — Coming Soon",
   description:
     "Discover upcoming structured learning courses on TuLinkUp.",
 };
 
 export default function CoursesPage() {
+  if (process.env.NEXT_PUBLIC_COURSES_ENABLED === "true") return <CoursesWorkspace/>;
   return (
     <>
       <main className="min-h-[75vh] bg-[#f7f9fd]">

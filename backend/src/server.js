@@ -228,6 +228,11 @@ app.use("/api/meetings", createMeetingRoutes({
   invitations: require("./services/meetingInvitationService").createMeetingInvitationService({ transact: meetingTransact, frontendUrl: FRONTEND_URL, queueNotifications: meetingNotificationsEnabled }),
   protect: require("./middleware/authMiddleware").protect,
 }));
+// Course authoring uses the existing verified tutor account.
+app.use("/api/courses", require("./routes/courseRoutes").createCourseRoutes({
+  service: require("./services/courseDraftService").createCourseDraftService({database: pool}),
+  protect: require("./middleware/authMiddleware").protect,
+}));
 app.use("/api/tutors", tutorRoutes);
 app.use("/api/tutor-verifications", tutorVerificationRoutes);
 app.use("/api/tutor-applications", tutorApplicationRoutes);
