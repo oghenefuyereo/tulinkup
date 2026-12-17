@@ -1,0 +1,209 @@
+"use strict";
+const {randomUUID}=require("node:crypto");
+const {actor,object,text,uuid,revision,choice,invalid,CourseError,mapCourseError}=require("./courseDraftService");
+const {createMuxVideoService}=require("./muxVideoService");
+const PDF_MAX=3*1024*1024,VIDEO_MAX=500*1024*1024,BUCKET="course-materials";
+const providerId=/^[A-Za-z0-9_-]{1,255}$/;
+const RPC=Object.freeze({
+  builder:"SELECT public.course_builder($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
+  mutate:"SELECT public.course_content_apply($1::bigint,$2::uuid,$3::integer,$4::text,$5::jsonb) AS result",
+  reserve:"SELECT public.course_media_reserve($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::bigint,$8::text) AS result",
+  attach:"SELECT public.course_media_attach($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text) AS result",
+  remove:"SELECT public.course_media_remove($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text) AS result",
+  access:"SELECT public.course_media_access($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text) AS result",
+  claim:"SELECT public.course_media_claim($1::text) AS result",
+  finish:"SELECT public.course_media_finish($1::text,$2::uuid,$3::uuid,$4::text,$5::text,$6::text,$7::numeric) AS result"
+});
+function safeHttps(value){
+  const raw=text(value,1,2000);
+  let u;try{u=new URL(raw);}catch{invalid();}
+  if(u.protocol!=="https:"||u.username||u.password||/\s/.test(raw)||u.href.length>2000)invalid();
+  return u.href;
+}
+function actionData(action,p){
+  const specs={
+    module_add:["moduleId","title","description"],module_edit:["moduleId","title","description"],
+    module_move:["moduleId","direction"],module_delete:["moduleId"],
+    lesson_add:["moduleId","lessonId","title","body"],lesson_edit:["lessonId","title","body"],
+    lesson_move:["lessonId","direction"],lesson_delete:["lessonId"],
+    link_add:["lessonId","linkId","title","url"],link_delete:["lessonId","linkId"]
+  };
+  if(typeof action!=="string"||!Object.hasOwn(specs,action))invalid();
+  object(p,specs[action]);
+  const result={};
+  for(const key of specs[action]){
+    const value=p[key];
+    result[key]=key.endsWith("Id")?uuid(value):key==="title"?text(value,1,150):
+      key==="description"?text(value,0,1000):key==="body"?text(value,0,10000):
+      key==="direction"?choice(value,["up","down"]):safeHttps(value);
+  }
+  return result;
+}
+function mediaPath(c,l,m){return [c,l,m].map(uuid).join("/")+".pdf";}
+function validateStoredPath(path){
+  if(typeof path!=="string"||!/^([a-f0-9-]{36}\/){2}[a-f0-9-]{36}\.pdf$/.test(path))throw new CourseError(503,"Course storage unavailable.");
+  return path;
+}
+function validProviderId(value){if(typeof value!=="string"||!providerId.test(value))throw new Error("Invalid provider resource.");return value;}
+function validUploadUrl(value){
+  const u=new URL(value);
+  if(u.protocol!=="https:"||u.username||u.password)throw new Error("Invalid provider URL.");
+  return u.href;
+}
+function createCourseContentService({database,storage,scope,muxFactory=()=>createMuxVideoService(),newId=randomUUID}){
+  // Server-controlled origin, never request input.
+  if(typeof scope!=="string"||scope.length<1||scope.length>200||new URL(scope).origin!==scope)throw new TypeError("Course media scope required.");
+  let mux;
+  const provider=()=>mux??(mux=muxFactory());
+  async function run(name,values){
+    try{
+      const result=await database.query({text:RPC[name],values,query_timeout:10000});
+      if(result.rowCount!==1||!result.rows[0]?.result||typeof result.rows[0].result!=="object"||Array.isArray(result.rows[0].result))
+        throw new CourseError(503,"Course content unavailable.");
+      return result.rows[0].result;
+    }catch(error){
+      if(error?.code==="22P02")throw new CourseError(400,"Check the course information.");
+      if(error?.code==="23505")throw new CourseError(409,"Course content already exists. Refresh before retrying.");
+      if(error?.code==="P0429")throw new CourseError(429,"Course content or daily upload limit reached.");
+      throw mapCourseError(error);
+    }
+  }
+  const owner=(u,c,l)=>[actor(u,true),uuid(c),uuid(l)];
+  async function bucket({create=false}={}){
+    // Use a separate private bucket. Never convert or reuse a public bucket.
+    let found=await storage.getBucket(BUCKET);
+    if((found.error||!found.data)&&create){
+      await storage.createBucket(BUCKET,{public:false,allowedMimeTypes:["application/pdf"],fileSizeLimit:PDF_MAX});
+      found=await storage.getBucket(BUCKET);
+    }
+    if(found.error||found.data?.public!==false)throw new CourseError(503,"Private course storage unavailable.");
+    return storage.from(BUCKET);
+  }
+  async function reserve(ids,kind,title,size){
+    const id=uuid(newId());
+    const reservation=await run("reserve",[...ids,id,kind,title,size,scope]);
+    if(reservation.mediaId!==id)throw new CourseError(503,"Media reservation unavailable.");
+    return {id,objectKey:reservation.objectKey};
+  }
+  async function remove(ids,id){return run("remove",[...ids,id,scope]);}
+  return {
+    builder(u,c,q={}){
+      object(q,[],["lessonId"]);
+      return run("builder",[actor(u,true),uuid(c),q.lessonId===undefined?null:uuid(q.lessonId),scope]);
+    },
+    mutate(u,c,b){
+      const a=actor(u,true);object(b,["revision","action","data"]);
+      return run("mutate",[a,uuid(c),revision(b.revision,1),b.action,JSON.stringify(actionData(b.action,b.data))]);
+    },
+    async video(u,c,l,b){
+      const ids=owner(u,c,l);object(b,["sizeBytes","title"]);
+      if(!Number.isSafeInteger(b.sizeBytes)||b.sizeBytes<1||b.sizeBytes>VIDEO_MAX)invalid();
+      const title=text(b.title,1,150);
+      // Authorization + persistent quota before provider use.
+      const {id}=await reserve(ids,"video",title,b.sizeBytes);
+      let uploadId;
+      try{
+        const upload=await provider().createDirectUpload(id,{course:true});
+        uploadId=validProviderId(upload.uploadId);
+        const uploadUrl=validUploadUrl(upload.uploadUrl);
+        const attached=await run("attach",[...ids,id,scope,uploadId]);
+        if(attached.state!=="uploading"||attached.mediaId!==id)throw new Error("Upload attachment unavailable.");
+        return {media:attached,uploadUrl};
+      }catch{
+        // URL was never exposed to the client. A provider upload which could
+        // not be attached is cancelled best-effort; its short unused URL expires.
+        if(uploadId)try{await provider().cancelUpload(uploadId);}catch{}
+        try{await remove(ids,id);}catch{}
+        throw new CourseError(503,"Unable to initialize video upload. Refresh before retrying.");
+      }
+    },
+    async pdf(u,c,l,body,encodedTitle){
+      const ids=owner(u,c,l);
+      let title;try{title=text(decodeURIComponent(encodedTitle??""),1,150);}catch{invalid();}
+      if(!Buffer.isBuffer(body)||body.length<5||body.length>PDF_MAX||body.subarray(0,5).toString("ascii")!=="%PDF-")invalid();
+      const reservation=await reserve(ids,"pdf",title,body.length);
+      const {id,objectKey}=reservation;
+      if(objectKey!==mediaPath(ids[1],ids[2],id))throw new CourseError(503,"Course storage unavailable.");
+      try{
+        const files=await bucket({create:true});
+        const result=await files.upload(objectKey,body,{contentType:"application/pdf",upsert:false,cacheControl:"0"});
+        if(result.error)throw new Error("Upload failed.");
+        const attached=await run("attach",[...ids,id,scope,null]);
+        if(attached.state!=="ready"||attached.mediaId!==id)throw new Error("Storage attachment unavailable.");
+        return {media:attached};
+      }catch{
+        try{await remove(ids,id);}catch{}
+        throw new CourseError(503,"Unable to save PDF. Refresh before retrying.");
+      }
+    },
+    remove(u,c,l,m,b){object(b??{},[]);return remove(owner(u,c,l),uuid(m));},
+    async access(u,c,l,m){
+      const ids=owner(u,c,l),id=uuid(m);
+      const access=await run("access",[...ids,id,scope]);
+      if(access.kind==="video"){
+        return {kind:"video",...provider().createPlaybackAccess(validProviderId(access.playbackId))};
+      }
+      if(access.kind!=="pdf"||access.objectKey!==mediaPath(ids[1],ids[2],id))throw new CourseError(503,"Course file unavailable.");
+      const files=await bucket();
+      const result=await files.createSignedUrl(access.objectKey,120,{download:true});
+      if(result.error||typeof result.data?.signedUrl!=="string")throw new CourseError(503,"Course file unavailable.");
+      return {kind:"pdf",downloadUrl:validUploadUrl(result.data.signedUrl)};
+    },
+    claim(){return run("claim",[scope]);},
+    finish(job,outcome,{asset=null,playback=null,duration=null}={}){
+      return run("finish",[scope,uuid(job.mediaId),uuid(job.lease),outcome,asset,playback,duration]);
+    },
+    async process(job){
+      uuid(job.mediaId);uuid(job.lease);
+      if(job.state==="cleanup"){
+        if(job.kind==="pdf"){
+          // Missing bucket/object is harmless only when the bucket is known
+          // not to exist. Other errors retain the cleanup job for retry.
+          const found=await storage.getBucket(BUCKET);
+          if(found.error){
+            const code=String(found.error.statusCode??found.error.status??"");
+            if(code==="404")return {outcome:"cleaned"};
+            throw new Error("Storage lookup failed.");
+          }
+          if(found.data?.public!==false)throw new Error("Unsafe course bucket.");
+          const result=await storage.from(BUCKET).remove([validateStoredPath(job.objectKey)]);
+          if(result.error)throw new Error("Cleanup failed.");
+        }else if(job.kind==="video"){
+          const p=provider();
+          if(job.assetId){await p.deleteAsset(validProviderId(job.assetId));}
+          else if(job.uploadId){
+            const id=validProviderId(job.uploadId);
+            const settled=new Set(["cancelled","timed_out","errored"]);
+            async function settledOrDelete(upload){
+              if(!upload)return true;
+              if(upload.asset_id){await p.deleteAsset(validProviderId(upload.asset_id));return true;}
+              return settled.has(upload.status);
+            }
+            if(!await settledOrDelete(await p.getUpload(id))){
+              try{await p.cancelUpload(id);}catch{}
+              if(!await settledOrDelete(await p.getUpload(id)))throw new Error("Provider cleanup pending.");
+            }
+          }
+        }else throw new Error("Invalid course media kind.");
+        return {outcome:"cleaned"};
+      }
+      if(job.state!=="uploading"||job.kind!=="video")throw new Error("Invalid course media job.");
+      const p=provider(),upload=await p.getUpload(validProviderId(job.uploadId));
+      if(!upload||["errored","cancelled","timed_out"].includes(upload.status))return {outcome:"fail"};
+      if(!upload.asset_id)return {outcome:"wait"};
+      const assetId=validProviderId(upload.asset_id);
+      const asset=await p.getAsset(assetId);
+      if(!asset||asset.status==="errored")return {outcome:"fail"};
+      if(asset.status!=="ready")return {outcome:"wait"};
+      // The upload-to-asset association is from the provider, never from the
+      // browser. Check the separate course reference and signed-only policy.
+      const playback=asset.playback_ids;
+      if(asset.id!==assetId||asset.passthrough!=="course:"+job.mediaId||
+        !Array.isArray(playback)||!playback.length||!playback.every(x=>x?.policy==="signed"&&typeof x.id==="string"&&providerId.test(x.id))||
+        typeof asset.duration!=="number"||!Number.isFinite(asset.duration)||asset.duration<=0||asset.duration>7200||
+        !Array.isArray(asset.tracks)||!asset.tracks.some(track=>track?.type==="video"))return {outcome:"fail"};
+      return {outcome:"ready",asset:assetId,playback:playback[0].id,duration:Math.max(.001,Math.round(asset.duration*1000)/1000)};
+    }
+  };
+}
+module.exports={createCourseContentService,actionData,PDF_MAX,VIDEO_MAX};

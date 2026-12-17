@@ -39,6 +39,24 @@ async function boundedJson(body, limit, signal) {
     reader.releaseLock();
   }
 }
+async function boundedBytes(body,limit,signal) {
+  if(!body)throw new Error("Missing file");
+  const reader=body.getReader();let size=0;const chunks=[];
+  const abort=()=>{void reader.cancel().catch(()=>{});};
+  signal.addEventListener("abort",abort,{once:true});
+  try{
+    for(;;){
+      signal.throwIfAborted();
+      const {done,value}=await reader.read();
+      signal.throwIfAborted();if(done)break;
+      size+=value.byteLength;if(size>limit)throw new Error("File too large");
+      chunks.push(value);
+    }
+    const result=new Uint8Array(size);let offset=0;
+    for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.byteLength;}
+    return result;
+  }finally{signal.removeEventListener("abort",abort);void reader.cancel().catch(()=>{});reader.releaseLock();}
+}
 async function proxy(request, {params}) {
   if (process.env.NEXT_PUBLIC_COURSES_ENABLED !== "true") return fail(404,"Courses are not available.");
   const {segments} = await params;
@@ -50,17 +68,27 @@ async function proxy(request, {params}) {
   let body;
   if (request.method !== "GET") {
     if (!isSameOriginAuthRequest(request)) return fail(403,"Request origin not permitted.");
-    if (!isJsonAuthRequest(request)) return fail(400,"JSON is required.");
-    try {
-      const data = await boundedJson(request.body,16384,AbortSignal.timeout(10000));
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid body");
-      body = JSON.stringify(data);
-      headers["Content-Type"] = "application/json";
-    } catch { return fail(400,"Invalid course request."); }
+    if(target.endsWith("/pdf")){
+      const title=request.headers.get("x-course-material-title");
+      if(request.headers.get("content-type")!=="application/pdf"||!title||title.length>1800)return fail(400,"A titled PDF is required.");
+      try{
+        body=await boundedBytes(request.body,3145728,AbortSignal.timeout(15000));
+        headers["Content-Type"]="application/pdf";
+        headers["X-Course-Material-Title"]=title;
+      }catch{return fail(400,"PDF must be at most 3 MiB.");}
+    }else{
+      if (!isJsonAuthRequest(request)) return fail(400,"JSON is required.");
+      try {
+        const data = await boundedJson(request.body,65536,AbortSignal.timeout(10000));
+        if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid body");
+        body = JSON.stringify(data);
+        headers["Content-Type"] = "application/json";
+      } catch { return fail(400,"Invalid course request."); }
+    }
   }
   try {
     const base = process.env.API_URL || "http://localhost:5001";
-    const signal = AbortSignal.timeout(20000);
+    const signal = AbortSignal.timeout(target.endsWith("/pdf")?45000:25000);
     const upstream = await fetch(new URL(target,base),{
       method:request.method, headers, body, signal, cache:"no-store", redirect:"error"
     });
@@ -72,7 +100,7 @@ async function proxy(request, {params}) {
       400:"Check the course information.",401:"Please sign in again.",
       403:"You do not have access to this action.",404:"Course not found.",
       409:"This course has changed. Refresh before retrying.",
-      429:"Too many requests. Please try again shortly.",503:"Courses are temporarily unavailable. Refresh before retrying."
+      429:"Course limit reached or too many requests. Please try again later.",503:"Courses are temporarily unavailable. Refresh before retrying."
     };
     return fail(status,messages[status]);
   } catch { return fail(503,"Courses are temporarily unavailable. Refresh before retrying."); }

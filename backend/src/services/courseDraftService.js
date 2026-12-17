@@ -76,4 +76,4 @@ function createCourseDraftService({database}) {
     }
   };
 }
-module.exports={createCourseDraftService,mapCourseError,CourseError,actor};
+module.exports={createCourseDraftService,mapCourseError,CourseError,actor,object,text,uuid,revision,choice,invalid};

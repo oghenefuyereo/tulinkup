@@ -136,6 +136,7 @@ function Workspace({role}){
         </div>
         {course.description&&<p className={muted+" mt-3 line-clamp-3 break-words whitespace-pre-line"}>{course.description}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
+          {course.status==="draft"&&!editor&&!action&&<Link href={"/courses/"+course.courseId+"/builder"} className="btn-primary">Build course</Link>}
           {course.status==="draft"&&<button disabled={Boolean(editor||action)} onClick={()=>{setError("");setNotice("");setEditor(course);}} className="btn-secondary">Edit details</button>}
           <button disabled={Boolean(editor||action)} onClick={()=>changeStatus(course)} className="btn-secondary">{action===course.courseId?"Saving…":course.status==="draft"?"Archive":"Restore draft"}</button>
         </div>

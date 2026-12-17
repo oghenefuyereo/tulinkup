@@ -24,7 +24,7 @@ function createCourseRateLimiter({now=Date.now,maxActors=10000}={}) {
     }
   };
 }
-function createCourseRoutes({service,protect,router=null,enabled=()=>process.env.COURSES_ENABLED==="true",limiter=createCourseRateLimiter()}) {
+function createCourseRoutes({service,content=null,rawPdf=null,protect,router=null,enabled=()=>process.env.COURSES_ENABLED==="true",limiter=createCourseRateLimiter()}) {
   if(typeof protect!=="function")throw new TypeError("Authentication middleware required.");
   const out=router||require("express").Router();
   out.use((req,res,next)=>{
@@ -46,6 +46,20 @@ function createCourseRoutes({service,protect,router=null,enabled=()=>process.env
   out.post("/",handle(async r=>({course:await service.create(r.user,r.body)}),201));
   out.patch("/:courseId",handle(async r=>({course:await service.update(r.user,r.params.courseId,r.body)})));
   out.patch("/:courseId/status",handle(async r=>({course:await service.setStatus(r.user,r.params.courseId,r.body)})));
+  if(content){
+    if(typeof rawPdf!=="function")throw new TypeError("PDF parser required.");
+    out.get("/:courseId/builder",handle(r=>content.builder(r.user,r.params.courseId,r.query)));
+    out.post("/:courseId/content",handle(r=>content.mutate(r.user,r.params.courseId,r.body)));
+    out.post("/:courseId/lessons/:lessonId/video",handle(r=>content.video(r.user,r.params.courseId,r.params.lessonId,r.body),201));
+    out.post("/:courseId/lessons/:lessonId/pdf",
+      (req,res,next)=>{
+        if(req.headers["content-type"]!=="application/pdf")return res.status(400).json({success:false,message:"PDF required."});
+        rawPdf(req,res,error=>error?res.status(400).json({success:false,message:"PDF must be at most 3 MiB."}):next());
+      },
+      handle(r=>content.pdf(r.user,r.params.courseId,r.params.lessonId,r.body,r.headers["x-course-material-title"]),201));
+    out.post("/:courseId/lessons/:lessonId/media/:mediaId/remove",handle(r=>content.remove(r.user,r.params.courseId,r.params.lessonId,r.params.mediaId,r.body)));
+    out.get("/:courseId/lessons/:lessonId/media/:mediaId/access",handle(r=>content.access(r.user,r.params.courseId,r.params.lessonId,r.params.mediaId)));
+  }
   return out;
 }
 module.exports={createCourseRoutes,createCourseRateLimiter};

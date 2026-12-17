@@ -2,14 +2,26 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 export function courseProxyTarget(method,rawSegments,query) {
   const segments=rawSegments??[];
   if(!Array.isArray(segments)||segments.some(s=>typeof s!=="string"))return null;
-  const [a,b]=segments;
+  const [a,b,c,d,e,f]=segments;
   const n=segments.length;
-  if(!(n===0&&["GET","POST"].includes(method)||
-      n===1&&method==="PATCH"&&UUID.test(a)||
-      n===2&&method==="PATCH"&&UUID.test(a)&&b==="status"))return null;
+  const hasCourse=UUID.test(a??"");
+  const workspace=n===0&&["GET","POST"].includes(method);
+  const builder=hasCourse&&n===2&&b==="builder"&&method==="GET";
+  const allowed=workspace||
+    hasCourse&&n===1&&method==="PATCH"||
+    hasCourse&&n===2&&method==="PATCH"&&b==="status"||
+    builder||hasCourse&&n===2&&method==="POST"&&b==="content"||
+    hasCourse&&b==="lessons"&&UUID.test(c??"")&&(
+      n===4&&method==="POST"&&["video","pdf"].includes(d)||
+      n===6&&d==="media"&&UUID.test(e??"")&&(
+        f==="remove"&&method==="POST"||f==="access"&&method==="GET"
+      ));
+  if(!allowed)return null;
   const seen=new Set();
   for(const [key,value] of query.entries()){
-    if(method!=="GET"||!["status","limit","offset"].includes(key)||seen.has(key)||value.length>12)return null;
+    if(method!=="GET"||seen.has(key))return null;
+    if(builder){if(key!=="lessonId"||!UUID.test(value))return null;}
+    else if(!(workspace&&["status","limit","offset"].includes(key)&&value.length<=12))return null;
     seen.add(key);
   }
   return "/api/courses"+(n?"/"+segments.join("/"):"")+(query.size?"?"+query.toString():"");

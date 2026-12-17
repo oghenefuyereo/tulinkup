@@ -165,7 +165,7 @@ function createMuxVideoService({
     }
   }
 
-  async function createDirectUpload(videoId) {
+  async function createDirectUpload(videoId, {course=false}={}) {
     validateVideoId(videoId);
 
     const upload = await request("POST", "/uploads", {
@@ -176,7 +176,7 @@ function createMuxVideoService({
           playback_policies: ["signed"],
           video_quality: "basic",
           max_resolution_tier: "1080p",
-          passthrough: videoId
+          passthrough: course ? "course:" + videoId : videoId
         }
       }
     });

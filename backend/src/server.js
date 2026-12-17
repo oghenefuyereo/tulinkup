@@ -228,9 +228,15 @@ app.use("/api/meetings", createMeetingRoutes({
   invitations: require("./services/meetingInvitationService").createMeetingInvitationService({ transact: meetingTransact, frontendUrl: FRONTEND_URL, queueNotifications: meetingNotificationsEnabled }),
   protect: require("./middleware/authMiddleware").protect,
 }));
+// Course media has a separate owner-bound lifecycle and storage bucket.
+const courseContentService=require("./services/courseContentService").createCourseContentService({
+  database:pool, storage:require("./config/supabase").storage, scope:new URL(FRONTEND_URL).origin
+});
+const courseMediaWorker=require("./workers/courseMediaWorker").createCourseMediaWorker({service:courseContentService});
 // Course authoring uses the existing verified tutor account.
 app.use("/api/courses", require("./routes/courseRoutes").createCourseRoutes({
   service: require("./services/courseDraftService").createCourseDraftService({database: pool}),
+  content:courseContentService,rawPdf:express.raw({type:"application/pdf",limit:"3mb",inflate:false}),
   protect: require("./middleware/authMiddleware").protect,
 }));
 app.use("/api/tutors", tutorRoutes);
@@ -417,6 +423,7 @@ async function shutdown(signal, exitCode = 0) {
       meetingRoomWorker.stop(),
       meetingNotificationWorker.stop(),
       communityVideoCleanupWorker?.stop(),
+      courseMediaWorker.stop(),
       serverClosed,
     ]);
 
@@ -496,6 +503,7 @@ function startWorkers() {
   campusClassroomWorker.start();
   meetingRoomWorker.start();
   meetingNotificationWorker.start();
+  if(process.env.COURSES_ENABLED==="true"){courseMediaWorker.start();console.log("Course media worker started.");}
   if(meetingNotificationsEnabled())console.log("Meeting notification worker started.");
 
   if (communityVideoCleanupWorker) {

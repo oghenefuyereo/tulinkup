@@ -12,3 +12,11 @@ export async function courseRequest(path="",{method="GET",body,signal}={}){
   if(!res.ok||data?.success!==true)throw Object.assign(new Error(data?.message||"Courses are temporarily unavailable."),{status:res.status});
   return data;
 }
+
+export async function uploadCoursePdf(path,file,signal){
+  const res=await fetch("/api/courses"+path,{method:"POST",credentials:"same-origin",cache:"no-store",
+    signal:signal??AbortSignal.timeout(60000),headers:{"Content-Type":"application/pdf","X-Course-Material-Title":encodeURIComponent(file.name.slice(0,150))},body:file});
+  const data=await res.json();
+  if(!res.ok||data.success!==true)throw new Error(data?.message||"Unable to upload PDF.");
+  return data;
+}
