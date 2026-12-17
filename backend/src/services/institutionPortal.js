@@ -1,4 +1,5 @@
 "use strict";
+const {peerHiring}=require("./peerHiring");
 const {randomBytes,createHash}=require("node:crypto");
 const {sendEmail,escapeHtml}=require("./emailService");
 const {invitation}=require("./institutionOnboarding");
@@ -66,6 +67,7 @@ function createPortal({db,origin,mail=sendEmail}){
   catch{return false;}
  }
  async function portal(b){
+  if(typeof b?.op==="string"&&b.op.startsWith("peer"))return peerHiring(run,origin,b,null,true);
   const data=parse(b),op=b.op;
   const call=(key,payload)=>run("SELECT public.institution_portal($1,$2,$3,$4) AS value",[op,digest(key),payload]);
   if(op==="request"){
@@ -104,6 +106,7 @@ function createPortal({db,origin,mail=sendEmail}){
   return run("SELECT public.institution_feed($1,$2) AS value",[user.userId]);
  }
  async function campus(b,user){
+  if(typeof b?.op==="string"&&b.op.startsWith("peer"))return peerHiring(run,origin,b,user,false);
   if(process.env.CAMPUS_MEMBERSHIP_ENABLED!=="true")bad("P0404");
   if(user?.role!=="student"||!user.userId)bad("42501");
   const keys={directory:["campus","search","offset"],visibility:["listing","visible"],opportunities:[],applySponsored:["intake","subject","experience","consent"],withdrawSponsored:["intake"],resolve:["domain"],partners:[],hub:["campus","offset"],ask:["campus","question","consent"],withdraw:["campus","id"]};

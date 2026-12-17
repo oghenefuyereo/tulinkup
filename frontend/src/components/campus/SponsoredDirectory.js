@@ -4,6 +4,21 @@ import {useEffect, useState} from "react";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 
 export default function SponsoredDirectory({campus, school, search}) {
+  const [booking,setBooking]=useState(false);
+  const [notice,setNotice]=useState("");
+  async function book(slot){
+    if(booking||!window.confirm("Book 30 minutes on "+new Date(slot.time).toLocaleString()+"?"))return;
+    setBooking(true);
+    setNotice("");
+    try{
+      const result=await partnershipRequest("campus",{op:"peerBook",campus,slot:slot.id});
+      window.location.assign("/meetings/"+encodeURIComponent(result.meeting));
+    }catch{
+      setNotice("Could not confirm the booking. Check Meetings before retrying.");
+      setBooking(false);
+      setRetry(value=>value+1);
+    }
+  }
   const [offset, setOffset] = useState(0);
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
@@ -24,6 +39,7 @@ export default function SponsoredDirectory({campus, school, search}) {
   return (
     <section className="space-y-4" aria-label="Institution-sponsored tutors">
       <h3 className="font-bold text-[#173472]">Institution-sponsored tutors</h3>
+      {notice&&<p role="alert">{notice}</p>}
       {!page && <p role="status">Finding sponsored tutors…</p>}
       {page?.error && <div role="alert">
         <p>Could not load sponsored tutors.</p>
@@ -40,10 +56,13 @@ export default function SponsoredDirectory({campus, school, search}) {
           </div>
           <p className="text-sm text-slate-600">{school}</p>
           <p className="text-sm font-semibold text-[#26469b]">{tutor.subject}</p>
-          <a href={tutor.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-block text-sm font-bold text-[#26469b] underline">
+          {tutor.url?<><a href={tutor.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-block text-sm font-bold text-[#26469b] underline">
             View school tutoring details ↗
           </a>
-          <p className="text-xs text-slate-600">{new URL(tutor.url).hostname}</p>
+          <p className="text-xs text-slate-600">{new URL(tutor.url).hostname}</p></>:tutor.mine?<p>Manage times in Sponsored tutoring.</p>:
+          tutor.slots?.length?<div className="flex flex-wrap gap-2">
+            {tutor.slots.map(slot=><button type="button" className="btn-secondary" disabled={booking} key={slot.id} onClick={()=>book(slot)}>Book 30 min · {new Date(slot.time).toLocaleString()}</button>)}
+          </div>:<p>No available times yet.</p>}
         </article>
       ))}
       {page?.items && (offset>0 || page.more) && <div className="flex items-center justify-between">

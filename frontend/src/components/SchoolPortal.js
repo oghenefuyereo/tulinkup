@@ -1,4 +1,5 @@
 "use client";
+import PeerApplications from "./campus/PeerApplications";
 import {useEffect,useState} from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -87,7 +88,7 @@ export default function SchoolPortal(){
    <Link href="/institutions/partner" className="block font-bold underline">Request a partnership</Link>
   </fieldset>
  </section>;
- const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions",...(school.primary?{sponsored:"Sponsored tutoring"}:{})}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
+ const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions",...(school.primary?{hiring:"Course applications",sponsored:"Earlier intakes"}:{})}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
  return <section className="mx-auto max-w-6xl space-y-5 px-4 py-8 text-[#173472]">
   <header className="flex flex-wrap items-center gap-4 rounded-2xl border-b-4 bg-[#173472] p-6 text-white" style={{borderBottomColor:school.color}}>
    {school.logo&&<Image src={school.logo} width={80} height={80} unoptimized alt="" className="rounded-xl bg-white p-2"/>}
@@ -119,6 +120,7 @@ export default function SchoolPortal(){
      {!member.primary&&<div className="flex gap-2">{!member.accepted&&<button className="btn-secondary" onClick={()=>run("invite",{email:member.email})}>Resend invitation</button>}
      <button className="btn-secondary" onClick={()=>run("revoke",{id:member.id})}>Revoke access</button></div>}</article>)}
    </>}
+   {tab==="hiring"&&school.primary&&school.campus&&<PeerApplications staff/>}
    {tab==="sponsored"&&<section className={panel}>
     <h2 className="text-xl font-bold">Sponsored peer tutoring</h2>
     {!list.enabled?<p>Ask your TuLinkUp administrator to enable sponsored tutoring for this campus.</p>:<>
