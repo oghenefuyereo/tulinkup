@@ -8,7 +8,7 @@ const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 t
 const panel="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const date=s=>new Date(s).toLocaleString();
 const call=(op,data={})=>partnershipRequest("portal",{op,...data});
-const lists=["students","tutors","updates","sessions"];
+const lists=["students","tutors","updates","sessions","resources","questions"];
 function failure(e){
  return ({400:"Check the fields, including the school domain and local time.",403:"Your access has expired or changed. Sign in again.",404:"That record is no longer available.",409:"The record changed or the action is unavailable. Refresh before continuing.",429:"Please wait before sending another invitation."})[e.status]||"Could not confirm the result. Refresh before trying again.";
 }
@@ -31,7 +31,7 @@ export default function SchoolPortal(){
  },[mode,busy]);
  async function run(op,body={},next=tab,start=offset){
   if(busy)return;
-  if(["remove","revoke","review","pause"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
+  if(["remove","revoke","review","pause","unlist","hide","answer"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
   setBusy(true);setError("");setNotice("");
   try{
    if(op==="request"){
@@ -87,7 +87,7 @@ export default function SchoolPortal(){
    <Link href="/institutions/partner" className="block font-bold underline">Request a partnership</Link>
   </fieldset>
  </section>;
- const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring"}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
+ const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions"}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
  return <section className="mx-auto max-w-6xl space-y-5 px-4 py-8 text-[#173472]">
   <header className="flex flex-wrap items-center gap-4 rounded-2xl border-b-4 bg-[#173472] p-6 text-white" style={{borderBottomColor:school.color}}>
    {school.logo&&<Image src={school.logo} width={80} height={80} unoptimized alt="" className="rounded-xl bg-white p-2"/>}
@@ -119,6 +119,14 @@ export default function SchoolPortal(){
      {!member.primary&&<div className="flex gap-2">{!member.accepted&&<button className="btn-secondary" onClick={()=>run("invite",{email:member.email})}>Resend invitation</button>}
      <button className="btn-secondary" onClick={()=>run("revoke",{id:member.id})}>Revoke access</button></div>}</article>)}
    </>}
+   {tab==="resources"&&<form key={list.items[0]?.id||"empty"} className={panel} onSubmit={submit("resource")}>
+    <h2 className="text-xl font-bold">Share a school resource</h2>
+    <p>Current students can open up to 30 school links. Use trusted sites without private access codes.</p>
+    <label className="block">Resource name<input className={field} name="title" required minLength={2} maxLength={120}/></label>
+    <label className="block">HTTPS address<input className={field} name="url" type="url" placeholder="https://school.edu/library" required maxLength={1000}/></label>
+    <button className="btn-primary">Add resource</button>
+   </form>}
+   {tab==="questions"&&<p>Replies are final. Keep personal details private. Only share answers when the question and reply are safe for all campus students.</p>}
    {tab==="updates"&&<form className={panel} onSubmit={submit("publish")} key={list.items[0]?.id||"new"}>
     <h2 className="text-xl font-bold">Post to Campus</h2>
     <label className="block">Title<input name="title" required minLength={2} maxLength={120} className={field}/></label>
@@ -130,7 +138,23 @@ export default function SchoolPortal(){
    {tab==="students"&&<p>Manage delivery of school posts. This does not change membership or personal account access.</p>}
    {lists.includes(tab)&&!list.items.length&&<p>No entries on this page.</p>}
    {list.items.map(row=><article key={row.id} className={panel}>
-    <h2 className="break-words text-lg font-bold">{row.full_name||row.title||row.topic_name}</h2>
+    <h2 className="break-words text-lg font-bold">{row.full_name||row.title||row.topic_name||row.question}</h2>
+    {tab==="resources"&&<>
+     <a className="block break-all text-blue-800 underline" href={row.url} rel="noopener noreferrer nofollow" target="_blank">{row.url}</a>
+     <button className="btn-secondary" onClick={()=>run("unlist",{id:row.id})}>Remove resource</button>
+    </>}
+    {tab==="questions"&&<>
+     <p>{date(row.created_at)} · {row.shared?"Shared with campus":"Private"}</p>
+     {row.answer?<p className="whitespace-pre-wrap break-words">{row.answer}</p>:<form className="space-y-3" onSubmit={e=>{
+       e.preventDefault();const data=new FormData(e.currentTarget);
+       void run("answer",{id:row.id,answer:data.get("answer"),shared:data.has("shared")});
+     }}>
+      <label className="block">Your reply<textarea className={field} name="answer" required minLength={2} maxLength={1200}/></label>
+      {row.consent&&<label className="block"><input type="checkbox" name="shared"/> Share the question and answer with campus students</label>}
+      <button className="btn-primary">Send reply</button>
+     </form>}
+     {row.shared&&<button className="btn-secondary" onClick={()=>run("hide",{id:row.id})}>Make private</button>}
+    </>}
     {tab==="students"&&<><p>Verified {date(row.verified_at)}</p><button className="btn-secondary" onClick={()=>run("pause",{student:row.id,paused:!row.paused})}>{row.paused?"Resume school posts":"Pause school posts"}</button></>}
     {tab==="sessions"&&<p>{date(row.starts_at)} · {row.duration_minutes} minutes · {row.status}</p>}
     {tab==="tutors"&&<><p className="break-words">{row.topic_name} · {row.experience_summary}</p>

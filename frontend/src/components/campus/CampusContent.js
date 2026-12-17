@@ -1,4 +1,5 @@
 "use client";
+import PartnerSpaces from "./PartnerSpaces";
 import {CampusBulletins} from "../InstitutionCampus";
 
 import { useEffect, useState } from "react";
@@ -243,7 +244,7 @@ export default function CampusContent() {
 
   return (
     <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
-      {campusMembershipEnabled && role==="student" && showMembership && <CampusBulletins key={user.id}/>}
+      {campusMembershipEnabled && role==="student" && showMembership && <><PartnerSpaces key={accountId+":"+membershipSnapshot.memberships.map(m=>m.institutionId).join(",")}/><CampusBulletins key={user.id}/></>}
 
       {showTutoring && !showMembership && (
         <>

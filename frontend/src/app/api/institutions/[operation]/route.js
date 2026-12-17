@@ -41,11 +41,11 @@ async function boundedJson(body, limit, signal) {
 }
 export async function POST(request,{params}){
   const {operation}=await params;
-  if(!["apply","verify","review","demo","demos","setup","onboard","portal","board","link"].includes(operation))return fail(404,"Unavailable");
-  const admin=operation==="link"||operation==="setup"||operation==="review"||operation==="demos";
+  if(!["apply","verify","review","demo","demos","setup","onboard","portal","board","link","campus","directory"].includes(operation))return fail(404,"Unavailable");
+  const admin=operation==="directory"||operation==="link"||operation==="setup"||operation==="review"||operation==="demos";
   if(!isJsonAuthRequest(request)||!(admin?isTrustedAdminOrigin(request):isSameOriginAuthRequest(request)))return fail(403,"Request unavailable");
   const headers={"Content-Type":"application/json"};
-  if(admin||operation==="board"){
+  if(admin||operation==="campus"||operation==="board"){
     const token=(await cookies()).get("tulinkup_token")?.value;
     if(!token)return fail(401,"Sign in again");
     headers.Authorization="Bearer "+token;
@@ -64,7 +64,7 @@ export async function POST(request,{params}){
         if(!body.session)return fail(401,"Sign in again");
       }
     }
-    const path=operation==="link"?"/api/admin/institution-link":operation==="setup"?"/api/admin/institution-setup":operation==="demos"?"/api/admin/demos":admin?"/api/admin/partnerships":"/api/institutions/"+operation;
+    const path=operation==="directory"?"/api/admin/institution-directory":operation==="link"?"/api/admin/institution-link":operation==="setup"?"/api/admin/institution-setup":operation==="demos"?"/api/admin/demos":admin?"/api/admin/partnerships":"/api/institutions/"+operation;
     const res=await fetch(new URL(path,process.env.API_URL||"http://localhost:5001"),{
       method:"POST",headers,body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
     if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Request unavailable");

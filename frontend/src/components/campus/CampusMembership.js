@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PartnerSpaces from "./PartnerSpaces";
+import {partnershipRequest} from "@/lib/partnershipRequest";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import CampusInstitutionRequest from "./CampusInstitutionRequest";
@@ -50,6 +52,30 @@ function MembershipForm({ onMembershipsChange }) {
   const [clock, setClock] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [manual,setManual]=useState(false);
+  const [suggestion,setSuggestion]=useState(null);
+  const parts=schoolEmail.trim().toLowerCase().split("@");
+  const domain=parts.length===2&&parts[0]?parts[1]:"";
+  useEffect(()=>{
+    if(manual||challenge||busy||suggestion?.domain===domain||!/^[-a-z0-9.]+[.][a-z]{2,63}$/.test(domain))return;
+    let active=true;
+    const timer=setTimeout(async()=>{
+      try{
+        const {match}=await partnershipRequest("campus",{op:"resolve",domain});
+        if(!active)return;
+        if(!match){setSuggestion({domain,match:null});return;}
+        if(String(institution?.id)!==match.id){
+          const details=await campusRequest("institutions/"+match.id);
+          if(!active)return;
+          setInstitutions(prev=>prev.some(i=>String(i.id)===match.id)?prev:[match,...prev]);
+          setProgramId("");
+          setInstitution(details.institution);
+        }
+        setSuggestion({domain,match});
+      }catch{if(active)setSuggestion({domain,match:null});}
+    },450);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[manual,challenge,busy,domain,institution?.id,suggestion?.domain]);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -146,6 +172,7 @@ function MembershipForm({ onMembershipsChange }) {
 
   async function searchInstitutions(event) {
     event.preventDefault();
+    setManual(true);
 
     setBusy(true);
     setError("");
@@ -159,7 +186,7 @@ function MembershipForm({ onMembershipsChange }) {
       setInstitutions(result.institutions);
       setInstitution(null);
       setProgramId("");
-      setSchoolEmail("");
+      setManual(true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -170,7 +197,7 @@ function MembershipForm({ onMembershipsChange }) {
   async function selectInstitution(id) {
     setInstitution(null);
     setProgramId("");
-    setSchoolEmail("");
+    setManual(true);
     setError("");
     setNotice("");
 
@@ -277,6 +304,7 @@ function MembershipForm({ onMembershipsChange }) {
 
       setChallenge(null);
       setCode("");
+      setSuggestion(null);
       setSchoolEmail("");
       setInstitution(null);
       setProgramId("");
@@ -300,6 +328,7 @@ function MembershipForm({ onMembershipsChange }) {
 
   return (
     <div className="space-y-5">
+      {!!memberships?.length&&<PartnerSpaces compact key={memberships.map(m=>m.institutionId).join(",")}/>}
       {memberships && memberships.length > 0 && (
         <div className="space-y-3">
           <h3 className="font-bold text-[#173472]">
@@ -366,6 +395,51 @@ function MembershipForm({ onMembershipsChange }) {
 
       {!challenge ? (
         <>
+              <div className="space-y-2">
+                <label
+                  htmlFor="campus-email"
+                  className="block text-sm font-semibold"
+                >
+                  Official school email
+                </label>
+
+                <input
+                  id="campus-email" form="campus-verification"
+                  type="email"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  maxLength={254}
+                  disabled={busy}
+                  className={fieldClass}
+                  placeholder="Enter your school email"
+                  value={schoolEmail}
+                  onChange={(event) =>
+                    {
+                      const next=event.target.value;
+                      if(next.trim().toLowerCase().split("@")[1]!==domain)setSuggestion(null);
+                      setManual(false);
+                      setSchoolEmail(next);
+                    }
+                  }
+                />
+
+                <p className="text-xs leading-5 text-slate-500">
+                  Accepted domains:{" "}
+                  {institution?.emailDomains.join(", ") ||
+                    "Enter your email or search below"}
+                </p>
+
+                <p className="text-xs leading-5 text-slate-500">
+                  Your school email will not be displayed to other
+                  members or replace your TuLinkUp login email.
+                </p>
+              </div>
+
+          {!manual&&suggestion?.domain===domain&&<p role="status" className="text-sm font-semibold text-[#173472]">
+            {suggestion.match?suggestion.match.name+(suggestion.match.partner?" · Official TuLinkUp partner":""):"No automatic match. Search for your institution or request a listing."}
+          </p>}
           <form
             onSubmit={searchInstitutions}
             className="space-y-2"
@@ -437,7 +511,7 @@ function MembershipForm({ onMembershipsChange }) {
           />
 
           {institution && (
-            <form onSubmit={sendCode} className="space-y-4">
+            <form id="campus-verification" onSubmit={sendCode} className="space-y-4">
               <div className="space-y-2">
                 <label
                   htmlFor="campus-program"
@@ -487,47 +561,10 @@ function MembershipForm({ onMembershipsChange }) {
                 </select>
               </div>
 
-              <div className="space-y-2">
-                <label
-                  htmlFor="campus-email"
-                  className="block text-sm font-semibold"
-                >
-                  Official school email
-                </label>
-
-                <input
-                  id="campus-email"
-                  type="email"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  maxLength={254}
-                  disabled={busy}
-                  className={fieldClass}
-                  placeholder="Enter your school email"
-                  value={schoolEmail}
-                  onChange={(event) =>
-                    setSchoolEmail(event.target.value)
-                  }
-                />
-
-                <p className="text-xs leading-5 text-slate-500">
-                  Accepted domains:{" "}
-                  {institution.emailDomains.join(", ") ||
-                    "Verification not available yet"}
-                </p>
-
-                <p className="text-xs leading-5 text-slate-500">
-                  Your school email will not be displayed to other
-                  members or replace your TuLinkUp login email.
-                </p>
-              </div>
-
               <button
                 type="submit"
                 className={primaryClass}
-                disabled={busy || !institution.emailDomains.length}
+                disabled={busy || !institution.emailDomains.includes(domain)}
               >
                 {busy ? "Please wait..." : "Send verification code"}
               </button>

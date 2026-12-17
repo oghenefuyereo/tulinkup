@@ -11,7 +11,14 @@ const numeric=v=>{valid(v,/^[1-9]\d{0,18}$/);if(BigInt(v)>9223372036854775807n)b
 function fields(b,keys){
  if(!b||typeof b!=="object"||Object.keys(b).length!==keys.length||keys.some(k=>!Object.hasOwn(b,k)))bad();
 }
-const shape={request:["domain","email"],exchange:["token"],overview:[],logout:[],profile:["summary","color","version"],invite:["email"],revoke:["id"],
+const {normalizeSchoolEmail}=require("./campusDirectoryService");
+const {validateResourceUrl}=require("./communityPostService");
+function domain(v){
+ valid(v,/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i);
+ try{return normalizeSchoolEmail("m@"+v.toLowerCase()).domain;}catch{bad();}
+}
+const partnerOps={resources:["offset"],questions:["offset"],resource:["title","url"],unlist:["id"],answer:["id","answer","shared"],hide:["id"]};
+const shape={...partnerOps,request:["domain","email"],exchange:["token"],overview:[],logout:[],profile:["summary","color","version"],invite:["email"],revoke:["id"],
  students:["offset"],updates:["offset"],sessions:["offset"],tutors:["offset"],publish:["title","body","starts"],remove:["id"],review:["id","decision"],pause:["student","paused"]};
 function parse(b){
  const op=b?.op;if(typeof op!=="string"||!Object.hasOwn(shape,op))bad();
@@ -27,7 +34,11 @@ function parse(b){
   valid(data.color,/^#[a-fA-F0-9]{6}$/);
   if(!Number.isSafeInteger(data.version)||data.version<0||data.version>2147483646)bad();
  }
- for(const [name,min,max] of [["title",2,120],["body",2,1500],["summary",10,1200]])if(name in data){
+ if(op==="resource"){
+  try{validateResourceUrl(data.url);if(Buffer.byteLength(data.url)>1000)bad();}catch{bad();}
+ }
+ if(op==="answer"&&typeof data.shared!=="boolean")bad();
+ for(const [name,min,max] of [["answer",2,1200],["title",2,120],["body",2,1500],["summary",10,1200]])if(name in data){
   const v=data[name];if(typeof v!=="string"||v.trim().length<min||v.length>max||v.includes("\0"))bad();data[name]=v.trim();
  }
  if(op==="publish"&&data.starts!==null){
@@ -59,6 +70,7 @@ function createPortal({db,origin,mail=sendEmail}){
    const next=secret();await call(valid(b.token,/^[a-f0-9]{64}$/),{next:digest(next)});return {session:next};
   }
   if(typeof b.session!=="string"||!/^[a-f0-9]{64}$/.test(b.session))bad("42501");
+  if(Object.hasOwn(partnerOps,op))return run("SELECT public.partner_manage($1,$2,$3,$4) AS value",[op,digest(b.session),data]);
   if(op==="invite"){
    const key=secret();await call(b.session,{...data,digest:digest(key)});
    return {sent:await deliver(data.email,digest(key),invitation(origin,key,false))};
@@ -76,6 +88,30 @@ function createPortal({db,origin,mail=sendEmail}){
   fields(b,[]);if(user?.role!=="student"||!user.userId)bad("42501");
   return run("SELECT public.institution_feed($1,$2) AS value",[user.userId]);
  }
- return {portal,link,board};
+ async function campus(b,user){
+  if(process.env.CAMPUS_MEMBERSHIP_ENABLED!=="true")bad("P0404");
+  if(user?.role!=="student"||!user.userId)bad("42501");
+  const keys={resolve:["domain"],partners:[],hub:["campus","offset"],ask:["campus","question","consent"],withdraw:["campus","id"]};
+  const op=b?.op;
+  if(typeof op!=="string"||!Object.hasOwn(keys,op))bad();
+  fields(b,["op",...keys[op]]);
+  const data={...b};delete data.op;
+  if(op==="resolve")data.domain=domain(data.domain);
+  if("campus" in data)numeric(data.campus);
+  if(op==="withdraw")uuid(data.id);
+  if(op==="hub"&&(!Number.isInteger(data.offset)||data.offset<0||data.offset>100000))bad();
+  if(op==="ask"){
+   if(typeof data.consent!=="boolean"||typeof data.question!=="string"||data.question.trim().length<5||data.question.length>600||data.question.includes("\0"))bad();
+   data.question=data.question.trim();
+  }
+  return run("SELECT public.partner_student($1,$2,$3,$4) AS value",[user.userId,op,data]);
+ }
+ async function directory(b,user){
+  if(process.env.CAMPUS_MEMBERSHIP_ENABLED!=="true")bad("P0404");
+  if(user?.role!=="admin"||user.adminAccess?.tier!=="super_admin"||!user.sessionDigest||!Number.isInteger(user.sessionVersion)||!user.userId)bad("42501");
+  fields(b,["application","domain","country"]);
+  return run("SELECT public.partner_directory($1,$2,$3,$4,$5,$6,$7) AS value",[user.userId,user.sessionVersion,user.sessionDigest,uuid(b.application),domain(b.domain),valid(b.country,/^[A-Z]{2}$/)]);
+ }
+ return {portal,link,board,campus,directory};
 }
 module.exports={createPortal,parse};
