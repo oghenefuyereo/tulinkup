@@ -18,7 +18,8 @@ function domain(v){
  try{return normalizeSchoolEmail("m@"+v.toLowerCase()).domain;}catch{bad();}
 }
 const partnerOps={resources:["offset"],questions:["offset"],resource:["title","url"],unlist:["id"],answer:["id","answer","shared"],hide:["id"]};
-const shape={...partnerOps,request:["domain","email"],exchange:["token"],overview:[],logout:[],profile:["summary","color","version"],invite:["email"],revoke:["id"],
+const sponsoredOps={sponsored:["offset"],openSponsored:["intake","terms"],pauseSponsored:["intake"],decideSponsored:["intake","id","decision"]};
+const shape={...partnerOps,...sponsoredOps,request:["domain","email"],exchange:["token"],overview:[],logout:[],profile:["summary","color","version"],invite:["email"],revoke:["id"],
  students:["offset"],updates:["offset"],sessions:["offset"],tutors:["offset"],publish:["title","body","starts"],remove:["id"],review:["id","decision"],pause:["student","paused"]};
 function parse(b){
  const op=b?.op;if(typeof op!=="string"||!Object.hasOwn(shape,op))bad();
@@ -26,6 +27,8 @@ function parse(b){
  const data={...b};delete data.op;delete data.session;delete data.token;
  if("offset" in data&&(!Number.isInteger(data.offset)||data.offset<0||data.offset>100000))bad();
  if("id" in data)uuid(data.id);
+ if("intake" in data)uuid(data.intake);
+ if(op==="decideSponsored"&&!["shortlisted","declined"].includes(data.decision))bad();
  if("email" in data)data.email=valid(data.email,/^[a-zA-Z0-9_+.'-]{1,64}@[a-zA-Z0-9.-]{1,189}$/).toLowerCase();
  if(op==="request")data.domain=valid(data.domain,/^[a-zA-Z0-9.-]{1,240}$/).toLowerCase().replace(/^www\./,"");
  if(op==="review"&&!["approved","declined"].includes(data.decision))bad();
@@ -38,7 +41,7 @@ function parse(b){
   try{validateResourceUrl(data.url);if(Buffer.byteLength(data.url)>1000)bad();}catch{bad();}
  }
  if(op==="answer"&&typeof data.shared!=="boolean")bad();
- for(const [name,min,max] of [["answer",2,1200],["title",2,120],["body",2,1500],["summary",10,1200]])if(name in data){
+ for(const [name,min,max] of [["terms",10,1200],["answer",2,1200],["title",2,120],["body",2,1500],["summary",10,1200]])if(name in data){
   const v=data[name];if(typeof v!=="string"||v.trim().length<min||v.length>max||v.includes("\0"))bad();data[name]=v.trim();
  }
  if(op==="publish"&&data.starts!==null){
@@ -70,6 +73,7 @@ function createPortal({db,origin,mail=sendEmail}){
    const next=secret();await call(valid(b.token,/^[a-f0-9]{64}$/),{next:digest(next)});return {session:next};
   }
   if(typeof b.session!=="string"||!/^[a-f0-9]{64}$/.test(b.session))bad("42501");
+  if(Object.hasOwn(sponsoredOps,op))return run("SELECT public.sponsored_school($1,$2,$3,$4) AS value",[op,digest(b.session),data]);
   if(Object.hasOwn(partnerOps,op))return run("SELECT public.partner_manage($1,$2,$3,$4) AS value",[op,digest(b.session),data]);
   if(op==="invite"){
    const key=secret();await call(b.session,{...data,digest:digest(key)});
@@ -80,8 +84,9 @@ function createPortal({db,origin,mail=sendEmail}){
  async function link(b,user){
   if(user?.role!=="admin"||user.adminAccess?.tier!=="super_admin"||!user.sessionDigest||!Number.isInteger(user.sessionVersion)||!user.userId)bad("42501");
   fields(b,["application","op","campus"]);
-  if(!["options","link","unlink"].includes(b.op))bad();
+  if(!["options","link","unlink","enable","disable"].includes(b.op))bad();
   if(b.op!=="options")numeric(b.campus);else if(b.campus!==null)bad();
+  if(["options","enable","disable"].includes(b.op))return run("SELECT public.sponsored_admin($1,$2,$3,$4,$5,$6,$7) AS value",[user.userId,user.sessionVersion,user.sessionDigest,uuid(b.application),b.op,b.campus]);
   return run("SELECT public.institution_link($1,$2,$3,$4,$5,$6,$7) AS value",[user.userId,user.sessionVersion,user.sessionDigest,uuid(b.application),b.op,b.campus]);
  }
  async function board(b,user){
@@ -91,11 +96,22 @@ function createPortal({db,origin,mail=sendEmail}){
  async function campus(b,user){
   if(process.env.CAMPUS_MEMBERSHIP_ENABLED!=="true")bad("P0404");
   if(user?.role!=="student"||!user.userId)bad("42501");
-  const keys={resolve:["domain"],partners:[],hub:["campus","offset"],ask:["campus","question","consent"],withdraw:["campus","id"]};
+  const keys={opportunities:[],applySponsored:["intake","subject","experience","consent"],withdrawSponsored:["intake"],resolve:["domain"],partners:[],hub:["campus","offset"],ask:["campus","question","consent"],withdraw:["campus","id"]};
   const op=b?.op;
   if(typeof op!=="string"||!Object.hasOwn(keys,op))bad();
   fields(b,["op",...keys[op]]);
   const data={...b};delete data.op;
+  if(["opportunities","applySponsored","withdrawSponsored"].includes(op)){
+   if(op!=="opportunities")uuid(data.intake);
+   if(op==="applySponsored"){
+    if(data.consent!==true)bad();
+    for(const [key,min,max] of [["subject",2,100],["experience",10,1200]]){
+     const v=data[key];if(typeof v!=="string"||v.trim().length<min||v.length>max||v.includes("\0"))bad();
+     data[key]=v.trim();
+    }
+   }
+   return run("SELECT public.sponsored_student($1,$2,$3,$4) AS value",[user.userId,op,data]);
+  }
   if(op==="resolve")data.domain=domain(data.domain);
   if("campus" in data)numeric(data.campus);
   if(op==="withdraw")uuid(data.id);

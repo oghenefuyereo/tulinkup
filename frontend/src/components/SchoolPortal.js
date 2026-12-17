@@ -8,7 +8,7 @@ const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 t
 const panel="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const date=s=>new Date(s).toLocaleString();
 const call=(op,data={})=>partnershipRequest("portal",{op,...data});
-const lists=["students","tutors","updates","sessions","resources","questions"];
+const lists=["students","tutors","updates","sessions","resources","questions","sponsored"];
 function failure(e){
  return ({400:"Check the fields, including the school domain and local time.",403:"Your access has expired or changed. Sign in again.",404:"That record is no longer available.",409:"The record changed or the action is unavailable. Refresh before continuing.",429:"Please wait before sending another invitation."})[e.status]||"Could not confirm the result. Refresh before trying again.";
 }
@@ -31,7 +31,7 @@ export default function SchoolPortal(){
  },[mode,busy]);
  async function run(op,body={},next=tab,start=offset){
   if(busy)return;
-  if(["remove","revoke","review","pause","unlist","hide","answer"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
+  if(["remove","revoke","review","pause","unlist","hide","answer","decideSponsored","openSponsored","pauseSponsored"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
   setBusy(true);setError("");setNotice("");
   try{
    if(op==="request"){
@@ -87,7 +87,7 @@ export default function SchoolPortal(){
    <Link href="/institutions/partner" className="block font-bold underline">Request a partnership</Link>
   </fieldset>
  </section>;
- const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions"}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
+ const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions",...(school.primary?{sponsored:"Sponsored tutoring"}:{})}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
  return <section className="mx-auto max-w-6xl space-y-5 px-4 py-8 text-[#173472]">
   <header className="flex flex-wrap items-center gap-4 rounded-2xl border-b-4 bg-[#173472] p-6 text-white" style={{borderBottomColor:school.color}}>
    {school.logo&&<Image src={school.logo} width={80} height={80} unoptimized alt="" className="rounded-xl bg-white p-2"/>}
@@ -119,6 +119,22 @@ export default function SchoolPortal(){
      {!member.primary&&<div className="flex gap-2">{!member.accepted&&<button className="btn-secondary" onClick={()=>run("invite",{email:member.email})}>Resend invitation</button>}
      <button className="btn-secondary" onClick={()=>run("revoke",{id:member.id})}>Revoke access</button></div>}</article>)}
    </>}
+   {tab==="sponsored"&&<section className={panel}>
+    <h2 className="text-xl font-bold">Sponsored peer tutoring</h2>
+    {!list.enabled?<p>Ask your TuLinkUp administrator to enable sponsored tutoring for this campus.</p>:<>
+     <p>Your institution manages hiring and payment directly. Shortlisting a student does not grant teaching access.</p>
+     {list.accepting?<><p className="whitespace-pre-wrap break-words">{list.terms}</p>
+      <button className="btn-secondary" onClick={()=>run("pauseSponsored",{intake:list.intake})}>Pause applications</button></>:
+      <form key={list.intake} className="space-y-3" onSubmit={submit("openSponsored")}>
+       <input type="hidden" name="intake" value={list.intake}/>
+       <label className="block">Subjects, eligibility, compensation and follow-up instructions
+        <textarea required className={field} name="terms" minLength={10} maxLength={1200} readOnly={!!list.terms} defaultValue={list.terms||""}/>
+       </label>
+       <p>Terms stay fixed for this intake. You can pause and reopen applications.</p>
+       <button className="btn-primary">{list.terms?"Reopen applications":"Open applications"}</button>
+      </form>}
+    </>}
+   </section>}
    {tab==="resources"&&<form key={list.items[0]?.id||"empty"} className={panel} onSubmit={submit("resource")}>
     <h2 className="text-xl font-bold">Share a school resource</h2>
     <p>Current students can open up to 30 school links. Use trusted sites without private access codes.</p>
@@ -139,6 +155,11 @@ export default function SchoolPortal(){
    {lists.includes(tab)&&!list.items.length&&<p>No entries on this page.</p>}
    {list.items.map(row=><article key={row.id} className={panel}>
     <h2 className="break-words text-lg font-bold">{row.full_name||row.title||row.topic_name||row.question}</h2>
+    {tab==="sponsored"&&<>
+     <p className="break-words">{row.subject} · {date(row.submitted_at)} · {row.status}</p>
+     <p className="whitespace-pre-wrap break-words">{row.experience}</p>
+     {row.status==="pending"&&<div className="flex flex-wrap gap-2">{["shortlisted","declined"].map(decision=><button key={decision} className="btn-secondary" onClick={()=>run("decideSponsored",{intake:list.intake,id:row.id,decision})}>{decision==="shortlisted"?"Shortlist":"Decline"}</button>)}</div>}
+    </>}
     {tab==="resources"&&<>
      <a className="block break-all text-blue-800 underline" href={row.url} rel="noopener noreferrer nofollow" target="_blank">{row.url}</a>
      <button className="btn-secondary" onClick={()=>run("unlist",{id:row.id})}>Remove resource</button>

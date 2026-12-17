@@ -5,7 +5,8 @@ import {partnershipRequest} from "@/lib/partnershipRequest";
 export function CampusConnection({application}){
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  async function submit(op,campus=null){
-  if(op!=="options"&&!window.confirm(op==="link"?"Allow this institution to view the selected campus roster, tutor applications and activity and publish school posts?":"Disconnect this campus, remove its school posts, reviews, resources and questions, and end staff sessions?"))return;
+  if(["enable","disable"].includes(op)&&!window.confirm(op==="enable"?"Confirm the institution has authorized a funded peer tutoring program. The school will still need to open applications.":"End this intake and archive access to its applications? To pause temporarily, use the school dashboard."))return;
+  if(["link","unlink"].includes(op)&&!window.confirm(op==="link"?"Allow this institution to view the selected campus roster, tutor applications and activity and publish school posts?":"Disconnect this campus, remove its school posts, reviews, resources, questions and sponsored intake access, and end staff sessions?"))return;
   setBusy(true);setError("");
   try{setState(await partnershipRequest("link",{application,op,campus}));}
   catch{setError("Unable to update the connection. Check your session and reload the campus options.");}
@@ -32,7 +33,9 @@ export function CampusConnection({application}){
    <button className="btn-secondary" type="submit">Publish directory entry</button>
   </form>}
   {state?.options.filter(item=>!state.campus||item.id===state.campus).map(item=><div key={item.id} className="flex flex-wrap items-center gap-3">
-   <strong>{item.name}</strong><button className="btn-secondary" onClick={()=>submit(state.campus?"unlink":"link",item.id)}>{state.campus?"Disconnect campus":"Connect campus"}</button></div>)}
+   <strong>{item.name}</strong><button className="btn-secondary" onClick={()=>submit(state.campus?"unlink":"link",item.id)}>{state.campus?"Disconnect campus":"Connect campus"}</button>
+   {state.campus&&<button className="btn-secondary" type="button" onClick={()=>submit(state.sponsored?"disable":"enable",item.id)}>{state.sponsored?"End sponsored intake":"Enable sponsored tutoring"}</button>}
+   </div>)}
  </fieldset>;
 }
 export function CampusBulletins(){

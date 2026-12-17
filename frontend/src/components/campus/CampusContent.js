@@ -120,14 +120,9 @@ function ProgramCard({ program, manageVolunteer = false }) {
             </button>
           )
         ) : (
-          <button
-            type="button"
-            disabled
-            title="Institution-sponsored applications are coming soon"
-            className="flex w-full justify-center rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <Link href="/campus/sponsored" className="flex w-full justify-center rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white">
             {program.action}
-          </button>
+          </Link>
         )}
       </div>
     </article>
@@ -135,7 +130,7 @@ function ProgramCard({ program, manageVolunteer = false }) {
 }
 
 
-// Display the Campus frontend without submitting or storing data.
+
 export default function CampusContent() {
   const { user, loading } = useAuth();
 
@@ -143,9 +138,6 @@ export default function CampusContent() {
 
   const [membershipSnapshot, setMembershipSnapshot] =
     useState(null);
-
-  const [selectedPartnerId, setSelectedPartnerId] =
-    useState("");
 
   const [membershipRefresh, setMembershipRefresh] = useState(0);
   const role = user?.role;
@@ -213,30 +205,7 @@ export default function CampusContent() {
         membership.institutionEnabled === true
     );
 
-  const partnerMemberships = membershipLoaded
-    ? membershipSnapshot.memberships.filter(
-        membership =>
-          membership.institutionEnabled === true &&
-          membership.peerTutoringPartner === true
-      )
-    : [];
-
-  const selectedPartner =
-    partnerMemberships.find(
-      membership =>
-        membership.institutionId === selectedPartnerId
-    ) || partnerMemberships[0];
-
-  const showTutoring =
-    !campusMembershipEnabled ||
-    (!loading && (!user || user.role !== "student")) ||
-    (
-      membershipLoaded &&
-      (
-        membershipSnapshot.memberships.length === 0 ||
-        Boolean(selectedPartner)
-      )
-    );
+  const showTutoring = !campusMembershipEnabled || (!loading && role!=="student") || membershipLoaded;
 
   const showMembership =
     membershipLoaded &&
@@ -269,7 +238,7 @@ export default function CampusContent() {
         </h2>
 
         <p className="mt-3 max-w-xl text-sm leading-7 text-blue-100">
-          Connect with institution-approved peer tutors,
+          Connect with peer tutors,
           discover course-specific academic support and
           contribute to your campus learning community.
         </p>
@@ -358,40 +327,6 @@ export default function CampusContent() {
 
       {showTutoring && (
         <>
-          {selectedPartner && (
-            <section className="panel space-y-3 p-5">
-              <label
-                htmlFor="peer-tutoring-campus"
-                className="block text-sm font-bold text-[#173472]"
-              >
-                Peer tutoring campus
-              </label>
-
-              <select
-                id="peer-tutoring-campus"
-                value={selectedPartner.institutionId}
-                onChange={event =>
-                  setSelectedPartnerId(event.target.value)
-                }
-                className="w-full rounded-xl border border-[#e3e7ef] p-3 text-sm"
-              >
-                {partnerMemberships.map(membership => (
-                  <option
-                    key={membership.institutionId}
-                    value={membership.institutionId}
-                  >
-                    {membership.institutionName}
-                  </option>
-                ))}
-              </select>
-            </section>
-          )}
-
-
-
-      {/* Campus feature navigation */}
-
-
       {/* Institution-managed tutoring programs */}
       <section className="panel p-5">
         <SectionHeading
@@ -400,7 +335,7 @@ export default function CampusContent() {
         />
 
         <div className="grid gap-3 @min-[560px]/platform:grid-cols-2">
-          {programs.map((program) => (
+          {programs.filter(p=>p.volunteer||campusMembershipEnabled).map((program) => (
             <ProgramCard
               key={program.title}
               program={program}
@@ -412,7 +347,7 @@ export default function CampusContent() {
 
       <p className="px-2 text-center text-xs leading-5 text-[#68758c]">
         {campusMembershipEnabled
-          ? "Campus email verification is available. Tutor applications, bookings and funding are not yet available."
+          ? "Sponsored opportunities appear when your verified campus opens applications."
           : "TuLinkUp Campus is currently a frontend preview. Institutional partnerships, verification, applications, bookings and funding are not yet available."}
       </p>
         </>
