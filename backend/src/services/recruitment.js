@@ -7,12 +7,13 @@ const hash=x=>createHash("sha256").update(x).digest("hex");
 const secret=()=>randomBytes(32).toString("hex");
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const token=/^[a-f0-9]{64}$/;
+const passwords=require("./employerPassword");
 const common={network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
  drafts:"page",createDraft:"id title type location arrangement pay description deadline",
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
- request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
+ password:"email password",setPassword:"email password token",request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
  admin:{employers:"page",verify:"id revision state note"},
  student:{browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
@@ -36,7 +37,7 @@ function validate(mode,b,origin){
  const spec=shapes[mode];
  if(!spec||typeof b?.op!=="string"||!Object.hasOwn(spec,b.op))deny();
  const op=b.op,keys=spec[op]?spec[op].split(" "):[];
- if(mode==="school"||mode==="employer"&&!["exchange","request"].includes(op)){
+ if(mode==="school"||mode==="employer"&&!["exchange","request","password","setPassword"].includes(op)){
   keys.push("session");if(typeof b.session!=="string"||!token.test(b.session))deny("42501");
  }
  if(Object.keys(b).length!==keys.length+1||keys.some(k=>!Object.hasOwn(b,k)))deny();
@@ -46,6 +47,11 @@ function validate(mode,b,origin){
  if("revision" in d&&(!Number.isInteger(d.revision)||d.revision<1||d.revision>2147483646))deny();
  if("consent" in d&&d.consent!==true)deny();
  if(op==="partner"&&!(mode==="school"?["invite","remove"]:["accept","remove"]).includes(d.state))deny();
+ if(op==="password"||op==="setPassword"){
+  if(typeof d.password!=="string"||d.password.length>128||d.password.trim().length<15||/[\x00-\x1f\x7f]/.test(d.password))deny();
+  if(op==="setPassword"&&(typeof d.token!=="string"||!token.test(d.token)))deny();
+  return {email:workAddress(d.email)};
+ }
  if(op==="request")return {email:workAddress(d.email)};
  if(op==="exchange"){if(typeof d.token!=="string"||!token.test(d.token))deny();return {};}
  if(op==="register"){
@@ -101,10 +107,21 @@ function createRecruitment({db,origin,mail=sendEmail}){
   if(mode==="student"&&(user?.role!=="student"||!user.userId)||mode==="admin"&&(!user?.userId||!user.sessionDigest))deny("42501");
   const d=validate(mode,b,origin),op=b.op;
   const signed=["student","admin"].includes(mode);
+  if(op==="password"||op==="setPassword"){
+   const setup=op==="setPassword",proof=setup?hash(b.token):null;
+   const record=await rpc(mode,null,null,proof,setup?"checkLink":"passwordLookup",{...d,hash:hash(d.email),ip:hash(ip||"unknown")});
+   if(record.limited)deny("P0429");
+   if(setup?!record.valid:!(await passwords.matches(b.password,record.digest)))deny("42501");
+   const digest=setup?await passwords.encode(b.password):record.digest;
+   const session=secret();
+   const result=await rpc(mode,null,null,proof,setup?"setPasswordFinish":"passwordFinish",{...d,digest,next:hash(session)});
+   if(result.saved!==true)deny("42501");
+   return {session};
+  }
   if(op==="request"){
    const code=secret();
    const answer=await rpc(mode,null,null,hash(code),op,{...d,hash:hash(d.email),ip:hash(ip||"unknown")});
-   if(answer.to&&!await deliver(answer.to,hash(code),"Sign in to TuLinkUp for employers","Use this private link within 10 minutes. If you did not request it, ignore this email.",origin+"/employers#login="+code))deny("MAIL");
+   if(answer.to&&!await deliver(answer.to,hash(code),"Sign in to TuLinkUp for employers","Use this private link within 10 minutes to sign in or set a new employer password. Never share this link. If you did not request it, ignore this email.",origin+"/employers#login="+code))deny("MAIL");
    return {};
   }
   if(op==="exchange"){
@@ -142,7 +159,7 @@ function mountRecruitment(app,service){
     if(!req.is("application/json")||!req.body||Buffer.byteLength(JSON.stringify(req.body))>(mode==="student"&&req.body.op==="apply"?740000:24000))deny();
     const result=await service.call(mode,req.body,req.user,req.ip);
     return res.json({success:true,...result});
-   }catch(e){return res.status(new Map([["42501",403],["22023",400],["P0404",404],["P0409",409]]).get(e.code)||503).json({success:false});}
+   }catch(e){return res.status(new Map([["P0429",429],["42501",403],["22023",400],["P0404",404],["P0409",409]]).get(e.code)||503).json({success:false});}
   });
  }
 }

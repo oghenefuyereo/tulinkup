@@ -50,7 +50,7 @@ export async function POST(request,{params}){
  try{body=await boundedJson(request.body,mode==="student"?740000:24000,signal);}catch{return fail(400,"Invalid form");}
  if(!body||typeof body.op!=="string"||"session" in body)return fail(400,"Invalid form");
  if(mode==="employer"){
-  if(!["request","exchange"].includes(body.op)){
+  if(!["request","exchange","password","setPassword"].includes(body.op)){
    body.session=jar.get(cookie)?.value;
    if(!body.session&&body.op!=="logout")return fail(401,"Sign in");
    if(body.op==="logout"&&!body.session){
@@ -71,7 +71,7 @@ export async function POST(request,{params}){
   if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Unavailable");
   const value=await boundedJson(res.body,body.op==="resume"?740000:300000,signal);
   if(value?.success!==true)return fail(503,"Unavailable");
-  if(mode==="employer"&&body.op==="exchange"){
+  if(mode==="employer"&&["exchange","password","setPassword"].includes(body.op)){
    if(!/^[a-f0-9]{64}$/.test(value.session||""))return fail(503,"Unavailable");
    const out=reply({success:true});out.cookies.set(cookie,value.session,{...settings,maxAge:3600});return out;
   }

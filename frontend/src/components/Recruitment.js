@@ -49,8 +49,14 @@ function usePanel(mode,params){
    const payload=body.file instanceof File?{...body,file:await readPdf(body.file)}:body;
    const result=await api(mode,payload);
    callback?.(result);
-   if(body.op!=="resume"){if(["logout","exchange"].includes(body.op))set(null);say(success);refresh();}
-  }catch(err){say(errorText(err));}finally{guard.current=false;disable(false);}
+   if(body.op!=="resume"){if(["logout","exchange","password","setPassword"].includes(body.op))set(null);say(success);refresh();}
+  }catch(err){
+   if(err.status===429)say("Too many attempts. Try again later.");
+   else if(body.op==="password"&&[400,403].includes(err.status))say("Check your work email and password or request a sign-in link.");
+   else if(["exchange","setPassword"].includes(body.op)&&[400,403].includes(err.status))say("Check the invited work email or request a fresh link.");
+   else if(body.op==="request"&&err.status===400)say("Enter a valid company email address.");
+   else say(errorText(err));
+  }finally{guard.current=false;disable(false);}
  }
  const feedback=<div className={row}><p role="status">{busy?"Saving…":!current?"Loading…":message||((mode==="employer"&&params.op==="account"&&[401,403].includes(current.error?.status))?"":current.error?errorText(current.error):"")}</p>
  <Action onClick={()=>{say("");refresh();}}>{params.op==="account"?"Refresh status":"Refresh"}</Action></div>;
@@ -316,26 +322,62 @@ function EmployerWorkspace({data:account,run:accountAction}){
  </div>;
 }
 
+function EmployerAccess({link,run,finish}){
+ const [choice,select]=useState("password"),[warning,warn]=useState("");
+ const byEmail=choice!=="password"&&!link;
+ const titles={password:"Employer sign-in",register:"Create an employer account",reset:"Reset your password",email:"Sign in by email"};
+ return <section className={card}>
+  <h2 className={heading}>{link?"Confirm your work email":titles[choice]}</h2>
+  {link&&<>
+   <p>Continue with this one-time link, or set a password now to sign in faster next time.</p>
+   <Action onClick={()=>run({op:"exchange",token:link},"Signed in.",finish)}>Continue with email link</Action>
+   <h3 className="font-bold">Set or reset your password</h3>
+   <p>This replaces any existing employer password and signs out other devices.</p>
+  </>}
+  {byEmail&&<p>Open the private link in your work inbox within 10 minutes. {choice==="email"?"Choose Continue with email link.":"Choose Set or reset your password."}</p>}
+  <form key={choice} className={stack} onSubmit={e=>{
+   e.preventDefault();warn("");
+   const {email,password,confirm}=fields(e);
+   if(byEmail){run({op:"request",email},"Check your inbox for a private link. Wait a minute before requesting another.");return;}
+   if(link&&password!==confirm){warn("Passwords do not match.");return;}
+   if(password.trim().length<15){warn("Use at least 15 characters excluding spaces at the ends.");return;}
+   run(link?{op:"setPassword",token:link,email,password}:{op:"password",email,password},link?"Password saved. You are signed in.":"Signed in.",finish);
+  }}>
+   <Field name="email" label="Work email" type="email" autoComplete="username" maxLength={254}/>
+   {!byEmail&&<Field name="password" label={link?"New password":"Password"} type="password" minLength={15} maxLength={128} autoComplete={link?"new-password":"current-password"}/>}
+   {link&&<><p>Use 15 to 128 characters. A long, unique passphrase works well.</p>
+    <Field name="confirm" label="Confirm new password" type="password" minLength={15} maxLength={128} autoComplete="new-password"/></>}
+   {warning&&<p role="alert">{warning}</p>}
+   <button className="btn-primary">{link?"Save password and sign in":byEmail?"Email me a secure link":"Sign in"}</button>
+  </form>
+  {link?<Link href="/employers" onClick={finish}>Request another link</Link>:<div className={row}>
+   {Object.entries({password:"Sign in with password",register:"Create account",reset:"Forgot password?",email:"Email me a sign-in link"}).map(([value,label])=>choice!==value&&
+    <Action key={value} onClick={()=>{warn("");select(value);}}>{label}</Action>)}
+  </div>}
+ </section>;
+}
+
 export function Employer(){
- const [login,show]=useState(false);
+ const [link,show]=useState(null);
  const {data,feedback,run,busy,error}=usePanel("employer",{op:"account"});
- useEffect(()=>{const h=new URLSearchParams(window.location.hash.slice(1));if(h.has("login")){
-  const timer=setTimeout(()=>show(true),0);return ()=>clearTimeout(timer);
- }},[]);
+ useEffect(()=>{
+  const token=new URLSearchParams(window.location.hash.slice(1)).get("login");
+  if(token){
+   const timer=setTimeout(()=>{show(token);window.history.replaceState(null,"","/employers");},0);
+   return ()=>clearTimeout(timer);
+  }
+ },[]);
  return <fieldset disabled={busy} className={stack}>
- <Banner title="Recruit with TuLinkUp"><p>Verify your work email to open your dashboard and start drafting jobs.</p></Banner>
- {login?<section className={card}><h2 className={heading}>Confirm employer sign-in</h2>
- <Action onClick={()=>run({op:"exchange",token:new URLSearchParams(window.location.hash.slice(1)).get("login")},"Signed in.",()=>{window.history.replaceState(null,"","/employers");show(false);})}>Continue to employer dashboard</Action>
- <Link href="/employers" onClick={()=>show(false)}>Request another link</Link></section>:!data&&error&&<form className={card} onSubmit={e=>{
-  e.preventDefault();run({op:"request",email:fields(e).email},"Check your work inbox for a private sign-in link. Allow a minute before requesting another.");
- }}>
- <Field name="email" label="Work email" type="email" maxLength={254}/>
- <p>Use your company email to register or sign in. No password required.</p>
- <button className="btn-primary">Email me a sign-in link</button>
- </form>}
+ <Banner title="Recruit with TuLinkUp"><p>Sign in to manage jobs or verify your work email to start drafting.</p></Banner>
+ {(link||(!data&&error))&&<EmployerAccess key={link?"link":"entry"} link={link} run={run} finish={()=>show(null)}/>}
  {feedback}
- {data&&!login&&<>
+ {data&&!link&&<>
  <div className={row}><strong>{data.email}</strong><Action onClick={()=>run({op:"logout"},"Signed out.")}>Sign out</Action></div>
+ <details className={card}>
+  <summary className="cursor-pointer font-bold">{data.hasPassword?"Change password":"Set a password"}</summary>
+  <p>Confirm your work email with a fresh link, then choose Set or reset your password.</p>
+  <Action onClick={()=>run({op:"request",email:data.email},"Check your work inbox for a private link.")}>Send password setup link</Action>
+ </details>
  {data.reason&&<p>Review message · {data.reason}</p>}
  {data.state==="suspended"?<p>Recruitment access is suspended.</p>:<EmployerWorkspace key={data.email} data={data} run={run}/>}
  </>}</fieldset>;
