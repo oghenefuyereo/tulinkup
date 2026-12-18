@@ -6,13 +6,14 @@ import Link from "next/link";
 import Image from "next/image";
 
 // Create a reusable logo component for the website.
-export function Logo({ light = false }) {
+export function Logo({ light = false, staticBrand = false }) {
+  const Wrapper = staticBrand ? "span" : Link;
   return (
     // Make the logo clickable so users can return to the homepage.
-    <Link
-      href="/"
+    <Wrapper
+      {...(staticBrand ? {} : { href: "/" })}
       className="inline-flex items-center gap-2.5"
-      aria-label="TuLinkUp home"
+      aria-label={staticBrand ? "TuLinkUp" : "TuLinkUp home"}
     >
       {/* Display the official TuLinkUp SVG logo. */}
       <Image
@@ -51,6 +52,6 @@ export function Logo({ light = false }) {
         {/* Display the last part of the brand name. */}
         Up
       </span>
-    </Link>
+    </Wrapper>
   );
 }

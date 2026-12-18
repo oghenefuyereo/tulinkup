@@ -113,6 +113,12 @@ export function Header() {
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/");
 
+  if (pathname === "/institutions/dashboard" || pathname === "/institutions/dashboard/") {
+    return <header aria-label="TuLinkUp institution header" className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center px-4 sm:px-6"><Logo staticBrand /></div>
+    </header>;
+  }
+
   // Authentication pages must never show search, account controls or menus.
   if (isMinimalAuthRoute(pathname)) {
     return (

@@ -4,6 +4,7 @@ import PeerApplications from "./campus/PeerApplications";
 import {Recruiter} from "./Recruitment";
 import {useEffect,useState} from "react";
 import Image from "next/image";
+import {Icon} from "./Icons";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 import {sessionTime} from "@/lib/courseSessionTime.mjs";
 const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-normal text-slate-900";
@@ -16,6 +17,7 @@ function failure(e){
 }
 export default function SchoolPortal(){
  const [link,setLink]=useState(null);
+ const [menuOpen,setMenuOpen]=useState(false);
  const [mode,setMode]=useState("loading"),[school,setSchool]=useState(null),[tab,setTab]=useState("overview"),[list,setList]=useState({items:[]}),[offset,setOffset]=useState(0);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  useEffect(()=>{
@@ -47,7 +49,7 @@ export default function SchoolPortal(){
    const result=await call("overview");
    if(!result.campus&&lists.includes(next))next="overview";
    const page=lists.includes(next)?await call(next,{offset:start}):{items:[]};
-   setSchool(result);setList(page);setTab(next);setOffset(start);setMode("ready");
+   setSchool(result);setList(page);setTab(next);setMenuOpen(false);setOffset(start);setMode("ready");
   }catch(e){
    if([401,403].includes(e.status)){
     setSchool(null);setList({items:[]});setMode("signin");window.history.replaceState(null,"",window.location.pathname);
@@ -72,16 +74,26 @@ export default function SchoolPortal(){
   const result=await call("overview");setSchool(result);setLink(null);setTab("overview");setList({items:[]});setOffset(0);setError("");setNotice("");setMode("ready");
  }}/>;
  const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions",...(school.primary?{jobs:"Jobs & recruitment",hiring:"Course applications",sponsored:"Earlier intakes"}:{})}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
- return <section className="mx-auto max-w-6xl space-y-5 px-4 py-8 text-[#173472]">
-  <header className="flex flex-wrap items-center gap-4 rounded-2xl border-b-4 bg-[#173472] p-6 text-white" style={{borderBottomColor:school.color}}>
-   {school.logo&&<Image src={school.logo} width={80} height={80} unoptimized alt="" className="rounded-xl bg-white p-2"/>}
-   <div className="min-w-0 flex-1 break-words"><p className="text-sm font-semibold text-yellow-300">Institution dashboard · {school.primary?"Primary administrator":"Administrator"}</p>
-    <h1 className="text-3xl font-bold">{school.name}</h1><p>{school.email}</p></div>
-   <button disabled={busy} className="rounded-lg border px-4 py-2" onClick={()=>run("logout")}>Sign out</button>
+ const icons={overview:"home",students:"user",tutors:"user",updates:"bell",sessions:"calendar",resources:"bookmark",questions:"message",jobs:"briefcase",hiring:"courses",sponsored:"calendar",staff:"user",profile:"user"};
+ const navButton=([key,label])=><button type="button" key={key} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${key===tab?"bg-blue-50 font-semibold text-[#173472]":"text-slate-600 hover:bg-slate-50"}`} aria-pressed={tab===key} onClick={()=>run("load",{},key,0)}><Icon name={icons[key]} className="h-5 w-5 shrink-0" aria-hidden="true"/>{label}</button>;
+ return <section className="mx-auto min-h-[calc(100dvh-64px)] max-w-[1440px] text-[#173472]">
+  <header className="flex flex-wrap items-center gap-4 border-b border-slate-200 bg-white px-4 py-5 sm:px-6">
+   {school.logo?<Image src={school.logo} width={64} height={64} unoptimized alt="" className="h-16 w-16 rounded-xl border border-slate-200 bg-white object-contain p-2"/>:<span aria-hidden="true" className="grid h-16 w-16 place-items-center rounded-xl bg-blue-50 text-2xl font-bold">{school.name?.charAt(0)||"I"}</span>}
+   <div className="min-w-0 flex-1 break-words"><p className="text-xs font-medium text-slate-500 sm:text-sm">Institution dashboard · {school.primary?"Primary administrator":"Administrator"}</p>
+    <h1 className="text-2xl font-bold">{school.name}</h1><p className="text-sm text-slate-600">{school.email}</p></div>
+   <button disabled={busy} className="btn-secondary" onClick={()=>run("logout")}>Sign out</button>
   </header>
-  <fieldset className="min-w-0 space-y-5" disabled={busy}>
-   <nav className="flex flex-wrap gap-2">{Object.entries(tabs).map(([key,label])=><button key={key} className={key===tab?"btn-primary":"btn-secondary"} aria-pressed={tab===key} onClick={()=>run("load",{},key,0)}>{label}</button>)}
-    <button className="btn-secondary" onClick={()=>run("load")}>{busy?"Please wait…":"Refresh"}</button></nav>
+  <fieldset className="grid min-w-0 lg:grid-cols-[260px_minmax(0,1fr)]" disabled={busy}>
+   <aside className="border-b border-slate-200 bg-white p-3 lg:border-b-0 lg:border-r lg:p-4">
+    <button type="button" className="btn-secondary w-full lg:hidden" aria-expanded={menuOpen} aria-controls="institution-navigation" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"Close menu":"Institution menu · "+tabs[tab]}</button>
+    <nav id="institution-navigation" aria-label="Institution management" className={`${menuOpen?"block":"hidden"} mt-3 space-y-1 lg:mt-0 lg:block`}>
+     <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Institution management</p>
+     {Object.entries(tabs).filter(([key])=>!['staff','profile'].includes(key)).map(navButton)}
+     {school.primary&&<><p className="mt-4 border-t border-slate-200 px-3 pt-4 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Settings</p>{Object.entries(tabs).filter(([key])=>['staff','profile'].includes(key)).map(navButton)}</>}
+    </nav>
+   </aside>
+   <div className="min-w-0 space-y-5 bg-slate-50 p-4 sm:p-6 lg:min-h-[calc(100dvh-190px)]">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">{tabs[tab]}</h2><button type="button" className="text-sm font-medium text-slate-600 underline-offset-4 hover:underline" onClick={()=>run("load")}>{busy?"Please wait…":"Refresh"}</button></div>
    {feedback}
    {tab==="overview"&&<>
     <article className={panel}><h2 className="text-xl font-bold">{school.campus||school.domain}</h2><p className="whitespace-pre-wrap break-words">{school.summary}</p>
@@ -183,6 +195,8 @@ export default function SchoolPortal(){
      <button className="btn-secondary" onClick={()=>run("remove",{id:row.id})}>Remove post</button></>}
    </article>)}
    <div className="flex gap-2">{offset>0&&<button className="btn-secondary" onClick={()=>run("load",{},tab,offset-20)}>Previous</button>}{list.more&&<button className="btn-secondary" onClick={()=>run("load",{},tab,offset+20)}>Next</button>}</div>
+   </div>
   </fieldset>
+  <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500">© {new Date().getFullYear()} TuLinkUp · By Inovenatic Group</footer>
  </section>;
 }
