@@ -10,7 +10,7 @@ import { usePathname } from "next/navigation";
 import { isPlatformRoute } from "@/lib/platformRoutes";
 import { useAuth } from "@/context/AuthContext";
 import { canUseMeetings } from "@/lib/meetingsClient";
-import { SAVED_POSTS_ENABLED } from "@/lib/communitySavedPostsClient";
+
 
 // Import the reusable icons used in the navigation.
 import { Icon } from "./Icons";
@@ -79,34 +79,21 @@ export function MobileNav({ role }) {
 
   const feedItems = [
     { href: "/", label: "Home", icon: "home" },
-    { href: "/tutors", label: "Explore", icon: "search" },
-    { href: "/group-classes", label: "Classes", icon: "calendar" },
-    ...(!loading && canUseMeetings(user) ? [{ href: "/meetings", label: "Meetings", icon: "calendar" }] : [{ href: "/courses", label: "Courses", icon: "courses" }]),
-    ...(
-      SAVED_POSTS_ENABLED &&
-      !loading &&
-      ["student", "tutor"].includes(user?.role) &&
-      !user?.verificationRequired &&
-      !isAdmin
-        ? [
-            {
-              href: "/saved-posts",
-              label: "Saved",
-              icon: "bookmark"
-            }
-          ]
-        : []
-    ),
+    { href: "/tutors", label: "Explore", icon: "dashboard" },
+    { href: "/group-classes", label: "Classes", icon: "courses" },
+    ...(!loading && canUseMeetings(user) ? [{ href: "/meetings", label: "Meetings", icon: "calendar" }] : [{ href: "/courses", label: "Courses", icon: "book" }]),
     { href: "/profile", label: "Profile", icon: "user" },
   ];
 
   const isFeedPage = isPlatformRoute(pathname);
 
-  const baseItems = isFeedPage
+  // Profile pages already render the platform bar outside DashboardShell.
+  if (role && !isAdmin && isFeedPage) return null;
+  const baseItems = isFeedPage || (canManageSessions && pathname.startsWith("/dashboard/"))
     ? feedItems
     : dashboardItems;
   const items = isAdmin
-    ? [...baseItems, { href: "/dashboard/admin", label: "Dashboard", icon: "dashboard" }]
+    ? [...baseItems.filter(item => item.href !== "/courses"), { href: "/dashboard/admin", label: "Dashboard", icon: "dashboard" }]
     : baseItems;
 
   // Find the most specific navigation item matching the current page.
@@ -128,9 +115,9 @@ export function MobileNav({ role }) {
       data-bottom-nav=""
 
       // Keep the navigation fixed at the bottom of smaller screens.
-      className="mobile-safe fixed inset-x-0 bottom-0 z-50 border-t-4 border-[#f5c518] bg-[#26469b] lg:hidden"
+      className="mobile-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#e1e6ef] bg-white shadow-[0_-3px_14px_rgba(23,52,114,.04)] lg:hidden"
     >
-      <div className={`grid h-[68px] ${columns[items.length]}`}>
+      <div className={`grid h-[70px] items-center px-1 ${columns[items.length]}`}>
         {/* Create a navigation link for each item. */}
         {items.map((item) => {
           // Check whether this item matches the current page.
@@ -153,17 +140,17 @@ export function MobileNav({ role }) {
                     : undefined
               }
 
-              // Highlight the active link in yellow.
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-center text-[10px] font-bold transition-colors hover:text-[#f5c518] ${
+              // Highlight the active destination with a gold pill.
+              className={`mx-auto flex h-14 w-full min-w-0 max-w-[66px] flex-col items-center justify-center gap-1 rounded-2xl text-center text-[11px] font-medium text-[#101e40] transition-colors sm:text-xs ${
                 active
-                  ? "text-[#f5c518]"
-                  : "text-white/85"
+                  ? "bg-[#ffda55] font-semibold text-[#173472]"
+                  : "hover:bg-slate-100"
               }`}
             >
               {/* Display the icon associated with the navigation item. */}
               <Icon
                 name={item.icon}
-                className="h-5 w-5 shrink-0"
+                className="h-6 w-6 shrink-0"
               />
 
               {/* Display the navigation label. */}

@@ -419,7 +419,7 @@ export function CommunityPostComposer({
       )}
 
       {!selectedType && (
-        <div className="grid grid-cols-4 gap-1 border-t border-[#e7eaf1] pt-3">
+        <div className="composer-actions grid grid-cols-4 gap-1 border-t border-[#e7eaf1] pt-3">
           {[
             ["text", "Post", "edit"],
             ["video", "Video", "courses"],

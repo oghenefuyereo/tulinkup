@@ -133,7 +133,8 @@ test("administrator dashboard and mobile navigation never select participant lin
 
   for (const role of ["student", "tutor"]) {
     const { render } = setup({ role, pathname: "/dashboard/" + role });
-    assert.ok(render("components/MobileNav", "MobileNav").includes('href="/dashboard/' + role + '/group-classes"'));
+    assert.ok(render("components/Header", "Header").includes('href="/dashboard/' + role + '/group-classes"'));
+    assert.match(render("components/MobileNav", "MobileNav"), /grid-cols-5/);
   }
 
   const { render } = setup({ loading: true, pathname: "/tutors/example/book" });
@@ -207,8 +208,9 @@ for (const role of ["student", "tutor"]) {
     );
 
     assert.match(sidebar, /href="\/saved-posts"/);
-    assert.match(mobile, /href="\/saved-posts"/);
-    assert.match(mobile, /grid-cols-6/);
+    assert.doesNotMatch(mobile, /href="\/saved-posts"/);
+    assert.match(render("components/Header", "Header"), /href="\/saved-posts"/);
+    assert.match(mobile, /grid-cols-5/);
 
     assert.match(sidebar, /Saved posts/);
 
@@ -264,6 +266,7 @@ for (const [label, options] of savedNavigationDenials) {
 
     for (const html of [
       render("components/feed/FeedSidebar", "default"),
+      render("components/Header", "Header"),
       render("components/MobileNav", "MobileNav")
     ]) {
       assert.doesNotMatch(html, /href="\/saved-posts"/);
@@ -297,5 +300,15 @@ test("Mobile menu groups account and exploration links and supports both bottom 
     for (const href of ["/tutors", "/group-classes", "/courses", "/campus", "/community", "/jobs"]) {
       assert.ok(header.includes(`href="${href}"`));
     }
+  }
+});
+
+test("Profile has a single five-tab mobile bar and no duplicate from DashboardShell", () => {
+  for (const role of ["student", "tutor"]) {
+    const { render } = setup({ role, pathname: "/profile", meetingsEnabled: true, savedPostsEnabled: true });
+    const bar = render("components/MobileNav", "MobileNav");
+    assert.equal((bar.match(/<a /g) || []).length, 5);
+    assert.match(bar, /Home.*Explore.*Classes.*Meetings.*Profile/s);
+    assert.equal(render("components/MobileNav", "MobileNav", { role }), "");
   }
 });
