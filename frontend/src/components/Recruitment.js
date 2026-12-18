@@ -57,6 +57,8 @@ function usePanel(mode,params){
    if(err.status===429)say("Too many attempts. Try again later.");
    else if(body.op==="password"&&[400,403].includes(err.status))say("Check your work email and password or request a sign-in link.");
    else if(["exchange","setPassword"].includes(body.op)&&[400,403].includes(err.status))say("Check the invited work email or request a fresh link.");
+   else if(body.op==="addAlert"&&err.status===409)say("This search is already saved or you have five alerts. Check Job alerts.");
+   else if(body.op==="editJob"&&err.status===400)say("Check the posting details and choose a future deadline within 180 days.");
    else if(body.op==="saveBrand"&&err.status===400)say("Check the profile fields and choose a still logo up to 512 KiB and 4 megapixels.");
    else if(body.op==="request"&&err.status===400)say("Enter a valid company email address.");
    else say(errorText(err));
@@ -187,13 +189,92 @@ function BrandEditor({company,run,busy}){
   </form>
  </details>;
 }
+const initialSearch={query:"",location:"",type:"",arrangement:"",days:"",sort:"newest"};
+function SearchFilters({tab,apply,run}){
+ const [reset,clear]=useState(0);
+ function submit(e){
+  e.preventDefault();
+  const f=fields(e);
+  f.query=f.query.trim();f.location=f.location.trim();
+  apply(f);
+  if(e.nativeEvent.submitter?.value==="alert"){
+   const criteria={...f};delete criteria.sort;
+   run({op:"addAlert",filter:tab,...criteria,consent:true},"Alert saved. Manage it under Job alerts.");
+  }
+ }
+ return <form key={reset} onSubmit={submit} className={card}>
+  <div className="grid gap-3 sm:grid-cols-2">
+   <Field optional name="query" label="Keywords" placeholder="Job title, company or skill" maxLength={100}/>
+   <Field optional name="location" label="Location or eligibility" placeholder="City, province or country" maxLength={100}/>
+   <label className="font-semibold">Opportunity type<select className={field} name="type">
+    <option value="">Any type</option>
+    {(tab==="placements"?["Internship","Co-op"]:["Full-time","Part-time","Contract","Internship","Co-op","Campus event"]).map(v=><option key={v}>{v}</option>)}
+   </select></label>
+   <label className="font-semibold">Work setting<select className={field} name="arrangement">
+    <option value="">Any setting</option><option>Remote</option><option>Hybrid</option><option>On-site</option>
+   </select></label>
+   <label className="font-semibold">Posted<select className={field} name="days">
+    <option value="">Any time</option><option value="1">Past 24 hours</option><option value="7">Past week</option><option value="30">Past 30 days</option>
+   </select></label>
+   <label className="font-semibold">Sort by<select className={field} name="sort">
+    <option value="newest">Newest first</option><option value="deadline">Closing soon</option>
+   </select></label>
+  </div>
+  <div className={row}><button type="submit" className="btn-primary">Search</button>
+   <Action onClick={()=>{clear(n=>n+1);apply(initialSearch);}}>Clear filters</Action></div>
+  {tab!=="saved"&&<div className="space-y-2 border-t pt-3">
+   <p className="text-sm">Get up to one email a day when new jobs match your searches. Pause or delete them in Job alerts.</p>
+   <button type="submit" className="btn-secondary" value="alert">Email me new matches</button>
+  </div>}
+ </form>;
+}
+function AlertSettings({changed}){
+ const {data,busy,run,feedback}=usePanel("student",{op:"alerts"});
+ return <fieldset className={card} disabled={busy}>
+  <h2 className={heading}>My job alerts</h2>
+  <p>Save up to five searches with “Email me new matches”. We combine them into one email when new opportunities are available. Resuming starts from today.</p>
+  {feedback}
+  {data?.items.length===0&&<p>No alerts yet. Set one in Discover, Campus jobs or Internships &amp; co-op.</p>}
+  {data?.items.map(({id,criteria:c,enabled})=><article key={id} className="space-y-3 rounded-xl border p-4">
+   <h3 className="font-semibold">{[{all:"All jobs",campus:"Campus jobs",placements:"Internships & co-op"}[c.filter],c.query,c.type,c.arrangement,c.location,c.days&&("Past "+c.days+" days")].filter(Boolean).join(" · ")}</h3>
+   <div className={row}><strong>{enabled?"Active":"Paused"}</strong>
+    <Action onClick={()=>run({op:enabled?"pauseAlert":"resumeAlert",id},enabled?"Alert paused.":"Alert resumed.",changed)}>{enabled?"Pause":"Resume"}</Action>
+    <Action onClick={()=>window.confirm("Delete this alert?")&&run({op:"deleteAlert",id},"Alert deleted.",changed)}>Delete</Action></div>
+  </article>)}
+ </fieldset>;
+}
+function Alerts({edit}){
+ const [revision,refresh]=useState(0);
+ return <div className={stack}><AlertSettings changed={()=>refresh(n=>n+1)}/>
+  <h2 className={heading}>New matches</h2><Board key={revision} tab="matches" edit={edit}/></div>;
+}
+function EditPosting({job,mode,run}){
+ const [editing,toggle]=useState(false);
+ if(!editing)return <Action onClick={()=>toggle(true)}>Edit posting</Action>;
+ const info=job.info;
+ return <form className="space-y-4 rounded-xl border p-4" onSubmit={e=>{
+  e.preventDefault();const f=fields(e);
+  if(job.shared&&!window.confirm("Publish these changes on the public job page?"))return;
+  run({...f,op:"editJob",id:job.id,revision:job.revision,deadline:sessionTime(f.deadline)},"Posting updated.",()=>toggle(false));
+ }}>
+  <h3 className={heading}>Edit posting</h3>
+  <p>The link and existing applications will stay in place. Applicants will see the updated title. Post a new opportunity for a different role.</p>
+  <Field name="title" label="Title" value={info.title} minLength={3} maxLength={110}/>
+  <Field name="type" label="Opportunity type" value={info.type} choices={["Full-time","Part-time","Internship","Co-op","Contract",...(mode==="school"?["Campus event"]:[])]}/>
+  <Field name="arrangement" label="Work setting" value={info.arrangement} choices={["On-site","Remote","Hybrid"]}/>
+  <Field name="location" label="Location and eligibility" value={info.location} maxLength={100}/>
+  <Field name="pay" label="Compensation including currency or event cost" value={info.pay} maxLength={120}/>
+  <Field name="description" label="Description and requirements" value={info.description} area rows={7} minLength={30} maxLength={3500}/>
+  <Field name="deadline" label="Local deadline within 180 days" type="datetime-local" value={localInput(new Date(job.deadline))}/>
+  <div className={row}><button className="btn-primary">Save changes</button><Action onClick={()=>toggle(false)}>Cancel</Action></div>
+ </form>;
+}
 function Board({tab,edit}){
  const mine=["applications","interviews"].includes(tab);
- const [query,search]=useState(""),[page,go]=useState(0);
- const {data,feedback,busy,run}=usePanel("student",mine?{op:"mine",page,filter:tab==="applications"?"all":tab}:{op:"browse",filter:tab,page,query});
+ const [filters,search]=useState(initialSearch),[page,go]=useState(0);
+ const {data,feedback,busy,run}=usePanel("student",mine?{op:"mine",page,filter:tab==="applications"?"all":tab}:{op:"browse",filter:tab,page,...filters});
  return <fieldset disabled={busy} className={stack}>
- {!mine&&<form className={row} onSubmit={e=>{e.preventDefault();search(fields(e).query.trim());go(0);}}>
- <input aria-label="Search opportunities" className="min-w-0 flex-1 rounded-xl border p-3" name="query" maxLength={100} placeholder="Job title, company or location"/><button className="btn-primary">Search</button></form>}
+ {!mine&&tab!=="matches"&&<SearchFilters tab={tab} apply={f=>{search(f);go(0);}} run={run}/>}
  {feedback}
  {data?.items.length===0&&<p className={card}>{mine?"Nothing here yet. Check back after you apply.":tab==="campus"?"No matching openings at your verified partner campuses.":"No matching opportunities right now."}</p>}
  {data?.items.map(x=>mine?<article className={card} key={x.id}>
@@ -218,13 +299,13 @@ function Board({tab,edit}){
 }
 export function Jobs(){
  const {user,loading}=useAuth(),[tab,select]=useState("all");
- useEffect(()=>{if(new URLSearchParams(window.location.search).has("applications")){const t=setTimeout(()=>select("applications"),0);return ()=>clearTimeout(t);}},[]);
+ useEffect(()=>{const q=new URLSearchParams(window.location.search);if(q.has("applications")||q.has("alerts")){const t=setTimeout(()=>select(q.has("alerts")?"alerts":"applications"),0);return ()=>clearTimeout(t);}},[]);
  return <main className={stack}><Banner title="Jobs and internships"><p>Find your next opportunity on campus or with a verified employer.</p></Banner>
  {!loading && !user && (<div className={row}><Link className="btn-secondary" href="/employers">Employer dashboard</Link><Link className="btn-secondary" href="/institutions/dashboard">School recruitment</Link></div>)}
  {loading?<p>Checking account…</p>:!user?<Link className="btn-primary" href="/login">Sign in to browse jobs</Link>:user.role!=="student"?<p>Use a verified student account to browse and apply.</p>:<>
- <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",applications:"My applications",interviews:"Interviews",profile:"Career profile"}).map(([k,label])=>
+ <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",alerts:"Job alerts",applications:"My applications",interviews:"Interviews",profile:"Career profile"}).map(([k,label])=>
  <button key={k} className={tab===k?"btn-primary":"btn-secondary"} aria-pressed={tab===k} onClick={()=>select(k)}>{label}</button>)}</nav>
- {tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
+ {tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
  </main>;
 }
 function Candidate({x,job,run}){
@@ -276,7 +357,7 @@ function Postings({mode,publicCompany}){
  return <fieldset disabled={busy} className={stack}><h2 className={heading}>Jobs &amp; recruitment</h2>
  {job?<div className={row}><Action onClick={()=>{open(null);go(0);}}>← All postings</Action><strong>{job.info.title}</strong></div>:
  <details className={card}><summary className="cursor-pointer font-bold text-[#26469b]">+ Post an opportunity</summary>
- <p>{mode==="school"?"Visible to verified students of your connected campus.":"Visible to verified TuLinkUp students."} Published details are fixed. Close and repost to make corrections.</p>
+ <p>{mode==="school"?"Visible to verified students of your connected campus.":"Visible to verified TuLinkUp students."} You can edit open postings.</p>
  <form className={stack} onSubmit={e=>{
   e.preventDefault();const f=fields(e),form=e.currentTarget;
   run({...f,op:"publish",id:crypto.randomUUID(),deadline:sessionTime(f.deadline)},"Opportunity published.",()=>{form.reset();go(0);});
@@ -294,6 +375,7 @@ function Postings({mode,publicCompany}){
  {data?.items.map(x=>job?<Candidate key={x.id+x.revision} x={x} job={job.id} run={run}/>:<article key={x.id} className={card}>
  <h3 className={heading}>{x.info.title}</h3><p>{x.closed?"Closed":"Open"} · {when(x.deadline)} · {x.info.type}</p>
  <p>{x.total} applications · {x.shortlisted} shortlisted · {x.interviews} interviewing · {x.hired} hired</p>
+ {!x.closed&&<EditPosting key={x.revision} job={x} mode={mode} run={run}/>}
  {!x.closed&&mode==="employer"&&(publicCompany?<div className={stack}>
   <p>{x.shared?"Public on the web":"Visible to verified TuLinkUp students only"}</p>
   {x.shared&&<><Link href={jobPath(x.id)} className="font-semibold text-[#26469b]">View public job page →</Link><ShareJob id={x.id} title={x.info.title}/></>}

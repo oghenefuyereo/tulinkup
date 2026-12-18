@@ -8,7 +8,7 @@ const secret=()=>randomBytes(32).toString("hex");
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const token=/^[a-f0-9]{64}$/;
 const passwords=require("./employerPassword");
-const common={network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
+const common={editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
  brand:"",saveBrand:"revision about industry location visible image logo",shareJob:"id revision visible",
@@ -16,7 +16,7 @@ const shapes={
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
  password:"email password",setPassword:"email password token",request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
  admin:{employers:"page",verify:"id revision state note"},
- student:{detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
+ student:{alerts:"",addAlert:"filter query type arrangement location days consent",pauseAlert:"id",resumeAlert:"id",deleteAlert:"id",detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
 function deny(code="22023"){throw Object.assign(new Error("Recruitment unavailable"),{code});}
 function str(v,max,min=1){
@@ -38,6 +38,7 @@ function validate(mode,b,origin){
  const spec=shapes[mode];
  if(!spec||typeof b?.op!=="string"||!Object.hasOwn(spec,b.op))deny();
  const op=b.op,keys=spec[op]?spec[op].split(" "):[];
+ if(op==="browse"&&"sort" in b)keys.push("type","arrangement","location","days","sort");
  if(mode==="school"||mode==="employer"&&!["exchange","request","password","setPassword"].includes(op)){
   keys.push("session");if(typeof b.session!=="string"||!token.test(b.session))deny("42501");
  }
@@ -73,9 +74,9 @@ function validate(mode,b,origin){
    location:str(d.location,100,0),pay:str(d.pay,120,0)
   }};
  }
- if(op==="publish"){
+ if(op==="publish"||op==="editJob"){
   if((mode!=="school"&&d.type==="Campus event")||!["Full-time","Part-time","Internship","Co-op","Contract","Campus event"].includes(d.type)||!["Remote","Hybrid","On-site"].includes(d.arrangement)||typeof d.deadline!=="string"||!Number.isFinite(Date.parse(d.deadline))||new Date(d.deadline).toISOString()!==d.deadline)deny();
-  return {id:d.id,deadline:d.deadline,info:{title:str(d.title,110,3),description:str(d.description,3500,30),location:str(d.location,100),pay:str(d.pay,120),type:d.type,arrangement:d.arrangement}};
+  return {id:d.id,...(op==="editJob"?{revision:d.revision}:{}),deadline:d.deadline,info:{title:str(d.title,110,3),description:str(d.description,3500,30),location:str(d.location,100),pay:str(d.pay,120),type:d.type,arrangement:d.arrangement}};
  }
  if(op==="saveProfile")return {profile:{headline:str(d.headline,120,3),skills:str(d.skills,500,2),experience:str(d.experience,1500,0),portfolio:d.portfolio?url(d.portfolio):"",certificate:d.certificate?url(d.certificate):""}};
  if(op==="apply"){
@@ -98,7 +99,16 @@ function validate(mode,b,origin){
   }
   delete d.url;
  }
- if(op==="browse"){d.query=str(d.query,100,0);if(!["all","saved","placements","campus"].includes(d.filter))deny();}
+ if(op==="browse"||op==="addAlert"){
+  d.query=str(d.query,100,0);
+  if(!["all","placements","campus",...(op==="browse"?["saved","matches"]:[])].includes(d.filter))deny();
+  if("type" in d){
+   d.location=str(d.location,100,0);
+   if(!["","Remote","Hybrid","On-site"].includes(d.arrangement)||!["","1","7","30"].includes(d.days)||
+    !["","Full-time","Part-time","Contract","Internship","Co-op","Campus event"].includes(d.type)||
+    (op==="browse"&&!["newest","deadline"].includes(d.sort)))deny();
+  }
+ }
  if(op==="mine"&&!["all","interviews"].includes(d.filter))deny();
  if(op==="save"&&typeof d.saved!=="boolean")deny();
  return d;
@@ -144,6 +154,17 @@ function createRecruitment({db,origin,mail=sendEmail}){
   return value;
  }
  let timer,running;
+ async function alerts(){
+  const run=(op,data)=>rpc("digest",null,null,null,op,data);
+  for(let i=0;i<20;i++){
+   const item=await run("claim",{});
+   if(item.skip)continue;
+   if(!item.id)break;
+   const sent=await deliver(item.to,"alerts:"+item.id,"New matches for your TuLinkUp job alerts",
+    "New opportunities match your saved searches. Sign in to see current openings or pause or delete your alerts under Job alerts.",origin+"/jobs?alerts=1");
+   await run("finish",{id:item.id,lease:item.lease,sent});
+  }
+ }
  async function drain(){
   const run=(action,data)=>rpc("mail",null,null,null,action,data);
   for(let i=0;i<10;i++){
@@ -157,7 +178,7 @@ function createRecruitment({db,origin,mail=sendEmail}){
    await run("finish",{id:item.id,lease:item.lease,sent});
   }
  }
- function tick(){return running??=drain().catch(()=>console.warn("Recruitment worker unavailable")).finally(()=>{running=null;});}
+ function tick(){return running??=Promise.allSettled([drain(),alerts()]).then(results=>{if(results.some(r=>r.status==="rejected"))console.warn("Recruitment worker unavailable");}).catch(()=>console.warn("Recruitment worker unavailable")).finally(()=>{running=null;});}
  async function publicPage(kind,id,page="0"){
   if(!["company","job","logo"].includes(kind)||typeof id!=="string"||!uuid.test(id)||typeof page!=="string"||!/^([0-9]{1,4}|10000)$/.test(page))deny("P0404");
   const result=await rpc("web",null,null,null,kind,{id,page:Number(page)});
