@@ -67,7 +67,7 @@ async function authenticate(run,origin,b,ip){
   const proof=hash(address.email),row=await rpc("lookup",proof,{...address,source:hash(ip||"shared")});
   if(!await passwords.matches(b.password,row.pw))deny();
   await rpc("password",proof,{...address,pw:row.pw,ticket:hash(ticket)});
-  return {ticket};
+  return {ticket,setup:false};
  }
  if(b.op!=="begin")deny();
  exact(b,["token","password","recovery"]);
@@ -77,7 +77,7 @@ async function authenticate(run,origin,b,ip){
  const d={staff:row.staff,ticket:hash(ticket)};
  if(b.recovery)d.backup=hash(b.recovery);
  const setup=row.setup||!!b.recovery;
- const result={ticket};
+ const result={ticket,setup};
  if(setup){
   const seed=randomBytes(20);
   result.seed=base32(seed);result.recovery=randomBytes(16).toString("hex");

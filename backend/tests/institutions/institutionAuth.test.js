@@ -20,7 +20,7 @@ test("Enrollment stores encrypted seed, only valid TOTP finishes",async()=>{
   assert.equal(op,"finish");finished++;return {saved:true};
  };
  const r=await authenticate(run,origin,begin);
- assert.ok(!r.session);assert.ok(!JSON.stringify(data).includes(r.seed));assert.notEqual(r.recovery,data.newBackup);
+ assert.equal(r.setup,true);assert.ok(!r.session);assert.ok(!JSON.stringify(data).includes(r.seed));assert.notEqual(r.recovery,data.newBackup);
  const raw=open(origin,staff,data.sealed);assert.equal(base32(raw),r.seed);
  assert.throws(()=>open(origin+"2",staff,data.sealed));assert.throws(()=>open(origin,crypto.randomUUID(),data.sealed));
  const step=Math.floor(Date.now()/30000),code=totp(raw,step),b={op:"factor",ticket:r.ticket,remember:false,code};
@@ -33,12 +33,12 @@ test("Password proof only returns ticket and keeps plaintext out of SQL",async()
  const run=async(sql,[op,proof,d])=>{
   assert.ok(!JSON.stringify(d).includes(password.password));return op==="lookup"?{pw}:{setup:false};
  };
- const r=await authenticate(run,origin,password);assert.deepEqual(Object.keys(r),["ticket"]);
+ const r=await authenticate(run,origin,password);assert.deepEqual(Object.keys(r),["ticket","setup"]);assert.equal(r.setup,false);
  await assert.rejects(authenticate(run,origin,{...password,password:"incorrect password"}),{code:"42501"});
 });
 test("Enrolled user gets no seed or recovery key",async()=>{
  const r=await authenticate(async()=>({staff,setup:false}),origin,begin);
- assert.deepEqual(Object.keys(r),["ticket"]);
+ assert.deepEqual(Object.keys(r),["ticket","setup"]);assert.equal(r.setup,false);
 });
 test("Invalid session injection rejected",async()=>await assert.rejects(authenticate(null,origin,{...begin,session:token}),{code:"22023"}));
 test("Attempt limit survives failed codes",async()=>await assert.rejects(authenticate(async()=>({limited:true}),origin,{op:"factor",ticket:token,remember:false,code:"000000"}),{code:"P0429"}));
@@ -53,4 +53,8 @@ test("Recovery submits only the old code digest and prepares fresh secrets",asyn
  assert.equal(sent.backup,digest(recovery));assert.equal(sent.newBackup,digest(r.recovery));
  assert.notEqual(sent.backup,sent.newBackup);assert.ok(!r.session);
  assert.equal(base32(open(origin,staff,sent.sealed)),r.seed);
+});
+
+test("Unconfigured account cannot start a password challenge",async()=>{
+ let calls=0; await assert.rejects(authenticate(async(sql,[op])=>{calls++;assert.equal(op,"lookup");return {pw:null};},origin,password),{code:"42501"});assert.equal(calls,1);
 });
