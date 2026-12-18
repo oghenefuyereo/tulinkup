@@ -327,12 +327,12 @@ export function AuthForm({
 
   // Display the login or registration form.
   return (
-    <div className="flex min-h-[calc(100vh-72px)] bg-[#f7f9fd]">
+    <div className="flex min-h-[calc(100dvh-128px)] bg-[#f7f9fd]">
       {/* Display the branding section on larger screens. */}
       <div className="hidden w-[44%] flex-col justify-center gap-12 bg-[#173472] p-12 text-white lg:flex">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#f5c518]">
-            Learn. Practice. Build.
+            Learn. Practice. Build. Connect. Grow.
           </p>
 
           {/* Change the heading depending on the form mode. */}

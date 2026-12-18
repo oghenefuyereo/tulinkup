@@ -1,3 +1,9 @@
+// Authentication pages always use the logo-only layout, regardless of session state.
+export function isMinimalAuthRoute(pathname) {
+  return typeof pathname === "string" &&
+    /^\/(?:login|register|forgot-password|reset-password|verify-email)\/?$/.test(pathname);
+}
+
 // Identify the focused conferencing route without changing navigation elsewhere.
 export function isMeetingRoomRoute(pathname) {
   return (

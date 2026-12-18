@@ -14,7 +14,7 @@ import Link from "next/link";
 
 // Import usePathname to detect changes in the current page.
 import { usePathname } from "next/navigation";
-import { isAccountEntryPath, isMeetingRoomRoute, isPlatformRoute } from "@/lib/platformRoutes";
+import { isAccountEntryPath, isMeetingRoomRoute, isPlatformRoute, isMinimalAuthRoute } from "@/lib/platformRoutes";
 
 // Import the icons and logo used in the header.
 import { Icon } from "./Icons";
@@ -112,6 +112,17 @@ export function Header() {
   const isDashboardRoute =
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/");
+
+  // Authentication pages must never show search, account controls or menus.
+  if (isMinimalAuthRoute(pathname)) {
+    return (
+      <header aria-label="TuLinkUp authentication header" className="border-b border-[#e7eaf1] bg-white">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center px-5 sm:px-6">
+          <Logo />
+        </div>
+      </header>
+    );
+  }
 
   // Employer sign-in uses a dedicated session, including when a personal account is open.
   if (pathname === "/dashboard/employer" || pathname === "/employers") {
@@ -547,5 +558,18 @@ export function Header() {
         </div>
       )}
     </header>
+  );
+}
+
+// Keep legal links available without restoring the global navigation.
+export function AuthFooter() {
+  const pathname = usePathname();
+  if (!isMinimalAuthRoute(pathname)) return null;
+  return (
+    <footer className="flex min-h-14 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-[#e7eaf1] bg-white px-4 py-3 text-xs text-[#68758c]">
+      <Link href="/terms" className="hover:underline">Terms</Link>
+      <Link href="/privacy" className="hover:underline">Privacy</Link>
+      <span>© 2026 TuLinkUp</span>
+    </footer>
   );
 }

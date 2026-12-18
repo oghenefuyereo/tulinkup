@@ -1,6 +1,6 @@
 
 // Import the main website header.
-import { Header } from "@/components/Header";
+import { Header, AuthFooter } from "@/components/Header";
 import { AuthProvider } from "@/context/AuthContext";
 import { RealtimeProvider } from "@/context/RealtimeContext";
 import { PublicPresenceProvider } from "@/context/PublicPresenceContext";
@@ -100,6 +100,7 @@ export default function RootLayout({ children }) {
               <div id="main-content" tabIndex={-1}>
                 {children}
               </div>
+              <AuthFooter />
               </UnreadMessagesProvider>
             </PublicPresenceProvider>
           </RealtimeProvider>
