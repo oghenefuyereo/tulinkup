@@ -25,12 +25,12 @@ import { UserAvatar } from "./UserAvatar";
 import {canUseMeetings} from "@/lib/meetingsClient";
 
 const browseLinks = [
-  ["/tutors", "Find a tutor"],
-  ["/group-classes", "Group classes"],
-  ["/courses", "Courses"],
-  ["/campus", "Campus"],
-  ["/community", "Community"],
-  ["/jobs", "Jobs"],
+  ["/tutors", "Find a tutor", "search"],
+  ["/group-classes", "Group classes", "calendar"],
+  ["/courses", "Courses", "courses"],
+  ["/campus", "Campus", "campus"],
+  ["/community", "Community", "community"],
+  ["/jobs", "Jobs", "briefcase"],
 ];
 
 function AccountMenu({ user, dashboard, logout }) {
@@ -60,6 +60,7 @@ function AccountMenu({ user, dashboard, logout }) {
 
   const close = () => setExpanded(false);
   const row = "flex min-h-11 w-full items-center gap-4 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-[#f3f6fc] focus-visible:bg-[#edf1fa]";
+  const sectionTitle = "px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-[#566680] lg:hidden";
   const accounts = [
     [dashboard, "Dashboard", "dashboard"],
     ["/profile", "My profile", "user"],
@@ -90,6 +91,7 @@ function AccountMenu({ user, dashboard, logout }) {
         <nav
           id="feed-account-menu"
           aria-label="Account navigation"
+          data-member-menu={user ? "" : undefined}
           className="absolute right-3 top-full z-50 mt-2 max-h-[calc(100dvh-9rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[#e3e7ef] bg-white p-3 text-[#17233d] shadow-[0_10px_28px_rgba(23,52,114,0.14)] sm:right-6 sm:max-h-[calc(100dvh-6rem)] lg:right-0 lg:mt-6 lg:w-[268px]"
         >
           {user ? <>
@@ -100,6 +102,7 @@ function AccountMenu({ user, dashboard, logout }) {
                 <p className="mt-1 text-xs font-medium capitalize text-[#566680]">{user.role} account</p>
               </div>
             </div>
+            <h2 className={sectionTitle}>Account</h2>
             {accounts.map(([href, label, icon]) => (
               <Link key={href} href={href} onClick={close} className={row}>
                 <Icon name={icon} className="h-5 w-5 text-[#173472]" />{label}
@@ -111,9 +114,12 @@ function AccountMenu({ user, dashboard, logout }) {
               <Link href="/register" onClick={close} className="btn-primary">Get started</Link>
             </div>
           )}
-          <div className={user ? "lg:hidden" : undefined}>
-            {browseLinks.map(([href, label]) => (
-              <Link key={href} href={href} onClick={close} className={row}>{label}</Link>
+          <div className={user ? "mt-2 border-t border-[#e7eaf1] pt-1 lg:hidden" : undefined}>
+            {user && <h2 className={sectionTitle}>Explore</h2>}
+            {browseLinks.map(([href, label, icon]) => (
+              <Link key={href} href={href} onClick={close} className={row}>
+                {user && <Icon name={icon} className="h-5 w-5 text-[#173472]" />}{label}
+              </Link>
             ))}
           </div>
           {user && (

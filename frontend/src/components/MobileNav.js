@@ -125,6 +125,7 @@ export function MobileNav({ role }) {
     <nav
       // Provide an accessible name for the navigation.
       aria-label="Mobile navigation"
+      data-bottom-nav=""
 
       // Keep the navigation fixed at the bottom of smaller screens.
       className="mobile-safe fixed inset-x-0 bottom-0 z-50 border-t-4 border-[#f5c518] bg-[#26469b] lg:hidden"

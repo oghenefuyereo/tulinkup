@@ -18,6 +18,16 @@ export function Icon({ name, ...props }) {
       </>
     ),
 
+    campus: (
+      <path d="M2 9h20L12 3 2 9Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20" />
+    ),
+    community: (
+      <>
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2 20v-1a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 4 5v1" />
+      </>
+    ),
+
     briefcase: (
       <>
         <rect x="3" y="7" width="18" height="14" rx="2" />

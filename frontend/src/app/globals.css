@@ -145,3 +145,24 @@
 .figma-bypass-link:focus {
   transform: translateY(0);
 }
+
+/* The bottom bar switches between Courses and Meetings. Match what it renders,
+   keeping all destinations available on pages without the bar. */
+@media (width < 64rem) {
+  body:has([data-bottom-nav] a[href="/tutors"]) [data-member-menu] a[href="/tutors"],
+  body:has([data-bottom-nav] a[href="/group-classes"]) [data-member-menu] a[href="/group-classes"],
+  body:has([data-bottom-nav] a[href="/meetings"]) [data-member-menu] a[href="/meetings"],
+  body:has([data-bottom-nav] a[href="/courses"]) [data-member-menu] a[href="/courses"] {
+    display: none;
+  }
+
+  body:has([data-bottom-nav]) [data-member-menu] {
+    max-height: calc(100dvh - 13rem - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (40rem <= width < 64rem) {
+  body:has([data-bottom-nav]) [data-member-menu] {
+    max-height: calc(100dvh - 10rem - env(safe-area-inset-bottom, 0px));
+  }
+}

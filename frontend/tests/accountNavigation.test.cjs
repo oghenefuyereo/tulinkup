@@ -283,3 +283,19 @@ test("Account menu links respect role and meeting eligibility", () => {
     }
   }
 });
+
+test("Mobile menu groups account and exploration links and supports both bottom bars", () => {
+  for (const meetingsEnabled of [false, true]) {
+    const { render } = setup({ role: "student", meetingsEnabled });
+    const header = render("components/Header", "Header");
+    const bar = render("components/MobileNav", "MobileNav");
+    assert.match(header, /data-member-menu/);
+    assert.match(header, />Account<.*>Dashboard<.*>Explore<.*>Campus<.*>Community<.*>Jobs<.*>Log out</s);
+    assert.match(bar, /data-bottom-nav/);
+    assert.equal(bar.includes('href="/meetings"'), meetingsEnabled);
+    assert.equal(bar.includes('href="/courses"'), !meetingsEnabled);
+    for (const href of ["/tutors", "/group-classes", "/courses", "/campus", "/community", "/jobs"]) {
+      assert.ok(header.includes(`href="${href}"`));
+    }
+  }
+});
