@@ -3,7 +3,8 @@ import Link from "next/link";
 import {useEffect,useState,useRef} from "react";
 import {useAuth} from "@/context/AuthContext";
 import {partnershipRequest} from "@/lib/partnershipRequest";
-import {sessionTime} from "@/lib/courseSessionTime.mjs";
+import {draftRequirements} from "@/lib/draftRequirements.mjs";
+import {sessionTime,localInput} from "@/lib/courseSessionTime.mjs";
 import {readPdf,download} from "./campus/PeerApplications";
 
 const card="panel min-w-0 space-y-4 break-words p-5",stack="min-w-0 space-y-4",row="flex flex-wrap items-center gap-3";
@@ -39,7 +40,7 @@ function usePanel(mode,params){
   api(mode,JSON.parse(key)).then(result=>{if(active)set({key,version,result});}).catch(err=>{if(active)set({key,version,error:err});});
   return ()=>{active=false;};
  },[key,mode,version]);
- const current=data?.key===key&&data.version===version?data:null;
+ const current=data?.key===key&&(data.version===version||params.op==="account"&&data.result)?data:null;
  function refresh(){bump(n=>n+1);}
  async function run(body,success="Saved.",callback){
   if(guard.current)return;
@@ -48,11 +49,11 @@ function usePanel(mode,params){
    const payload=body.file instanceof File?{...body,file:await readPdf(body.file)}:body;
    const result=await api(mode,payload);
    callback?.(result);
-   if(body.op!=="resume"){say(success);refresh();}
+   if(body.op!=="resume"){if(["logout","exchange"].includes(body.op))set(null);say(success);refresh();}
   }catch(err){say(errorText(err));}finally{guard.current=false;disable(false);}
  }
  const feedback=<div className={row}><p role="status">{busy?"Saving…":!current?"Loading…":message||((mode==="employer"&&params.op==="account"&&[401,403].includes(current.error?.status))?"":current.error?errorText(current.error):"")}</p>
- <Action onClick={()=>{say("");refresh();}}>Refresh</Action></div>;
+ <Action onClick={()=>{say("");refresh();}}>{params.op==="account"?"Refresh status":"Refresh"}</Action></div>;
  return {data:current?.result,error:current?.error,feedback,run,busy};
 }
 function Pager({page,more,go}){
@@ -202,6 +203,119 @@ function Postings({mode}){
  {!x.closed&&<Action onClick={()=>window.confirm("Close this posting to new applications?")&&run({op:"close",job:x.id},"Posting closed.")}>Close posting</Action>}</div></article>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
 }
+function CompanyForm({data,run}){
+ const pending=data.state==="pending";
+ const domain=data.email.split("@")[1];
+ return <details className={card} open={data.state==="declined"}>
+  <summary className="cursor-pointer font-bold text-[#173472]">{pending?"Review company details":"Complete company verification"}</summary>
+  <form className={stack} onSubmit={e=>{
+   e.preventDefault();const f=fields(e);
+   run({...f,op:"register",revision:data.revision,consent:f.consent==="on"},"Company details submitted for review.");
+  }}>
+   <p>We check your company and authority to hire before enabling publication. Use a website matching your work email domain.</p>
+   <Field name="name" label="Company name" value={data.profile?.name} minLength={2} maxLength={120}/>
+   <Field name="website" label="Company website" type="url" value={data.profile?.website||"https://"+domain} maxLength={500}/>
+   <div className="grid gap-4 sm:grid-cols-2">
+    <Field name="representative" label="Your name" value={data.profile?.representative} minLength={2} maxLength={100}/>
+    <Field name="role" label="Your job title" value={data.profile?.role} maxLength={80}/>
+   </div>
+   <Field name="about" label="Company overview for applicants (optional)" area optional maxLength={800} value={data.profile?.about}/>
+   <label className="block"><input type="checkbox" name="consent" required/> I am authorized to recruit for this company and will use applicant information only for recruitment.</label>
+   <button className="btn-primary">{pending?"Update details for review":"Submit for approval"}</button>
+  </form>
+ </details>;
+}
+
+function DraftPreview({info,company,deadline}){
+ return <article className="space-y-2 whitespace-pre-wrap rounded-xl border bg-white p-4 text-slate-800">
+  <p className="text-sm font-bold text-[#26469b]">Private preview · {company||"Your company"}</p>
+  <h3 className={heading}>{info.title||"Job title"}</h3>
+  <p>{info.type} · {info.location||"Location pending"} · {info.arrangement}</p>
+  <p>{info.pay||"Compensation pending"}</p>
+  <p>{deadline?"Closes "+when(deadline):"Deadline pending"}</p>
+  <p>{info.description||"Add a description to help students understand the role."}</p>
+ </article>;
+}
+
+function DraftEditor({draft,company,save,cancel}){
+ const [preview,show]=useState(null);
+ return <form className={card} onChange={()=>show(null)} onSubmit={e=>{
+  e.preventDefault();
+  const values=fields(e),date=values.deadline;
+  save({...values,deadline:date?new Date(date).toISOString():null});
+ }}>
+  <h3 className={heading}>{draft.revision?"Edit draft":"New job draft"}</h3>
+  <p>Only the title is needed to save. Dates are shown in your local time zone.</p>
+  <Field name="title" label="Job title" minLength={3} maxLength={110} value={draft.info?.title}/>
+  <div className="grid gap-4 sm:grid-cols-2">
+   <Field name="type" label="Opportunity type" value={draft.info?.type} choices={["Full-time","Part-time","Internship","Co-op","Contract"]}/>
+   <Field name="arrangement" label="Work setting" value={draft.info?.arrangement} choices={["On-site","Remote","Hybrid"]}/>
+   <Field name="location" label="Location and eligibility" value={draft.info?.location} optional maxLength={100}/>
+   <Field name="pay" label="Compensation including currency" value={draft.info?.pay} optional maxLength={120}/>
+  </div>
+  <Field name="description" label="Description and requirements" area rows={6} optional maxLength={3500} value={draft.info?.description}/>
+  <Field name="deadline" label="Application deadline" type="datetime-local" optional value={draft.deadline?localInput(new Date(draft.deadline)):""}/>
+  {preview&&<DraftPreview info={preview} company={company} deadline={preview.deadline}/>}
+  <div className={row}>
+   <button className="btn-primary">Save draft</button>
+   <Action onClick={e=>show(Object.fromEntries(new FormData(e.currentTarget.form)))}>Preview</Action>
+   <Action onClick={()=>window.confirm("Discard unsaved changes?")&&cancel()}>Cancel</Action>
+  </div>
+ </form>;
+}
+
+function EmployerWorkspace({data:account,run:accountAction}){
+ const [page,go]=useState(0),[editor,edit]=useState(null);
+ const {data,feedback,busy,run}=usePanel("employer",{op:"drafts",page});
+ const approved=account.state==="approved";
+ const company=account.profile?.name;
+ const status={
+  new:["Your employer dashboard is ready","Start a private job draft now. Complete company verification when you’re ready to publish."],
+  pending:["Your company is under review","Keep preparing jobs while we review your details. Once approved, you choose which drafts to publish."],
+  declined:["Your company needs another review","Your drafts are private. Check the review message and update your company details."],
+  approved:["Your company is approved","Review each saved draft before publishing it to verified students."]
+ }[account.state];
+ if(!status)return <p>Recruitment access is suspended.</p>;
+ return <div className={stack}>
+  <section className="space-y-2 rounded-xl border border-blue-100 bg-blue-50 p-5">
+   <p className="text-sm font-semibold text-[#26469b]">Email verified{company?" · "+company:""}</p>
+   <h2 className={heading}>{status[0]}</h2><p>{status[1]}</p>
+   {!approved&&<p className="text-sm">Publishing and applicant access unlock after company approval.</p>}
+  </section>
+  <fieldset disabled={busy} className={stack}>
+   <div className="flex flex-wrap items-center justify-between gap-3">
+    <h2 className={heading}>Private job drafts</h2>
+    {!editor&&<Action className="btn-primary" onClick={()=>edit({id:crypto.randomUUID()})}>+ Create job draft</Action>}
+   </div>
+   {feedback}
+   {editor?<DraftEditor key={editor.id} draft={editor} company={company} cancel={()=>edit(null)} save={values=>{
+    const op=editor.revision?{op:"editDraft",revision:editor.revision}:{op:"createDraft"};
+    run({...values,...op,id:editor.id},"Draft saved privately.",()=>{edit(null);go(0);});
+   }}/>:<>
+    {data?.items.length===0&&<p className={card}>No drafts here yet. Start with a job title and add the details later.</p>}
+    {data?.items.map(x=>{
+     const id={id:x.id,revision:x.revision};
+     const missing=draftRequirements(x);
+     return <article key={x.id} className={card}>
+      <h3 className={heading}>{x.info.title}</h3>
+      <p>{x.info.type} · {x.info.arrangement} · Saved {when(x.changed)}</p>
+      <details><summary className="cursor-pointer font-semibold">Preview job</summary><DraftPreview info={x.info} company={company} deadline={x.deadline}/></details>
+      {missing.length>0&&<p className="text-sm text-slate-600">Before publishing, add {missing.join(", ")}.</p>}
+      <div className={row}>
+       <Action onClick={()=>edit(x)}>Edit draft</Action>
+       {approved&&<button className="btn-primary" disabled={!!missing.length} onClick={()=>window.confirm("Publish this saved job to verified students? Published details are fixed.")&&run({...id,op:"publishDraft"},"Job published. See Recruitment below.",()=>go(0))}>Publish job</button>}
+       <Action onClick={()=>window.confirm("Permanently delete this private draft?")&&run({...id,op:"deleteDraft"},"Draft deleted.",()=>go(0))}>Delete</Action>
+      </div>
+     </article>;
+    })}
+    <Pager page={page} more={data?.more} go={go}/>
+   </>}
+  </fieldset>
+  {!editor&&!approved&&<CompanyForm data={account} run={accountAction}/>}
+  {!editor&&approved&&<Recruiter key={data?.items.map(x=>x.id).join(",")||"empty"} mode="employer"/>}
+ </div>;
+}
+
 export function Employer(){
  const [login,show]=useState(false);
  const {data,feedback,run,busy,error}=usePanel("employer",{op:"account"});
@@ -209,33 +323,21 @@ export function Employer(){
   const timer=setTimeout(()=>show(true),0);return ()=>clearTimeout(timer);
  }},[]);
  return <fieldset disabled={busy} className={stack}>
- <Banner title="Recruit with TuLinkUp"><p>Find students for internships, co-op placements and jobs. Use your work email to register or return to your dashboard.</p></Banner>
+ <Banner title="Recruit with TuLinkUp"><p>Verify your work email to open your dashboard and start drafting jobs.</p></Banner>
  {login?<section className={card}><h2 className={heading}>Confirm employer sign-in</h2>
  <Action onClick={()=>run({op:"exchange",token:new URLSearchParams(window.location.hash.slice(1)).get("login")},"Signed in.",()=>{window.history.replaceState(null,"","/employers");show(false);})}>Continue to employer dashboard</Action>
  <Link href="/employers" onClick={()=>show(false)}>Request another link</Link></section>:!data&&error&&<form className={card} onSubmit={e=>{
   e.preventDefault();run({op:"request",email:fields(e).email},"Check your work inbox for a private sign-in link. Allow a minute before requesting another.");
  }}>
  <Field name="email" label="Work email" type="email" maxLength={254}/>
- <p>Use an address on your company website domain. New employers need TuLinkUp approval to post jobs.</p>
+ <p>Use your company email to register or sign in. No password required.</p>
  <button className="btn-primary">Email me a sign-in link</button>
  </form>}
  {feedback}
  {data&&!login&&<>
- <div className={row}><strong>{data.email} · {data.state}</strong><Action onClick={()=>run({op:"logout"},"Signed out.")}>Sign out</Action></div>
+ <div className={row}><strong>{data.email}</strong><Action onClick={()=>run({op:"logout"},"Signed out.")}>Sign out</Action></div>
  {data.reason&&<p>Review message · {data.reason}</p>}
- {["new","declined"].includes(data.state)?<form className={card} onSubmit={e=>{
-  e.preventDefault();const f=fields(e);
-  run({...f,op:"register",revision:data.revision,consent:f.consent==="on"},"Submitted for review.");
- }}>
- <h2 className={heading}>Company registration</h2>
- <Field name="name" label="Company name" value={data.profile?.name} minLength={2} maxLength={120}/>
- <Field name="website" label="Official website including https://" type="url" value={data.profile?.website} maxLength={500}/>
- <Field name="representative" label="Your name" value={data.profile?.representative} minLength={2} maxLength={100}/>
- <Field name="role" label="Job title" value={data.profile?.role} maxLength={80}/>
- <Field name="about" label="Company overview for applicants" area minLength={20} maxLength={800} value={data.profile?.about}/>
- <label className="block"><input type="checkbox" name="consent" required/> I am authorized to recruit for this company and will use applicant information only for recruitment.</label>
- <button className="btn-primary">Submit for approval</button></form>:
- data.state==="approved"?<><h2 className={heading}>{data.profile.name}</h2><Recruiter mode="employer"/></>:<p>{data.state==="pending"?"Your registration is under review.":"Recruitment access is suspended."}</p>}
+ {data.state==="suspended"?<p>Recruitment access is suspended.</p>:<EmployerWorkspace key={data.email} data={data} run={run}/>}
  </>}</fieldset>;
 }
 export function EmployerReview(){

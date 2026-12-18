@@ -9,7 +9,10 @@ const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const token=/^[a-f0-9]{64}$/;
 const common={network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
- school:common,employer:{...common,request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
+ school:common,employer:{...common,
+ drafts:"page",createDraft:"id title type location arrangement pay description deadline",
+ editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
+ request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
  admin:{employers:"page",verify:"id revision state note"},
  student:{browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
@@ -47,7 +50,15 @@ function validate(mode,b,origin){
  if(op==="exchange"){if(typeof d.token!=="string"||!token.test(d.token))deny();return {};}
  if(op==="register"){
   const site=new URL(url(d.website));
-  return {revision:d.revision,domain:site.hostname.replace(/^www\./,""),profile:{name:str(d.name,120,2),website:site.origin,representative:str(d.representative,100,2),role:str(d.role,80),about:str(d.about,800,20)}};
+  return {revision:d.revision,domain:site.hostname.replace(/^www\./,""),profile:{name:str(d.name,120,2),website:site.origin,representative:str(d.representative,100,2),role:str(d.role,80),about:str(d.about,800,0)}};
+ }
+ if(op==="createDraft"||op==="editDraft"){
+  if(!["Full-time","Part-time","Internship","Co-op","Contract"].includes(d.type)||!["Remote","Hybrid","On-site"].includes(d.arrangement))deny();
+  if(d.deadline!==null&&(typeof d.deadline!=="string"||!Number.isFinite(Date.parse(d.deadline))||new Date(d.deadline).toISOString()!==d.deadline))deny();
+  return {id:d.id,...(op==="editDraft"?{revision:d.revision}:{}),deadline:d.deadline,info:{
+   title:str(d.title,110,3),type:d.type,arrangement:d.arrangement,description:str(d.description,3500,0),
+   location:str(d.location,100,0),pay:str(d.pay,120,0)
+  }};
  }
  if(op==="publish"){
   if((mode!=="school"&&d.type==="Campus event")||!["Full-time","Part-time","Internship","Co-op","Contract","Campus event"].includes(d.type)||!["Remote","Hybrid","On-site"].includes(d.arrangement)||typeof d.deadline!=="string"||!Number.isFinite(Date.parse(d.deadline))||new Date(d.deadline).toISOString()!==d.deadline)deny();
