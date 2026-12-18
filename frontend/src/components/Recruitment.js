@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import {ShareJob,CompanyIntro,RoleSummary,CompanyLogo} from "./JobSharing";
@@ -10,6 +11,15 @@ import {draftRequirements} from "@/lib/draftRequirements.mjs";
 import {sessionTime,localInput} from "@/lib/courseSessionTime.mjs";
 import {readPdf,download} from "./campus/PeerApplications";
 
+const Thread=dynamic(()=>import("./RecruitmentThread"),{ssr:false,loading:()=> <p>Loading conversation…</p>});
+function Conversation({x,mode}){
+ const [open,toggle]=useState(false);
+ if(x.stage==="withdrawn")return null;
+ return <div className={stack}>
+  <Action aria-expanded={open} onClick={()=>toggle(!open)}>{open?"Close conversation":"Messages & interview"}{!open&&Number(x.unread)>0?" · "+x.unread+" unread":""}</Action>
+  {open&&<Thread mode={mode} id={x.id} request={api}/>}
+ </div>;
+}
 const card="panel min-w-0 space-y-4 break-words p-5",stack="min-w-0 space-y-4",row="flex flex-wrap items-center gap-3";
 const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 font-normal text-slate-900";
 const heading="text-xl font-bold text-[#173472]";
@@ -57,6 +67,7 @@ function usePanel(mode,params){
    if(err.status===429)say("Too many attempts. Try again later.");
    else if(body.op==="password"&&[400,403].includes(err.status))say("Check your work email and password or request a sign-in link.");
    else if(["exchange","setPassword"].includes(body.op)&&[400,403].includes(err.status))say("Check the invited work email or request a fresh link.");
+   else if(body.op==="decision"&&err.status===409)say("Refresh the application. Cancel or end any active interview before changing the decision.");
    else if(body.op==="addAlert"&&err.status===409)say("This search is already saved or you have five alerts. Check Job alerts.");
    else if(body.op==="editJob"&&err.status===400)say("Check the posting details and choose a future deadline within 180 days.");
    else if(body.op==="saveBrand"&&err.status===400)say("Check the profile fields and choose a still logo up to 512 KiB and 4 megapixels.");
@@ -280,7 +291,8 @@ function Board({tab,edit}){
  {data?.items.map(x=>mine?<article className={card} key={x.id}>
  <h2 className={heading}>{x.title}</h2><p>{x.org} · <strong className="capitalize">{x.stage}</strong> · {when(x.changed)}</p>
  {x.note&&<p>Recruiter note · {x.note}</p>}
- {x.invite?<Link className="btn-primary" href={x.invite}>Open interview · {when(x.starts_at)}</Link>:x.stage==="interview"&&<p>This interview link is unavailable. Check Meetings for an accepted invitation.</p>}
+ {x.invite?<Link className="btn-primary" href={x.invite}>Open interview · {when(x.starts_at)}</Link>:x.stage==="interview"&&!x.native_call&&<p>This interview link is unavailable. Check Meetings for an accepted invitation.</p>}
+ <Conversation x={x} mode="student"/>
  {!terminal(x.stage)&&<Action onClick={()=>window.confirm("Withdraw permanently? This removes your application details and résumé. Existing meetings are managed separately.")&&run({op:"withdraw",id:x.id,revision:x.revision},"Application withdrawn.")}>Withdraw</Action>}
  </article>:<article className={card} key={x.id}>
  <div className={row}><CompanyLogo company={x.company}/><div>
@@ -308,7 +320,7 @@ export function Jobs(){
  {tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
  </main>;
 }
-function Candidate({x,job,run}){
+function Candidate({x,job,run,mode}){
  const [state,choose]=useState(""),p=x.details;
  const base={id:x.id,job,revision:x.revision};
  return <article className={card}>
@@ -317,13 +329,14 @@ function Candidate({x,job,run}){
  <div className={row}><External href={p.portfolio}>Portfolio</External><External href={p.certificate}>Certificate</External>
  {x.attached&&<Action onClick={()=>run({...base,op:"resume"},"",r=>download(r.file,"resume.pdf"))}>Download résumé</Action>}</div>
  {x.note&&<p>Shared note · {x.note}</p>}
+ <Conversation x={x} mode={mode}/>
  {!terminal(x.stage)&&<form className={stack} onSubmit={e=>{
   e.preventDefault();const f=fields(e);
   if(window.confirm("Send this decision and note to the applicant?"))run({...base,op:"decision",state,note:f.note,url:f.url||""},"Decision recorded.");
  }}>
  <label className="block font-bold">Review<select required className={field} value={state} onChange={e=>choose(e.target.value)}>
  <option value="">Choose next step</option>{x.stage!=="shortlisted"&&<option value="shortlisted">Shortlist</option>}
- <option value="interview">Invite to interview</option><option value="hired">Mark hired</option><option value="declined">Decline</option></select></label>
+ <option value="interview">Use an existing Meetings link</option><option value="hired">Mark hired</option><option value="declined">Decline</option></select></label>
  {state==="interview"&&<><p>Schedule a one-on-one meeting through a TuLinkUp host account. Create a separate share link for this applicant.</p>
  <Field name="url" label="TuLinkUp meeting invitation URL" type="url"/></>}
  <Field name="note" label="Message to applicant (optional)" area optional maxLength={500}/>
@@ -372,8 +385,9 @@ function Postings({mode,publicCompany}){
  <button className="btn-primary">Publish</button></form></details>}
  {feedback}
  {!data?.items?.length&&data&&<p className={card}>{job?"No applications to review.":"No postings yet."}</p>}
- {data?.items.map(x=>job?<Candidate key={x.id+x.revision} x={x} job={job.id} run={run}/>:<article key={x.id} className={card}>
+ {data?.items.map(x=>job?<Candidate key={x.id+x.revision} x={x} job={job.id} run={run} mode={mode}/>:<article key={x.id} className={card}>
  <h3 className={heading}>{x.info.title}</h3><p>{x.closed?"Closed":"Open"} · {when(x.deadline)} · {x.info.type}</p>
+ {Number(x.unread)>0&&<p className="font-semibold text-[#26469b]">{x.unread} applications with unread messages</p>}
  <p>{x.total} applications · {x.shortlisted} shortlisted · {x.interviews} interviewing · {x.hired} hired</p>
  {!x.closed&&<EditPosting key={x.revision} job={x} mode={mode} run={run}/>}
  {!x.closed&&mode==="employer"&&(publicCompany?<div className={stack}>

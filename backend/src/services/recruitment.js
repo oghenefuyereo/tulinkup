@@ -8,7 +8,8 @@ const secret=()=>randomBytes(32).toString("hex");
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const token=/^[a-f0-9]{64}$/;
 const passwords=require("./employerPassword");
-const common={editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
+const conversation={thread:"id before",sendMessage:"id requestId body",joinCall:"id revision",cancelCall:"id revision"};
+const common={...conversation,offerCall:"id revision starts minutes",endCall:"id revision",editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
  brand:"",saveBrand:"revision about industry location visible image logo",shareJob:"id revision visible",
@@ -16,7 +17,7 @@ const shapes={
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
  password:"email password",setPassword:"email password token",request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
  admin:{employers:"page",verify:"id revision state note"},
- student:{alerts:"",addAlert:"filter query type arrangement location days consent",pauseAlert:"id",resumeAlert:"id",deleteAlert:"id",detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
+ student:{...conversation,acceptCall:"id revision",declineCall:"id revision",alerts:"",addAlert:"filter query type arrangement location days consent",pauseAlert:"id",resumeAlert:"id",deleteAlert:"id",detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
 function deny(code="22023"){throw Object.assign(new Error("Recruitment unavailable"),{code});}
 function str(v,max,min=1){
@@ -48,6 +49,12 @@ function validate(mode,b,origin){
  if("page" in d&&(!Number.isInteger(d.page)||d.page<0||d.page>10000))deny();
  if("revision" in d&&(!Number.isInteger(d.revision)||d.revision<1||d.revision>2147483646))deny();
  if("consent" in d&&d.consent!==true)deny();
+ if(op==="thread"&&(typeof d.before!=="string"||!/^([1-9][0-9]{0,17})?$/.test(d.before)))deny();
+ if(op==="sendMessage"){
+  if(typeof d.requestId!=="string"||!uuid.test(d.requestId))deny();
+  d.body=str(d.body,1500);
+ }
+ if(op==="offerCall"&&(![15,30,45,60].includes(d.minutes)||typeof d.starts!=="string"||!Number.isFinite(Date.parse(d.starts))||new Date(d.starts).toISOString()!==d.starts))deny();
  if(op==="partner"&&!(mode==="school"?["invite","remove"]:["accept","remove"]).includes(d.state))deny();
  if(op==="password"||op==="setPassword"){
   if(typeof d.password!=="string"||d.password.length>128||d.password.trim().length<15||/[\x00-\x1f\x7f]/.test(d.password))deny();
@@ -113,7 +120,8 @@ function validate(mode,b,origin){
  if(op==="save"&&typeof d.saved!=="boolean")deny();
  return d;
 }
-function createRecruitment({db,origin,mail=sendEmail}){
+function createRecruitment({db,origin,mail=sendEmail,provider=()=>require("../config/livekit")}){
+ const rooms=require("./interviewRooms").interviewRooms(origin,provider,async id=>(await rpc("callGuard",null,null,null,"check",{id})).allowed===true);
  async function rpc(mode,actor,version,proof,op,data){
   return (await db.query("SELECT public.hiring_api($1,$2,$3,$4,$5,$6,$7) AS value",[origin,mode,actor,version,proof,op,data])).rows[0].value;
  }
@@ -149,6 +157,8 @@ function createRecruitment({db,origin,mail=sendEmail}){
    d.logo=await require("./jobLogo").normalizeLogo(d.logo);
   }
   const value=await rpc(mode,signed?user.userId:null,mode==="admin"?user.sessionVersion:null,mode==="admin"?user.sessionDigest:signed?null:hash(b.session),op,d);
+  if(op==="joinCall")return rooms.connect(value,mode==="student");
+  if(value.closeRoom)return {saved:true,closed:await rooms.close(value.closeRoom)};
   if(op==="resume")return {file:crypt(origin,d.id,"jobs-pdf",value.resume,true).toString("base64")};
   if(op==="mine")for(const x of value.items)if(x.invite)x.invite=crypt(origin,x.id,"jobs-interview",x.invite,true).toString();
   return value;
@@ -171,6 +181,13 @@ function createRecruitment({db,origin,mail=sendEmail}){
    const item=await run("claim",{});
    if(item.skip)continue;
    if(!item.id)break;
+   if(/^(chat|call)_/.test(item.kind)){
+    const team=item.kind.includes("_team_");
+    const link=team?(item.team==="school"?"/institutions/dashboard":"/employers"):"/jobs?applications=1";
+    const title=({note:"New recruitment message",offer:"Interview invitation",accept:"Interview confirmed",decline:"Interview declined",cancel:"Interview cancelled",reminder:"Interview starting soon"})[item.kind.split("_")[2]]||"Recruitment update";
+    const sent=await deliver(item.to,item.id,"TuLinkUp · "+title,title+". Sign in to your "+(team?"recruitment dashboard":"applications")+" to see the details.",origin+link);
+    await run("finish",{id:item.id,lease:item.lease,sent});continue;
+   }
    const employer=item.kind.startsWith("employer_");
    const path=employer||item.kind==="company_application"?"/employers":item.kind==="school_application"?"/institutions/dashboard":"/jobs?applications=1";
    const msg=employer?"Your employer account review has been updated.":item.kind.endsWith("_application")?"A candidate has applied to one of your listings. Open your recruitment dashboard.":"Your application status has changed. Check My applications for the latest update.";
@@ -184,7 +201,9 @@ function createRecruitment({db,origin,mail=sendEmail}){
   const result=await rpc("web",null,null,null,kind,{id,page:Number(page)});
   return {...result,origin};
  }
- return {call,publicPage,tick,start(){if(!timer){timer=setInterval(tick,30000);timer.unref();void tick();}},stop(){clearInterval(timer);timer=null;return running;}};
+ let cleanupTimer;
+ const cleanup=()=>rooms.clean().catch(()=>console.warn("Interview cleanup unavailable"));
+ return {call,publicPage,tick,guardVerifiedEvent:rooms.guardVerifiedEvent,start(){if(!timer){cleanupTimer=setInterval(cleanup,30000);cleanupTimer.unref();timer=setInterval(tick,30000);timer.unref();void tick();}},stop(){clearInterval(cleanupTimer);clearInterval(timer);timer=null;return running;}};
 }
 function mountRecruitment(app,service){
  const {protect}=require("../middleware/authMiddleware"),{requireAdmin,requireSuperAdmin}=require("../middleware/adminMiddleware");

@@ -40,7 +40,7 @@ function createLiveKitWebhookRouter(
     process.env.LIVEKIT_API_SECRET
   ),
   presenceService = null,
-  meetingRooms = null, demos = null
+  meetingRooms = null, demos = null, recruitment = null
 ) {
   const router = express.Router();
 
@@ -57,6 +57,10 @@ function createLiveKitWebhookRouter(
       return res.sendStatus(401);
     }
 
+    if (event.room?.name?.startsWith?.("hiring-interview-")) {
+      try { if(recruitment) await recruitment.guardVerifiedEvent(event); return res.sendStatus(204); }
+      catch { return res.sendStatus(503); }
+    }
     if (typeof event.room?.name==="string" && event.room.name.startsWith("institution-demo-")) {
       try { if(demos) await demos.guardVerifiedEvent(event); return res.sendStatus(204); }
       catch { return res.sendStatus(503); }

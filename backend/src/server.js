@@ -137,7 +137,7 @@ app.use(
     pool,
     undefined,
     liveKitPresenceService,
-    meetingRoomNamespace() ? meetingRooms : null, demos
+    meetingRoomNamespace() ? meetingRooms : null, demos, recruitment
   )
 );
 
