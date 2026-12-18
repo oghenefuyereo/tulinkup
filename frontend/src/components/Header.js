@@ -113,6 +113,20 @@ export function Header() {
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/");
 
+  // Employer sign-in uses a dedicated session, including when a personal account is open.
+  if (pathname === "/dashboard/employer" || pathname === "/employers") {
+    return (
+      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
+        <div className="mx-auto flex min-h-16 max-w-[1400px] flex-wrap items-center justify-between gap-3 px-3 py-2 sm:px-6">
+          <Logo />
+          <span className="border-l border-slate-200 pl-4 text-sm font-semibold text-[#173472]">
+            Employer portal
+          </span>
+        </div>
+      </header>
+    );
+  }
+
   // Keep only the brand in a meeting room. The room itself provides the back
   // and host controls, so users are not distracted by search or account menus.
   if (isMeetingRoomRoute(pathname)) {

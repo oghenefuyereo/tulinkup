@@ -12,8 +12,8 @@ import {sessionTime,localInput} from "@/lib/courseSessionTime.mjs";
 import {readPdf,download} from "./campus/PeerApplications";
 
 const Thread=dynamic(()=>import("./RecruitmentThread"),{ssr:false,loading:()=> <p>Loading conversation…</p>});
-function Conversation({x,mode}){
- const [open,toggle]=useState(false);
+function Conversation({x,mode,initiallyOpen=false}){
+ const [open,toggle]=useState(initiallyOpen);
  if(x.stage==="withdrawn")return null;
  return <div className={stack}>
   <Action aria-expanded={open} onClick={()=>toggle(!open)}>{open?"Close conversation":"Messages & interview"}{!open&&Number(x.unread)>0?" · "+x.unread+" unread":""}</Action>
@@ -38,7 +38,10 @@ function Banner({title,children}){return <header className="space-y-3 rounded-2x
 async function api(mode,body){
  if(mode==="school")return partnershipRequest("portal",{op:"recruitment",payload:body});
  const r=await fetch("/api/recruitment/"+mode,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(35000)});
- if(!r.ok)throw Object.assign(new Error("request"),{status:r.status});
+ if(!r.ok){
+  if(mode==="employer"&&r.status===401&&window.location.pathname==="/dashboard/employer")window.location.replace("/employers");
+  throw Object.assign(new Error("request"),{status:r.status});
+ }
  return r.json();
 }
 function errorText(e){
@@ -62,13 +65,14 @@ function usePanel(mode,params){
    const payload=body.file instanceof File?{...body,file:await readPdf(body.file)}:body;
    const result=await api(mode,payload);
    callback?.(result);
-   if(body.op!=="resume"){if(["logout","revokeAccess","exchange","password","setPassword"].includes(body.op))set(null);say(success);refresh();}
+   if(body.op!=="resume"){if(["logout","revokeAccess","exchange","password","setPassword"].includes(body.op))set(null);say(typeof success==="function"?success(result):success);refresh();}
   }catch(err){
    if(err.status===428)say("Enter a fresh authenticator code or your one-time recovery code. Wait for a new code if you just used one.");
    else if(body.op==="beginSetup"&&err.status===403)say("Check your current password.");
    else if(err.status===429)say("Too many attempts. Try again later.");
    else if(body.op==="password"&&[400,403].includes(err.status))say("Check your work email and password or request a sign-in link.");
    else if(["exchange","setPassword"].includes(body.op)&&[400,403].includes(err.status))say("Check the invited work email or request a fresh link.");
+   else if(body.op==="inviteRecruiter")say(err.status===409?"An invitation or membership already exists.":"Use a different work address on your company domain. Wait before retrying if you’ve sent several invitations.");
    else if(body.op==="decision"&&err.status===409)say("Refresh the application. Cancel or end any active interview before changing the decision.");
    else if(body.op==="addAlert"&&err.status===409)say("This search is already saved or you have five alerts. Check Job alerts.");
    else if(body.op==="editJob"&&err.status===400)say("Check the posting details and choose a future deadline within 180 days.");
@@ -79,7 +83,7 @@ function usePanel(mode,params){
  }
  const feedback=<div className={row}><p role="status">{busy?"Saving…":!current?"Loading…":message||((mode==="employer"&&params.op==="account"&&[401,403].includes(current.error?.status))?"":current.error?errorText(current.error):"")}</p>
  <Action onClick={()=>{say("");refresh();}}>{params.op==="account"?"Refresh status":"Refresh"}</Action></div>;
- return {data:current?.result,error:current?.error,feedback,run,busy};
+ return {data:current?.result,error:current?.error,feedback,run,busy,message,refresh};
 }
 function Pager({page,more,go}){
  return page||more?<div className={row}><Action disabled={!page} onClick={()=>go(page-1)}>Previous</Action>Page {page+1}<Action disabled={!more} onClick={()=>go(page+1)}>Next</Action></div>:null;
@@ -124,8 +128,8 @@ function Picker({selected,change}){
  <label key={selected.map(x=>x.version).join()}><input name="sampleConsent" required type="checkbox"/> I agree to share the selected items and their links with this recruiter for this application.</label>
  </div>}</fieldset>;
 }
-function ReviewSamples({id,mode}){
- const {data,feedback}=usePanel(mode,{op:"work",id});
+function ReviewSamples({id,mode,teamId}){
+ const {data,feedback}=usePanel(mode,{op:"work",id,...(teamId?{teamId}:{})});
  return <section className={card}><h4 className="font-bold">Selected work samples</h4>{feedback}
  {data&&!data.items.length&&<p>No samples remain available.</p>}
  {data?.items.map((x,i)=><Sample key={i} item={x}/>)}</section>;
@@ -193,7 +197,7 @@ function BrandManager(){
     <BrandEditor key={data.revision} company={data} run={run} busy={busy}/>
    </>}
   </section>
-  {data&&<Recruiter mode="employer" publicCompany={data.visible}/>}
+
  </>;
 }
 function BrandEditor({company,run,busy}){
@@ -359,20 +363,21 @@ export function Jobs(){
  {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
  </main>;
 }
-function Candidate({x,job,run,mode}){
+function Candidate({x,job,run,mode,teamId,showThread=false}){
  const [expanded,toggle]=useState(false);
  const [state,choose]=useState(""),p=x.details;
- const base={id:x.id,job,revision:x.revision};
+ const base={id:x.id,job,revision:x.revision,...(teamId?{teamId}:{})};
  return <article className={card}>
  <h3 className={heading}>{p.name} · {x.stage}</h3><p>{p.email}</p><p>{p.headline}</p>
  <p>Skills · {p.skills}</p><p>{p.experience}</p><p className="whitespace-pre-wrap">{p.letter}</p>
  <div className={row}><External href={p.portfolio}>Portfolio</External><External href={p.certificate}>Certificate</External>
  {x.has_samples&&<Action aria-expanded={expanded} onClick={()=>toggle(!expanded)}>{expanded?"Hide":"View"} work samples</Action>}
- {expanded&&x.has_samples&&<ReviewSamples mode={mode} id={x.id}/>}
+ {expanded&&x.has_samples&&<ReviewSamples mode={mode} id={x.id} teamId={teamId}/>}
  {x.attached&&<Action onClick={()=>run({...base,op:"resume"},"",r=>download(r.file,"resume.pdf"))}>Download résumé</Action>}</div>
  {x.note&&<p>Shared note · {x.note}</p>}
- <Conversation x={x} mode={mode}/>
- {!terminal(x.stage)&&<form className={stack} onSubmit={e=>{
+ {!teamId&&<Conversation x={x} mode={mode} initiallyOpen={showThread}/>}
+ {teamId&&x.stage==="submitted"&&<Action onClick={()=>window.confirm("Shortlist this candidate and notify them?")&&run({...base,op:"decision",state:"shortlisted",note:"",url:""},"Candidate shortlisted.")}>Shortlist candidate</Action>}
+ {!teamId&&!terminal(x.stage)&&<form className={stack} onSubmit={e=>{
   e.preventDefault();const f=fields(e);
   if(window.confirm("Send this decision and note to the applicant?"))run({...base,op:"decision",state,note:f.note,url:f.url||""},"Decision recorded.");
  }}>
@@ -458,7 +463,7 @@ function Postings({mode,publicCompany}){
    if(!window.confirm(x.shared?"Remove this job from the public web? Verified students will still see it.":"Make this entire posting public, including compensation and location? Anyone with the link can view it. Check for private details first."))return;
    run({op:"shareJob",id:x.id,revision:x.revision,visible:!x.shared},x.shared?"Public sharing disabled.":"Public link ready.");
   }}>{x.shared?"Turn off public sharing":"Enable public sharing"}</Action>
- </div>:<a className="font-semibold text-[#26469b]" href="#company-profile">Publish your company profile to share jobs publicly</a>)}
+ </div>:<Link className="font-semibold text-[#26469b]" href="/dashboard/employer#company">Publish your company profile to share jobs publicly</Link>)}
  <div className={row}>{x.moderated?<strong>Removed by TuLinkUp</strong>:<Action onClick={()=>{open(x);go(0);}}>Review applicants</Action>}
  {!x.closed&&<Action onClick={()=>window.confirm("Close this posting to new applications?")&&run({op:"close",job:x.id},"Posting closed.")}>Close posting</Action>}</div></article>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
@@ -466,7 +471,7 @@ function Postings({mode,publicCompany}){
 function CompanyForm({data,run}){
  const pending=data.state==="pending";
  const domain=data.email.split("@")[1];
- return <details className={card} open={data.state==="declined"}>
+ return <details className={card} open={data.state!=="pending"}>
   <summary className="cursor-pointer font-bold text-[#173472]">{pending?"Review company details":"Complete company verification"}</summary>
   <form className={stack} onSubmit={e=>{
    e.preventDefault();const f=fields(e);
@@ -524,8 +529,8 @@ function DraftEditor({draft,company,save,cancel}){
  </form>;
 }
 
-function EmployerWorkspace({data:account,run:accountAction}){
- const [page,go]=useState(0),[editor,edit]=useState(null);
+function EmployerWorkspace({data:account,create=false}){
+ const [page,go]=useState(0),[editor,edit]=useState(create?{}:null);
  const {data,feedback,busy,run}=usePanel("employer",{op:"drafts",page});
  const approved=account.state==="approved";
  const company=account.profile?.name;
@@ -550,7 +555,7 @@ function EmployerWorkspace({data:account,run:accountAction}){
    {feedback}
    {editor?<DraftEditor key={editor.id} draft={editor} company={company} cancel={()=>edit(null)} save={values=>{
     const op=editor.revision?{op:"editDraft",revision:editor.revision}:{op:"createDraft"};
-    run({...values,...op,id:editor.id},"Draft saved privately.",()=>{edit(null);go(0);});
+    run({...values,...op,id:editor.id||crypto.randomUUID()},"Draft saved privately.",()=>{edit(null);go(0);});
    }}/>:<>
     {data?.items.length===0&&<p className={card}>No drafts here yet. Start with a job title and add the details later.</p>}
     {data?.items.map(x=>{
@@ -563,7 +568,7 @@ function EmployerWorkspace({data:account,run:accountAction}){
       {missing.length>0&&<p className="text-sm text-slate-600">Before publishing, add {missing.join(", ")}.</p>}
       <div className={row}>
        <Action onClick={()=>edit(x)}>Edit draft</Action>
-       {approved&&<button className="btn-primary" disabled={!!missing.length} onClick={()=>window.confirm("Publish this saved job to verified students? Published details are fixed.")&&run({...id,op:"publishDraft"},"Job published. See Recruitment below.",()=>go(0))}>Publish job</button>}
+       {approved&&<button className="btn-primary" disabled={!!missing.length} onClick={()=>window.confirm("Publish this saved job to verified students?")&&run({...id,op:"publishDraft"},"Job published. Open My jobs to manage it.",()=>go(0))}>Publish job</button>}
        <Action onClick={()=>window.confirm("Permanently delete this private draft?")&&run({...id,op:"deleteDraft"},"Draft deleted.",()=>go(0))}>Delete</Action>
       </div>
      </article>;
@@ -571,8 +576,7 @@ function EmployerWorkspace({data:account,run:accountAction}){
     <Pager page={page} more={data?.more} go={go}/>
    </>}
   </fieldset>
-  {!editor&&!approved&&<CompanyForm data={account} run={accountAction}/>}
-  {!editor&&approved&&<BrandManager key={data?.items.map(x=>x.id).join(",")||"empty"}/>}
+
  </div>;
 }
 
@@ -636,7 +640,7 @@ function EmployerSecurity({hasPassword,accountRun}){
  const {data,feedback,busy,run}=usePanel("employer",{op:"security"});
  const [seed,setSeed]=useState(""),[backup,store]=useState("");
  const labels={login_password:"Password sign-in",login_link:"Email link sign-in",password_changed:"Password changed",revoked_access:"Access revoked",employer_recovered:"Recovery code used",employer_secured:"Two-step verification enabled"};
- return <details className={card}>
+ return <details className={card} open>
   <summary className="cursor-pointer font-semibold">Account security · {data?(data.enabled?"Two-step verification on":"Two-step verification off"):"Checking…"}</summary>
   {feedback}
   {backup&&<div className="rounded-xl bg-amber-50 p-4">
@@ -715,22 +719,18 @@ export function Employer(){
    return ()=>clearTimeout(timer);
   }
  },[]);
+ useEffect(()=>{
+  if(data&&!link&&!new URLSearchParams(window.location.hash.slice(1)).has("login"))window.location.replace("/dashboard/employer");
+ },[data,link]);
  return <fieldset disabled={busy} className={stack}>
  <Banner title="Recruit with TuLinkUp"><p>Sign in to manage jobs or verify your work email to start drafting.</p></Banner>
  {(link||(!data&&error))&&<EmployerAccess key={link?"link":"entry"} link={link} run={run} finish={()=>show(null)}/>}
- {feedback}
- {data&&!link&&<>
- <div className={row}><strong>{data.email}</strong><Action onClick={()=>run({op:"logout"},"Signed out.")}>Sign out</Action></div>
- <details className={card}>
-  <summary className="cursor-pointer font-bold">{data.hasPassword?"Change password":"Set a password"}</summary>
-  <p>Confirm your work email with a fresh link, then choose Set or reset your password.</p>
-  <Action onClick={()=>run({op:"request",email:data.email},"Check your work inbox for a private link.")}>Send password setup link</Action>
- </details>
- <EmployerSecurity key={data.email} hasPassword={data.hasPassword} accountRun={run}/>
- {data.reason&&<p>Review message · {data.reason}</p>}
- {data.state==="suspended"?<p>Recruitment access is suspended.</p>:<EmployerWorkspace key={data.email} data={data} run={run}/>}
- </>}</fieldset>;
+ {data&&!link?<Link className="btn-primary" href="/dashboard/employer">Open employer dashboard</Link>:feedback}
+ </fieldset>;
 }
+
+export {usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,Network,Analytics,Candidate,EmployerSecurity};
+
 export function EmployerReview(){
  const [page,go]=useState(0);
  const {data,feedback,run,busy}=usePanel("admin",{op:"employers",page});

@@ -13,6 +13,7 @@ const conversation={thread:"id before",sendMessage:"id requestId body",joinCall:
 const common={analytics:"page",work:"id",...conversation,offerCall:"id revision starts minutes",endCall:"id revision",editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
+ desk:"section filter page",reviewApplicant:"id",preferences:"home",team:"page",inviteRecruiter:"email",acceptTeam:"id",removeTeam:"id",
  security:"",beginSetup:"password",confirmSetup:"code",revokeAccess:"",brand:"",saveBrand:"revision about industry location visible image logo",shareJob:"id revision visible",
  drafts:"page",createDraft:"id title type location arrangement pay description deadline",
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
@@ -44,6 +45,11 @@ function validate(mode,b,origin){
   if(typeof b.factor!=="string"||! /^(?:[0-9]{6}|[a-f0-9]{32})?$/.test(b.factor))deny();
   keys.push("factor");
  }
+ if(mode==="employer"&&"teamId" in b){
+  if(typeof b.teamId!=="string"||!uuid.test(b.teamId)||!["desk","reviewApplicant","work","resume","decision"].includes(op)||
+     (op==="decision"&&b.state!=="shortlisted")||(op==="desk"&&b.section!=="applicants"))deny("42501");
+  keys.push("teamId");
+ }
  if(op==="apply"&&"samples" in b){
   keys.push("samples","sampleConsent");
   if(b.sampleConsent!==true||!Array.isArray(b.samples)||!b.samples.length||b.samples.length>3)deny();
@@ -64,6 +70,10 @@ function validate(mode,b,origin){
  if("page" in d&&(!Number.isInteger(d.page)||d.page<0||d.page>10000))deny();
  if("revision" in d&&(!Number.isInteger(d.revision)||d.revision<1||d.revision>2147483646))deny();
  if("consent" in d&&d.consent!==true)deny();
+ if(op==="desk"&&(!["overview","applicants","pipeline","interviews","messages","notifications"].includes(d.section)||
+   !["all","submitted","shortlisted","interview","declined","hired","unread","upcoming"].includes(d.filter)))deny();
+ if(op==="preferences"&&!["overview","jobs","applicants","messages","interviews"].includes(d.home))deny();
+ if(op==="inviteRecruiter")return {email:workAddress(d.email)};
  if(op==="reports"&&!["pending","history"].includes(d.filter))deny();
  if(op==="moderate"){
   if(!["reviewing","removed","dismissed"].includes(d.state)||!Number.isInteger(d.jobRevision)||d.jobRevision<1||d.jobRevision>2147483646)deny();
@@ -190,6 +200,11 @@ function createRecruitment({db,origin,mail=sendEmail,provider=()=>require("../co
    d.logo=await require("./jobLogo").normalizeLogo(d.logo);
   }
   const value=await rpc(mode,signed?user.userId:null,mode==="admin"?user.sessionVersion:null,mode==="admin"?user.sessionDigest:signed?null:hash(b.session),op,d);
+  if(op==="inviteRecruiter"){
+   const sent=await deliver(d.email,"team-"+value.id,"TuLinkUp recruiter invitation",
+    value.company+" invited you to review applications and shortlist candidates. Sign in with this approved work address, then open Team members within seven days. You can decline there.",origin+"/employers");
+   return {saved:true,sent};
+  }
   if(op==="joinCall")return rooms.connect(value,mode==="student");
   if(value.closeRoom)return {saved:true,closed:await rooms.close(value.closeRoom)};
   if(op==="resume")return {file:crypt(origin,d.id,"jobs-pdf",value.resume,true).toString("base64")};
