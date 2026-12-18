@@ -1,9 +1,9 @@
 "use client";
+import InstitutionSignIn from "./InstitutionSignIn";
 import PeerApplications from "./campus/PeerApplications";
 import {Recruiter} from "./Recruitment";
 import {useEffect,useState} from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 import {sessionTime} from "@/lib/courseSessionTime.mjs";
 const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-normal text-slate-900";
@@ -15,13 +15,14 @@ function failure(e){
  return ({400:"Check the fields, including the school domain and local time.",403:"Your access has expired or changed. Sign in again.",404:"That record is no longer available.",409:"The record changed or the action is unavailable. Refresh before continuing.",429:"Please wait before sending another invitation."})[e.status]||"Could not confirm the result. Refresh before trying again.";
 }
 export default function SchoolPortal(){
+ const [link,setLink]=useState(null);
  const [mode,setMode]=useState("loading"),[school,setSchool]=useState(null),[tab,setTab]=useState("overview"),[list,setList]=useState({items:[]}),[offset,setOffset]=useState(0);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  useEffect(()=>{
   let live=true;
   const token=new URLSearchParams(window.location.hash.slice(1)).get("login");
   if(token){
-   const timer=setTimeout(()=>setMode("confirm"),0);return ()=>clearTimeout(timer);
+   const timer=setTimeout(()=>{setLink(token);window.history.replaceState(null,"",window.location.pathname);setMode("signin");},0);return ()=>clearTimeout(timer);
   }
   call("overview").then(result=>{if(live){setSchool(result);setMode("ready");}}).catch(e=>{if(live){setMode("signin");if(![401,403].includes(e.status))setError(failure(e));}});
   return ()=>{live=false;};
@@ -36,13 +37,7 @@ export default function SchoolPortal(){
   if(["remove","revoke","review","pause","unlist","hide","answer","decideSponsored","openSponsored","pauseSponsored","confirmTutor","removeTutor"].includes(op)&&!window.confirm("Confirm this change for your institution?"))return;
   setBusy(true);setError("");setNotice("");
   try{
-   if(op==="request"){
-    await call(op,body);setNotice("If this address has active access, check your email for a private sign-in link. It expires in 10 minutes.");return;
-   }
-   if(op==="exchange"){
-    await call(op,{token:new URLSearchParams(window.location.hash.slice(1)).get("login")});
-    window.history.replaceState(null,"",window.location.pathname);next="overview";start=0;
-   }else if(op==="logout"){
+   if(op==="logout"){
     await call(op);setSchool(null);setList({items:[]});setMode("signin");return;
    }else if(op!=="load"){
     const r=await call(op,body);
@@ -54,10 +49,10 @@ export default function SchoolPortal(){
    const page=lists.includes(next)?await call(next,{offset:start}):{items:[]};
    setSchool(result);setList(page);setTab(next);setOffset(start);setMode("ready");
   }catch(e){
-   if([401,403].includes(e.status)||op==="exchange"){
+   if([401,403].includes(e.status)){
     setSchool(null);setList({items:[]});setMode("signin");window.history.replaceState(null,"",window.location.pathname);
    }
-   setError(op==="exchange"?"Sign-in could not be confirmed. Refresh or request a new link.":failure(e));
+   setError(failure(e));
   }finally{setBusy(false);}
  }
  function submit(op){
@@ -73,22 +68,9 @@ export default function SchoolPortal(){
  }
  const feedback=<>{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-900">{notice}</p>}{error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">{error}</p>}</>;
  if(mode==="loading")return <p className="p-8" role="status">Checking institution access…</p>;
- if(!school||mode!=="ready")return <section className="mx-auto my-12 max-w-lg px-4 text-[#173472]">
-  <div className="rounded-t-2xl border-b-4 border-yellow-400 bg-[#173472] p-7 text-white"><p className="font-bold text-yellow-300">TuLinkUp for institutions</p>
-   <h1 className="mt-2 text-3xl font-extrabold">Administrator sign-in</h1></div>
-  <fieldset disabled={busy} className="space-y-5 rounded-b-2xl bg-white p-6 shadow-sm">
-   {feedback}
-   {mode==="confirm"?<><p>Continue only if you requested this private link. Signing in opens your school workspace on this device.</p>
-    <button className="btn-primary" onClick={()=>run("exchange")}>Open dashboard</button></>:
-   <form className="space-y-4" onSubmit={submit("request")}>
-    <p>Use your accepted administrator email and the domain verified during onboarding.</p>
-    <label className="block font-bold">School domain<input name="domain" required placeholder="example.edu" className={field}/></label>
-    <label className="block font-bold">Work email<input name="email" type="email" autoComplete="email" required className={field}/></label>
-    <button className="btn-primary">{busy?"Sending…":"Email me a sign-in link"}</button>
-   </form>}
-   <Link href="/institutions/partner" className="block font-bold underline">Request a partnership</Link>
-  </fieldset>
- </section>;
+ if(!school||mode!=="ready")return <InstitutionSignIn token={link} initialError={error} onReady={async()=>{
+  const result=await call("overview");setSchool(result);setLink(null);setTab("overview");setList({items:[]});setOffset(0);setError("");setNotice("");setMode("ready");
+ }}/>;
  const tabs={overview:"Overview",...(school.campus?{students:"Students",tutors:"Peer tutors",updates:"Announcements & events",sessions:"Tutoring",resources:"Resources",questions:"Student questions",...(school.primary?{jobs:"Jobs & recruitment",hiring:"Course applications",sponsored:"Earlier intakes"}:{})}:{}),...(school.primary?{staff:"Administrators",profile:"Profile"}:{})};
  return <section className="mx-auto max-w-6xl space-y-5 px-4 py-8 text-[#173472]">
   <header className="flex flex-wrap items-center gap-4 rounded-2xl border-b-4 bg-[#173472] p-6 text-white" style={{borderBottomColor:school.color}}>

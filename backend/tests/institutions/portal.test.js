@@ -18,9 +18,11 @@ test("Sign-in uses domain, normalized email, digest and private fragment",async(
  assert.match(token,/^[a-f0-9]{64}$/);assert.deepEqual(m.queries[0],[origin,"request",hash(token),{email:"user@test.edu",domain:"test.edu"}]);
 });
 test("No account disclosure",async()=>{const m=fake(false);assert.deepEqual(await m.portal(request),{});assert.equal(m.messages.length,0);});
-test("Exchange rotates credential",async()=>{
- const m=fake(),result=await m.portal({op:"exchange",token:session});
- assert.notEqual(result.session,session);assert.deepEqual(m.queries[0],[origin,"exchange",hash(session),{next:hash(result.session)}]);
+test("Email-only exchange cannot issue a session",async()=>{
+ const m=fake();await assert.rejects(m.portal({op:"exchange",token:session}),{code:"42501"});assert.equal(m.queries.length,0);
+});
+test("Domain optional for accepted staff",async()=>{
+ const m=fake();await m.portal({...request,domain:""});assert.equal(m.queries[0][3].domain,"");
 });
 test("No client identity passed to dashboard",async()=>{
  const m=fake();await m.portal({op:"students",offset:0,session});assert.deepEqual(m.queries[0],[origin,"students",hash(session),{offset:0}]);

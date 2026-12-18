@@ -31,7 +31,7 @@ function parse(b){
  if("intake" in data)uuid(data.intake);
  if(op==="decideSponsored"&&!["shortlisted","declined"].includes(data.decision))bad();
  if("email" in data)data.email=valid(data.email,/^[a-zA-Z0-9_+.'-]{1,64}@[a-zA-Z0-9.-]{1,189}$/).toLowerCase();
- if(op==="request")data.domain=valid(data.domain,/^[a-zA-Z0-9.-]{1,240}$/).toLowerCase().replace(/^www\./,"");
+ if(op==="request"&&data.domain!=="")data.domain=valid(data.domain,/^[a-zA-Z0-9.-]{1,240}$/).toLowerCase().replace(/^www\./,"");
  if(op==="review"&&!["approved","declined"].includes(data.decision))bad();
  if(op==="pause"){numeric(data.student);if(typeof data.paused!=="boolean")bad();}
  if(op==="profile"){
@@ -66,7 +66,9 @@ function createPortal({db,origin,mail=sendEmail}){
   try{return (await mail({to,idempotencyKey:"institution-portal:"+key,...body}))?.sent===true;}
   catch{return false;}
  }
- async function portal(b){
+ async function portal(b,user,ip){
+  if(["begin","factor","password"].includes(b?.op))return require("./institutionAuth").authenticate(run,origin,b,ip);
+  if(b?.op==="exchange")bad("42501");
   if(b?.op==="recruitment")return require("./recruitment").createRecruitment({db,origin}).call("school",{...b.payload,session:b.session});
   if(typeof b?.op==="string"&&b.op.startsWith("peer"))return peerHiring(run,origin,b,null,true);
   const data=parse(b),op=b.op;
@@ -75,14 +77,11 @@ function createPortal({db,origin,mail=sendEmail}){
    const key=secret(),row=await call(key,data);
    if(row.to){
     const url=origin+"/institutions/dashboard#login="+key;
-    const text="Use this private link within 10 minutes. Do not forward it. If you did not request access, ignore this email.";
+    const text="Use this private link within 10 minutes to sign in or set your password. An authenticator app is required. Do not forward it. If you did not request access, ignore this email.";
     void deliver(row.to,digest(key),{subject:"Sign in to your TuLinkUp institution dashboard",text:text+"\n"+url,
      html:'<div style="font:16px/1.6 Arial;color:#173472"><h2>TuLinkUp for institutions</h2><p>'+text+'</p><a href="'+escapeHtml(url)+'">Sign in to your dashboard</a></div>'}).then(ok=>{if(!ok)console.warn("Institution sign-in mail unavailable.");});
    }
    return {};
-  }
-  if(op==="exchange"){
-   const next=secret();await call(valid(b.token,/^[a-f0-9]{64}$/),{next:digest(next)});return {session:next};
   }
   if(typeof b.session!=="string"||!/^[a-f0-9]{64}$/.test(b.session))bad("42501");
   if(["sponsored","confirmTutor","removeTutor"].includes(op))return run("SELECT public.sponsored_school_listing($1,$2,$3,$4) AS value",[op,digest(b.session),data]);

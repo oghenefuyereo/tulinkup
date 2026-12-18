@@ -59,7 +59,8 @@ export async function POST(request,{params}){
     const settings={httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/api/institutions/portal"};
     if(portal){
       if(!body||typeof body.op!=="string"||"session" in body)return fail(400,"Invalid request");
-      if(!["request","exchange"].includes(body.op)){
+      if(body.op==="exchange")return fail(403,"Use two-factor sign-in");
+      if(!["request","password","begin","factor"].includes(body.op)){
         body.session=(await cookies()).get(cookie)?.value;
         if(!body.session)return fail(401,"Sign in again");
       }
@@ -70,12 +71,13 @@ export async function POST(request,{params}){
     if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Request unavailable");
     const data=await boundedJson(res.body,portal&&(body.op==="peerRead"||body.op==="recruitment"&&body.payload?.op==="resume")?740000:300000,signal);
     if(data?.success!==true)return fail(503,"Unavailable");
-    if(portal&&body.op==="exchange"){
+    if(portal&&body.op==="factor"){
       if(typeof data.session!=="string"||!/^[0-9a-f]{64}$/.test(data.session))return fail(503,"Unavailable");
       const response=reply({success:true});
-      response.cookies.set(cookie,data.session,{...settings,maxAge:3600});
+      response.cookies.set(cookie,data.session,{...settings,maxAge:body.remember===true?604800:3600});
       return response;
     }
+    if(portal&&"session" in data)return fail(503,"Unavailable");
     const response=reply(data);
     if(portal&&body.op==="logout")response.cookies.set(cookie,"",{...settings,maxAge:0});
     return response;
