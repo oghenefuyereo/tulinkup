@@ -11,7 +11,7 @@ function selectTextTrack(element,value){
     if(node?.track)node.track.mode="showing";
   }
 }
-export default function CourseVideoPreview({path,learningPath,learner=false,draft=false,onCompletion}){
+export default function CourseVideoPreview({path,learningPath,learner=false,draft=false,onCompletion,accessLoader}){
   const media=useRef(null),resume=useRef(0),playing=useRef(false),coverage=useRef([]),speedRef=useRef(1);
   const alive=useRef(false),tracking=useRef(false),last=useRef(""),queue=useRef(Promise.resolve()),lastTime=useRef(0),completion=useRef(onCompletion);
   const [access,setAccess]=useState(null),[error,setError]=useState(""),[retry,setRetry]=useState(0);
@@ -43,7 +43,8 @@ export default function CourseVideoPreview({path,learningPath,learner=false,draf
     const controller=new AbortController();let timer;
     async function load(){
       try{
-        const data=await courseRequest(path,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(25000)]);
+        const data=accessLoader?await accessLoader(signal):await courseRequest(path,{signal});
         if(controller.signal.aborted)return;
         const url=new URL(data.playbackUrl);
         if(data.kind!=="video"||url.origin!=="https://stream.mux.com")throw new Error("Video access unavailable.");
@@ -61,7 +62,7 @@ export default function CourseVideoPreview({path,learningPath,learner=false,draf
       }catch(err){if(!controller.signal.aborted){setAccess(null);setError(err.message);}}
     }
     load();return()=>{controller.abort();clearTimeout(timer);};
-  },[path,learningPath,learner,draft,retry]);
+  },[path,learningPath,learner,draft,retry,accessLoader]);
   // Native text tracks work with both HLS.js and native mobile HLS. Use blob
   // URLs only for authorized, bounded, validated WebVTT returned by our API.
   useEffect(()=>{

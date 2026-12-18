@@ -63,6 +63,9 @@ function createCourseRoutes({service,content=null,rawPdf=null,protect,router=nul
     out.post("/portfolio",handle(r=>content.portfolio(r.user,r.body)));
     out.post("/certificates",handle(r=>content.awards(r.user,r.body)));
     out.post("/:courseId/session",handle(r=>content.session(r.user,r.params.courseId,r.body)));
+    out.post("/:courseId/analytics",handle(r=>content.analytics(r.user,r.params.courseId,r.body)));
+    out.post("/:courseId/moderation",handle(r=>content.moderation(r.user,r.params.courseId,r.body)));
+    out.post("/:courseId/report",handle(r=>content.report(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/marketplace",handle(r=>content.marketplace(r.user,r.params.courseId,r.body)));
     out.get("/:courseId/marketplace/video/:mediaId",handle(r=>content.marketplaceVideo(r.user,r.params.courseId,r.params.mediaId)));
     out.post("/:courseId/discussion",handle(r=>content.discussion(r.user,r.params.courseId,r.body)));

@@ -9,6 +9,7 @@ import {ActivityBuilder} from "./CourseActivities";
 import {ScheduleEditor,Agenda} from "./CourseSessions";
 import CourseVideoPreview from "./CourseVideoPreview";
 import CourseCaptionEditor from "./CourseCaptionEditor";
+import {CourseApproval,CourseAnalytics} from "./CoursePhase14";
 import {MarketplaceEditor} from "./CourseMarketplace";
 import {Gradebook} from "./CourseAssessment";
 
@@ -166,11 +167,12 @@ function Builder({courseId}){
       {data&&<p className={muted}>{COURSE_FORMATS[data.course.format]?.label} · Private draft</p>}
       {data&&<>
         {data.course.format!=="self_paced"&&<p className={muted}>Schedule sessions inside lessons. Up to 24 learners can enrol before the first session starts. {data.course.format==="hybrid"?"Include at least one ready recorded video.":""}</p>}
-        <button className="btn-primary mt-3" disabled={disabled||pending||Boolean(editor||adding)} onClick={publish}>Publish for free</button>
+        <CourseApproval base={base} version={version} disabled={disabled||pending||Boolean(editor||adding)} publish={publish} run={run}/>
       </>}
     </header>
     <Agenda items={data?.sessions} draft/>
     {data&&<Gradebook base={base} owner/>}
+    {data&&<CourseAnalytics base={base}/>}
     {data&&<MarketplaceEditor base={base} lesson={lesson} disabled={disabled} run={run} revision={version}/>}
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}

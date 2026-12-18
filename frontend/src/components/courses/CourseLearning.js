@@ -11,6 +11,7 @@ import CourseNotices from "./CourseNotices";
 import CourseDiscussions from "./CourseDiscussions";
 import {Gradebook,MakeupPanel} from "./CourseAssessment";
 import {LessonActivities} from "./CourseActivities";
+import {CourseAnalytics,ReportCourse} from "./CoursePhase14";
 import {CourseThumbnail,CourseRating,WishlistButton,ShareCourse,MarketplacePreviews,CourseReviews,RelatedCourses} from "./CourseMarketplace";
 import CourseVideoPreview from "./CourseVideoPreview";
 
@@ -131,14 +132,14 @@ function Overview({base}){
         {(c.isOwner||c.enrolled)&&<Link href={"/courses"+base+"/learn"} className="btn-primary">{c.isOwner?"Preview lessons":c.lastLessonId?"Continue learning":"Start learning"}</Link>}
         {!c.isOwner&&!c.enrolled&&data.enrolmentClosed?<p className={muted}>Enrolment closed. This cohort is full or has started.</p>:!c.enrolled&&<button disabled={busy} onClick={change} className={c.isOwner?"btn-secondary":"btn-primary"}>{busy?"Saving…":c.isOwner?"Unpublish to edit":"Enrol for free"}</button>}
       </div>
-      <div className="flex flex-wrap gap-2"><WishlistButton course={c}/><ShareCourse course={c}/></div>
+      <div className="flex flex-wrap gap-2"><WishlistButton course={c}/><ShareCourse course={c}/>{!c.isOwner&&<ReportCourse base={base}/>}</div>
       {message&&<Feedback error={message}/>}
     </header>
     <MarketplacePreviews base={base} course={c}/>
     {(c.isOwner||c.enrolled)&&<CourseNotices key={base} base={base} owner={c.isOwner}/>}
     {(c.isOwner||c.enrolled)&&<CourseDiscussions key={base+":discussions"} base={base} lessons={data.modules.flatMap(m=>m.lessons)}/>}
     <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
-    {c.isOwner?<ProgressPanel base={base}/>:<ProgressBar value={c.progress}/>}
+    {c.isOwner?<><CourseAnalytics base={base}/><ProgressPanel base={base}/></>:<ProgressBar value={c.progress}/>}
     {(c.isOwner||c.enrolled)&&<Gradebook base={base} owner={c.isOwner}/>}
     {(c.isOwner||c.enrolled)&&data.sessions?.length>0&&<MakeupPanel base={base} owner={c.isOwner} sessions={data.sessions}/>}
     {(c.isOwner||c.enrolled)&&<CourseWork key={base} base={base} owner={c.isOwner}/>}

@@ -227,7 +227,6 @@ app.use("/api/auth", authRoutes);
 // Register protected administrator endpoints.
 require("./routes/institutionRoutes").mountPartnerships(app,partnerships,demos,onboarding,institutionPortal);
 mountRecruitment(app,recruitment);
-app.use("/api/admin", require("./routes/adminRoutes"));
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
 app.post("/api/meetings/email-invitation/stop", require("./routes/meetingEmailStopRoute").createMeetingEmailStopHandler({service:meetingNotificationService}));
 app.use("/api/meetings", createMeetingRoutes({
@@ -240,6 +239,11 @@ app.use("/api/meetings", createMeetingRoutes({
 const courseContentService=require("./services/courseContentService").createCourseContentService({
   database:pool, storage:require("./config/supabase").storage, scope:new URL(FRONTEND_URL).origin
 });
+app.use("/api/admin/course-moderation",require("./routes/adminCourseRoutes").createAdminCourseRoutes({
+  service:require("./services/adminCourseService").createAdminCourseService({scope:new URL(FRONTEND_URL).origin,signMedia:courseContentService.signAdminMedia}),
+  protect:require("./middleware/authMiddleware").protect,requireSuperAdmin:require("./middleware/adminMiddleware").requireSuperAdmin
+}));
+app.use("/api/admin", require("./routes/adminRoutes"));
 app.get("/api/verify-course/:id", require("./routes/courseVerification").verification(courseContentService));
 const courseMediaWorker=require("./workers/courseMediaWorker").createCourseMediaWorker({service:courseContentService});
 // Course authoring uses the existing verified tutor account.

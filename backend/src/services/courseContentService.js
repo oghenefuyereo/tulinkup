@@ -7,6 +7,9 @@ const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const {sessionArgs,liveStatement}=require("./courseLive");
 const RPC=Object.freeze({
+  analytics:"SELECT public.course_analytics($1::bigint,$2::uuid,$3::text) AS result",
+  moderation:"SELECT public.course_owner_moderation($1::bigint,$2::uuid,$3::text,$4::text) AS result",
+  report:"SELECT public.course_report($1::bigint,$2::uuid,$3::text,$4::text,$5::text) AS result",
   marketplace:"SELECT public.course_marketplace($1::bigint,$2::uuid,$3::text,$4::text,$5::jsonb) AS result",
   discussion:"SELECT public.course_discussion($1::bigint,$2::uuid,$3::text,$4::text,$5::jsonb) AS result",
   videoLearning:"SELECT public.course_video_learning($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::jsonb) AS result",
@@ -87,7 +90,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
         throw new CourseError(503,"Course content unavailable.");
       return result.rows[0].result;
     }catch(error){
-      const liveErrors={P0410:[409,"Session time conflict."],P0411:[410,"Enrolment closed."],P0412:[412,"End the active session first."],P0413:[422,"Check live course requirements."],P0414:[503,"Meeting services unavailable."]};
+      const liveErrors={P0410:[409,"Session time conflict."],P0411:[410,"Enrolment closed."],P0412:[412,"End the active session first."],P0413:[422,"Check live course requirements."],P0414:[503,"Meeting services unavailable."],P0415:[409,"Course approval is required before publishing."]};
       if(Object.hasOwn(liveErrors,error?.code))throw new CourseError(...liveErrors[error.code]);
       if(error?.code==="P0422")throw new CourseError(422,"Complete the course before publishing.");
       if(error?.code==="22P02")throw new CourseError(400,"Check the course information.");
@@ -130,6 +133,8 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     ...require("./coursePhase10").phase10Methods(run,scope),
     ...require("./coursePhase11").phase11Methods(run,scope),
     ...require("./coursePhase12").phase12Methods(run,scope),
+    ...require("./coursePhase14").phase14Methods(run,scope),
+    signAdminMedia(access,c,l,m){return signMedia(access,[null,uuid(c),uuid(l)],uuid(m));},
     ...require("./coursePhase13").phase13Methods(run,scope,access=>({kind:"video",...provider().createPlaybackAccess(validProviderId(access.playbackId))})),
     session(u,c,b){return run("session",sessionArgs(u,c,scope,b));},
     complete(u,c,b){
