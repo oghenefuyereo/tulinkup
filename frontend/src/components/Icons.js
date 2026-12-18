@@ -66,6 +66,15 @@ export function Icon({ name, ...props }) {
     ),
 
     // Dashboard icon used for the account overview.
+    chevronDown: <path d="m6 9 6 6 6-6" />,
+    logout: <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m6-14 5 5-5 5M9 12h12" />,
+    settings: (
+      <>
+        <path d="M10 2h4l.6 2.6 2 1.1 2.5-.8 2 3.5-2 1.8v3.6l2 1.8-2 3.5-2.5-.8-2 1.1L14 22h-4l-.6-2.6-2-1.1-2.5.8-2-3.5 2-1.8v-3.6l-2-1.8 2-3.5 2.5.8 2-1.1Z" />
+        <circle cx="12" cy="12" r="3.4" />
+      </>
+    ),
+
     dashboard: (
       <>
         <rect x="3" y="3" width="7" height="7" rx="1" />

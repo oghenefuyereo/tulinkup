@@ -13,7 +13,7 @@ const files = [
   "components/Header", "components/feed/FeedSidebar", "components/MobileNav",
   "components/DashboardShell", "components/AdminDashboardShell",
   "components/messaging/MessagingWorkspace", "app/(platform)/messages/page",
-  "app/api/messages/[...path]/route", "lib/adminNavigation", "lib/platformRoutes",
+  "app/api/messages/[...path]/route", "lib/adminNavigation", "lib/platformRoutes", "lib/meetingsClient",
 ];
 const sources = new Map(files.map(file => [
   file,
@@ -33,6 +33,7 @@ function setup({
   pathname = "/",
   loading = false,
   verificationRequired = false,
+  meetingsEnabled = false,
   savedPostsEnabled = false
 } = {}) {
   const user = role
@@ -40,6 +41,7 @@ function setup({
         role,
         id: "1",
         fullName: "Example User",
+        emailVerified: !verificationRequired,
         verificationRequired
       }
     : null;
@@ -52,7 +54,7 @@ function setup({
     modules.set(file, exports);
     vm.runInNewContext(sources.get(file), {
       exports, URL, AbortSignal, Buffer, Response, console,
-      process: { env: { API_URL: "https://backend.example" } },
+      process: { env: { NEXT_PUBLIC_MEETINGS_ENABLED: String(meetingsEnabled), API_URL: "https://backend.example" } },
       fetch: async (url, options) => {
         calls.push({ url: String(url), options });
         return Response.json({ success: false }, { status: 403 });
@@ -222,7 +224,7 @@ for (const role of ["student", "tutor"]) {
 
     assert.equal(
       (sidebar.match(/>Soon<\/span>/g) || []).length,
-      2
+      1
     );
   });
 }
@@ -268,3 +270,16 @@ for (const [label, options] of savedNavigationDenials) {
     }
   });
 }
+
+test("Account menu links respect role and meeting eligibility", () => {
+  for (const role of ["student", "tutor", "admin", undefined]) {
+    for (const verificationRequired of [true, false]) {
+      const html = setup({ role, verificationRequired, meetingsEnabled: true }).render("components/Header", "Header");
+      const participant = role === "student" || role === "tutor";
+      assert.equal(html.includes('href="/profile?view=settings"'), participant);
+      assert.equal(html.includes('href="/meetings"'), participant && !verificationRequired);
+      assert.equal(html.includes("Log out"), Boolean(role));
+      assert.equal(html.includes('aria-expanded="true"'), true);
+    }
+  }
+});

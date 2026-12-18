@@ -3,7 +3,7 @@
 "use client";
 
 // Import React hooks to manage state and load user information.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useUnreadMessages } from "@/context/UnreadMessagesContext";
 import UnreadMessageBadge from "@/components/messaging/UnreadMessageBadge";
@@ -23,6 +23,111 @@ import { UserAvatar } from "./UserAvatar";
 
 // Create the main navigation header for TuLinkUp.
 import {canUseMeetings} from "@/lib/meetingsClient";
+
+const browseLinks = [
+  ["/tutors", "Find a tutor"],
+  ["/group-classes", "Group classes"],
+  ["/courses", "Courses"],
+  ["/campus", "Campus"],
+  ["/community", "Community"],
+  ["/jobs", "Jobs"],
+];
+
+function AccountMenu({ user, dashboard, logout }) {
+  const [expanded, setExpanded] = useState(false);
+  const container = useRef(null);
+  const trigger = useRef(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    function dismiss(event) {
+      if (!container.current?.contains(event.target)) setExpanded(false);
+    }
+    function escape(event) {
+      if (event.key !== "Escape") return;
+      setExpanded(false);
+      trigger.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+
+  const close = () => setExpanded(false);
+  const row = "flex min-h-11 w-full items-center gap-4 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-[#f3f6fc] focus-visible:bg-[#edf1fa]";
+  const accounts = [
+    [dashboard, "Dashboard", "dashboard"],
+    ["/profile", "My profile", "user"],
+  ];
+  if (canUseMeetings(user)) accounts.push(["/meetings", "Meetings", "calendar"]);
+  if (user?.role === "student" || user?.role === "tutor") {
+    accounts.push(["/profile?view=settings", "Settings", "settings"]);
+  }
+
+  return (
+    <div ref={container} className="lg:relative">
+      <button
+        type="button"
+        ref={trigger}
+        aria-label="Toggle account menu"
+        aria-expanded={expanded}
+        aria-controls={expanded ? "feed-account-menu" : undefined}
+        onClick={() => setExpanded(value => !value)}
+        className="flex h-10 min-w-8 items-center justify-center gap-2 rounded-full text-[#173472] hover:bg-[#edf1fa] sm:min-w-10"
+      >
+        {user && <>
+          <span className="hidden lg:flex"><UserAvatar size={40} /></span>
+          <Icon name="chevronDown" className={`hidden h-5 w-5 lg:block motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`} />
+        </>}
+        <Icon name={expanded ? "close" : "menu"} className={user ? "h-5 w-5 lg:hidden" : "h-5 w-5"} />
+      </button>
+      {expanded && (
+        <nav
+          id="feed-account-menu"
+          aria-label="Account navigation"
+          className="absolute right-3 top-full z-50 mt-2 max-h-[calc(100dvh-9rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[#e3e7ef] bg-white p-3 text-[#17233d] shadow-[0_10px_28px_rgba(23,52,114,0.14)] sm:right-6 sm:max-h-[calc(100dvh-6rem)] lg:right-0 lg:mt-6 lg:w-[268px]"
+        >
+          {user ? <>
+            <div className="mb-2 flex items-center gap-3 border-b border-[#e7eaf1] px-2 pb-4 pt-1">
+              <UserAvatar size={48} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-sm font-extrabold">{user.fullName}</p>
+                <p className="mt-1 text-xs font-medium capitalize text-[#566680]">{user.role} account</p>
+              </div>
+            </div>
+            {accounts.map(([href, label, icon]) => (
+              <Link key={href} href={href} onClick={close} className={row}>
+                <Icon name={icon} className="h-5 w-5 text-[#173472]" />{label}
+              </Link>
+            ))}
+          </> : (
+            <div className="grid gap-2 pb-2">
+              <Link href="/login" onClick={close} className="btn-secondary">Log in</Link>
+              <Link href="/register" onClick={close} className="btn-primary">Get started</Link>
+            </div>
+          )}
+          <div className={user ? "lg:hidden" : undefined}>
+            {browseLinks.map(([href, label]) => (
+              <Link key={href} href={href} onClick={close} className={row}>{label}</Link>
+            ))}
+          </div>
+          {user && (
+            <div className="mt-2 border-t border-[#e7eaf1] pt-2">
+              <button type="button" onClick={logout} className={`${row} text-red-700 hover:bg-red-50`}>
+                <Icon name="logout" className="h-5 w-5" />Log out
+              </button>
+            </div>
+          )}
+        </nav>
+      )}
+    </div>
+  );
+}
 
 export function Header() {
   // Track whether the mobile navigation menu is open.
@@ -233,149 +338,11 @@ export function Header() {
                   </Link>
                 )}
 
-                <Link
-                  href={user ? "/profile" : "/login"}
-                  aria-label={user ? "My profile" : "Log in"}
-                  className="hidden h-10 w-10 place-items-center rounded-full bg-[#f0f3f9] text-[#173472] lg:grid"
-                >
-                  <UserAvatar size={40} />
-                </Link>
               </>
             )}
-
-            {/* Preserve account and dashboard access. */}
-            <button
-              type="button"
-              aria-label="Toggle account menu"
-              aria-expanded={open}
-              aria-controls="feed-account-menu"
-              onClick={() => setOpen((previous) => !previous)}
-              className="grid h-8 w-8 place-items-center rounded-xl text-[#173472] sm:h-10 sm:w-10"
-            >
-              <Icon
-                name={open ? "close" : "menu"}
-                className="h-5 w-5"
-              />
-            </button>
+            <AccountMenu key={pathname + ":" + (user?.id ?? "guest")} user={user} dashboard={dashboard} logout={logout} />
           </div>
         </div>
-
-        {open && (
-          <nav
-            id="feed-account-menu"
-            aria-label="Feed account navigation"
-            className="absolute right-3 top-full mt-2 flex max-h-[calc(100dvh-9rem)] overflow-y-auto w-64 flex-col gap-2 rounded-2xl border border-[#e3e7ef] bg-white p-4 shadow-lg sm:right-6"
-          >
-            {user ? (
-              <>
-                <div className="flex items-center gap-3 border-b border-[#e7eaf1] px-2 pb-4">
-                  <UserAvatar size={48} />
-
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-extrabold text-[#17233d]">
-                      {user.fullName}
-                    </p>
-
-                    <p className="mt-1 text-xs font-semibold capitalize text-[#68758c]">
-                      {user.role} account
-                    </p>
-                  </div>
-                </div>
-
-                <Link
-                  href={dashboard}
-                  onClick={() => setOpen(false)}
-                  className="btn-secondary"
-                >
-                  Dashboard
-                </Link>
-
-                {canUseMeetings(user) && <Link href="/meetings" onClick={() => setOpen(false)} className="btn-secondary">Meetings</Link>}
-                <Link
-                  href="/profile"
-                  onClick={() => setOpen(false)}
-                  className="btn-secondary"
-                >
-                  My profile
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="btn-primary"
-                >
-                  Log out
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  onClick={() => setOpen(false)}
-                  className="btn-secondary"
-                >
-                  Log in
-                </Link>
-
-                <Link
-                  href="/register"
-                  onClick={() => setOpen(false)}
-                  className="btn-primary"
-                >
-                  Get started
-                </Link>
-              </>
-            )}
-
-            <Link
-              href="/tutors"
-              onClick={() => setOpen(false)}
-              className="nav-link px-3 py-2"
-            >
-              Find a tutor
-            </Link>
-
-            <Link
-              href="/group-classes"
-              onClick={() => setOpen(false)}
-              className="nav-link px-3 py-2"
-            >
-              Group classes
-            </Link>
-
-            <Link
-              href="/courses"
-              onClick={() => setOpen(false)}
-              className="nav-link px-3 py-2"
-            >
-              Courses
-            </Link>
-
-            <Link
-              href="/campus"
-              onClick={() => setOpen(false)}
-              className="nav-link px-3 py-2"
-            >
-              Campus
-            </Link>
-
-            <Link
-              href="/community"
-              onClick={() => setOpen(false)}
-              className="nav-link px-3 py-2"
-            >
-              Community
-            </Link>
-
-            <Link
-              href="/jobs"
-              onClick={() => setOpen(false)}
-              className="nav-link px-3 py-2"
-            >
-              Jobs
-            </Link>
-          </nav>
-        )}
       </header>
     );
   }
