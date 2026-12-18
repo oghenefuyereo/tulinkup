@@ -9,9 +9,12 @@ export const metadata = {
 };
 
 // Create the login page for TuLinkUp users.
-export default function LoginPage() {
+export default async function LoginPage({searchParams}) {
+  const job = (await searchParams)?.job;
+  const next = typeof job === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(job)
+    ? "/jobs/" + job : "";
   // Display the authentication form in login mode.
   return (
-    <AuthForm mode="login" />
+    <AuthForm mode="login" next={next} />
   );
 }

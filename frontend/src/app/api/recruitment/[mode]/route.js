@@ -47,7 +47,7 @@ export async function POST(request,{params}){
  const jar=await cookies(),cookie="employer_session";
  const settings={httpOnly:true,sameSite:"strict",secure:process.env.NODE_ENV==="production",path:"/api/recruitment/employer"};
  let body;
- try{body=await boundedJson(request.body,mode==="student"?740000:24000,signal);}catch{return fail(400,"Invalid form");}
+ try{body=await boundedJson(request.body,mode==="student"||mode==="employer"?740000:24000,signal);}catch{return fail(400,"Invalid form");}
  if(!body||typeof body.op!=="string"||"session" in body)return fail(400,"Invalid form");
  if(mode==="employer"){
   if(!["request","exchange","password","setPassword"].includes(body.op)){

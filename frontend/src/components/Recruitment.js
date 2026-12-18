@@ -1,5 +1,8 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
+import {ShareJob,CompanyIntro,RoleSummary,CompanyLogo} from "./JobSharing";
+import {jobPath} from "@/lib/jobLinks.mjs";
 import {useEffect,useState,useRef} from "react";
 import {useAuth} from "@/context/AuthContext";
 import {partnershipRequest} from "@/lib/partnershipRequest";
@@ -54,6 +57,7 @@ function usePanel(mode,params){
    if(err.status===429)say("Too many attempts. Try again later.");
    else if(body.op==="password"&&[400,403].includes(err.status))say("Check your work email and password or request a sign-in link.");
    else if(["exchange","setPassword"].includes(body.op)&&[400,403].includes(err.status))say("Check the invited work email or request a fresh link.");
+   else if(body.op==="saveBrand"&&err.status===400)say("Check the profile fields and choose a still logo up to 512 KiB and 4 megapixels.");
    else if(body.op==="request"&&err.status===400)say("Enter a valid company email address.");
    else say(errorText(err));
   }finally{guard.current=false;disable(false);}
@@ -102,6 +106,87 @@ function ApplicationPanel({job,run,edit}){
   {expanded&&<Apply job={job} run={run} edit={edit}/>}
  </details>;
 }
+export function JobAccess({id,published}){
+ const {user,loading}=useAuth();
+ if(loading)return <p role="status">Checking application access…</p>;
+ if(!user)return <section className={card}>
+  <h2 className={heading}>{published?"Interested in this job?":"Check availability"}</h2>
+  <p>{published?"Apply through your verified student account.":"This opportunity may be restricted or closed. Sign in with your student account to check."}</p>
+  <div className={row}><Link className="btn-primary" href={"/login?job="+id}>{published?"Log in to apply":"Student sign-in"}</Link>
+   <Link href="/register" className="btn-secondary">Create a student account</Link></div>
+ </section>;
+ if(user.role!=="student")return <p className={card}>Only verified students can apply.</p>;
+ return <StudentJob key={id} id={id} published={published}/>;
+}
+function StudentJob({id,published}){
+ const [editing,edit]=useState(false);
+ const {data,feedback,error,busy,run}=usePanel("student",{op:"detail",id});
+ if(error?.status===404)return <p className={card}>This opportunity is closed or unavailable to your account.</p>;
+ if(!data)return feedback;
+ return <>
+  {!published&&<><RoleSummary job={data}/>{data.company&&<section className={card}><CompanyIntro company={data.company}/></section>}</>}
+  {editing?<><Profile/><Action onClick={()=>edit(false)}>Return to application</Action></>:<fieldset className={card} disabled={busy}>
+   {feedback}
+   <Action onClick={()=>run({op:"save",job:id,saved:!data.saved},data.saved?"Removed from saved jobs.":"Job saved.")}>{data.saved?"Unsave":"Save job"}</Action>
+   {data.stage?<p>Application · {data.stage}</p>:<ApplicationPanel job={id} run={run} edit={()=>edit(true)}/>}
+  </fieldset>}
+ </>;
+}
+function BrandManager(){
+ const {data,feedback,busy,run}=usePanel("employer",{op:"brand"});
+ return <>
+  <section id="company-profile" className={card}>
+   <h2 className={heading}>Company profile</h2>{feedback}
+   {data&&<>
+    <p><strong>{data.name}</strong> · {data.visible?"Public":"Private"}</p>
+    {data.visible&&<><Link className="btn-secondary" href={jobPath(data.id,true)}>View company page</Link><ShareJob company id={data.id} title={data.name+" careers"}/></>}
+    <BrandEditor key={data.revision} company={data} run={run} busy={busy}/>
+   </>}
+  </section>
+  {data&&<Recruiter mode="employer" publicCompany={data.visible}/>}
+ </>;
+}
+function BrandEditor({company,run,busy}){
+ const [preview,set]=useState(company.logo?"data:image/webp;base64,"+company.logo:"");
+ const [message,warn]=useState(""),[reading,wait]=useState(false),[image,change]=useState("keep");
+ const [visible,publish]=useState(company.visible);
+ async function choose(e){
+  const file=e.target.files?.[0];
+  if(!file)return;
+  e.target.value="";
+  if(!["image/png","image/webp","image/jpeg"].includes(file.type)||file.size>524288||!file.size){warn("Choose a PNG, JPEG or WebP up to 512 KiB.");return;}
+  wait(true);warn("");
+  try{
+   const reader=new FileReader();
+   const url=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+   set(url);change("replace");
+  }catch{warn("Could not open this image.");}finally{wait(false);}
+ }
+ return <details open={!company.profile.about}>
+  <summary className="cursor-pointer font-bold text-[#26469b]">Edit profile and visibility</summary>
+  <form onSubmit={e=>{
+   e.preventDefault();
+   if(company.visible&&!visible&&!window.confirm("Hide your profile and turn off all public job links? You can re-enable each job later."))return;
+   run({...fields(e),op:"saveBrand",revision:company.revision,visible,image,logo:image==="replace"?preview.split(",")[1]:""},visible?"Company profile published. Choose which jobs to share below.":"Company profile saved privately.");
+  }}>
+   <fieldset disabled={busy||reading} className="mt-4 min-w-0 space-y-4">
+    <p>{company.website} · Your approved name and website appear on your public profile.</p>
+    {preview&&<Image unoptimized alt="Company logo preview" src={preview} width={96} height={96} className="h-24 w-24 rounded-xl border object-contain p-1"/>}
+    <label className="block font-semibold">Company logo (PNG, JPEG or WebP up to 512 KiB)
+     <input className={field} type="file" accept="image/jpeg,image/webp,image/png" onChange={choose}/></label>
+    {preview&&<Action onClick={()=>{set("");change("remove");warn("");}}>Remove logo</Action>}
+    {message&&<p role="alert">{message}</p>}
+    <Field name="industry" optional label="Industry" maxLength={80} value={company.profile.industry}/>
+    <Field name="location" optional label="Head office location" maxLength={100} value={company.profile.location}/>
+    <Field name="about" area rows={5} label="About the company" minLength={10} maxLength={1200} value={company.profile.about}/>
+    <p>Use public information only. Do not include personal contact details or private documents.</p>
+    <label className="block font-semibold"><input type="checkbox" checked={visible} onChange={e=>publish(e.target.checked)}/> Publish this company profile on the web</label>
+    <p>Public pages can appear in search results. Jobs stay student-only until you enable public sharing for each one.</p>
+    <button className="btn-primary">{visible?"Save public profile":"Save privately"}</button>
+   </fieldset>
+  </form>
+ </details>;
+}
 function Board({tab,edit}){
  const mine=["applications","interviews"].includes(tab);
  const [query,search]=useState(""),[page,go]=useState(0);
@@ -117,7 +202,11 @@ function Board({tab,edit}){
  {x.invite?<Link className="btn-primary" href={x.invite}>Open interview · {when(x.starts_at)}</Link>:x.stage==="interview"&&<p>This interview link is unavailable. Check Meetings for an accepted invitation.</p>}
  {!terminal(x.stage)&&<Action onClick={()=>window.confirm("Withdraw permanently? This removes your application details and résumé. Existing meetings are managed separately.")&&run({op:"withdraw",id:x.id,revision:x.revision},"Application withdrawn.")}>Withdraw</Action>}
  </article>:<article className={card} key={x.id}>
- <p className="font-semibold text-[#26469b]">{x.campus?"Campus · ":""}{x.org}</p><h2 className={heading}>{x.info.title}</h2>
+ <div className={row}><CompanyLogo company={x.company}/><div>
+ <p className="font-semibold text-[#26469b]">{x.company?.id?<Link href={jobPath(x.company.id,true)}>{x.org}</Link>:(x.campus?"Campus · ":"")+x.org}</p>
+ <h2 className={heading}><Link href={jobPath(x.id)}>{x.info.title}</Link></h2></div></div>
+ <Link className="font-semibold text-[#26469b]" href={jobPath(x.id)}>View job details →</Link>
+ {x.shared&&<ShareJob id={x.id} title={x.info.title+" at "+x.org}/>}
  <p>{x.info.type} · {x.info.location} · {x.info.arrangement}</p><p>{x.info.pay}</p><p>Closes {when(x.deadline)}</p>
  <p className="whitespace-pre-wrap">{x.info.description}</p>
  {x.company&&<details><summary>About {x.org}</summary><p>{x.company.about}</p><External href={x.company.website}>Company website</External></details>}
@@ -176,12 +265,12 @@ function Network({mode}){
  </div>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
 }
-export function Recruiter({mode}){
+export function Recruiter({mode,publicCompany=false}){
  const [network,show]=useState(false);
  return <div className={stack}><div className={row}><Action onClick={()=>show(false)}>Recruitment</Action><Action onClick={()=>show(true)}>{mode==="school"?"Employer partnerships":"School partnerships"}</Action></div>
- {network?<Network mode={mode}/>:<Postings mode={mode}/>}</div>;
+ {network?<Network mode={mode}/>:<Postings mode={mode} publicCompany={publicCompany}/>}</div>;
 }
-function Postings({mode}){
+function Postings({mode,publicCompany}){
  const [job,open]=useState(null),[page,go]=useState(0);
  const {data,feedback,run,busy}=usePanel(mode,job?{op:"candidates",job:job.id,page}:{op:"jobs",page});
  return <fieldset disabled={busy} className={stack}><h2 className={heading}>Jobs &amp; recruitment</h2>
@@ -205,6 +294,14 @@ function Postings({mode}){
  {data?.items.map(x=>job?<Candidate key={x.id+x.revision} x={x} job={job.id} run={run}/>:<article key={x.id} className={card}>
  <h3 className={heading}>{x.info.title}</h3><p>{x.closed?"Closed":"Open"} · {when(x.deadline)} · {x.info.type}</p>
  <p>{x.total} applications · {x.shortlisted} shortlisted · {x.interviews} interviewing · {x.hired} hired</p>
+ {!x.closed&&mode==="employer"&&(publicCompany?<div className={stack}>
+  <p>{x.shared?"Public on the web":"Visible to verified TuLinkUp students only"}</p>
+  {x.shared&&<><Link href={jobPath(x.id)} className="font-semibold text-[#26469b]">View public job page →</Link><ShareJob id={x.id} title={x.info.title}/></>}
+  <Action onClick={()=>{
+   if(!window.confirm(x.shared?"Remove this job from the public web? Verified students will still see it.":"Make this entire posting public, including compensation and location? Anyone with the link can view it. Check for private details first."))return;
+   run({op:"shareJob",id:x.id,revision:x.revision,visible:!x.shared},x.shared?"Public sharing disabled.":"Public link ready.");
+  }}>{x.shared?"Turn off public sharing":"Enable public sharing"}</Action>
+ </div>:<a className="font-semibold text-[#26469b]" href="#company-profile">Publish your company profile to share jobs publicly</a>)}
  <div className={row}><Action onClick={()=>{open(x);go(0);}}>Review applicants</Action>
  {!x.closed&&<Action onClick={()=>window.confirm("Close this posting to new applications?")&&run({op:"close",job:x.id},"Posting closed.")}>Close posting</Action>}</div></article>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
@@ -318,7 +415,7 @@ function EmployerWorkspace({data:account,run:accountAction}){
    </>}
   </fieldset>
   {!editor&&!approved&&<CompanyForm data={account} run={accountAction}/>}
-  {!editor&&approved&&<Recruiter key={data?.items.map(x=>x.id).join(",")||"empty"} mode="employer"/>}
+  {!editor&&approved&&<BrandManager key={data?.items.map(x=>x.id).join(",")||"empty"}/>}
  </div>;
 }
 

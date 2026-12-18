@@ -11,11 +11,12 @@ const passwords=require("./employerPassword");
 const common={network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
+ brand:"",saveBrand:"revision about industry location visible image logo",shareJob:"id revision visible",
  drafts:"page",createDraft:"id title type location arrangement pay description deadline",
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
  password:"email password",setPassword:"email password token",request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
  admin:{employers:"page",verify:"id revision state note"},
- student:{browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
+ student:{detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
 function deny(code="22023"){throw Object.assign(new Error("Recruitment unavailable"),{code});}
 function str(v,max,min=1){
@@ -54,6 +55,12 @@ function validate(mode,b,origin){
  }
  if(op==="request")return {email:workAddress(d.email)};
  if(op==="exchange"){if(typeof d.token!=="string"||!token.test(d.token))deny();return {};}
+ if(op==="saveBrand"||op==="shareJob"){
+  if(typeof d.visible!=="boolean")deny();
+  if(op==="shareJob")return d;
+  if(!["keep","remove","replace"].includes(d.image)||typeof d.logo!=="string"||d.logo.length>699052||((d.image==="replace")!==!!d.logo))deny();
+  return {...d,about:str(d.about,1200,10),industry:str(d.industry,80,0),location:str(d.location,100,0)};
+ }
  if(op==="register"){
   const site=new URL(url(d.website));
   return {revision:d.revision,domain:site.hostname.replace(/^www\./,""),profile:{name:str(d.name,120,2),website:site.origin,representative:str(d.representative,100,2),role:str(d.role,80),about:str(d.about,800,0)}};
@@ -127,6 +134,10 @@ function createRecruitment({db,origin,mail=sendEmail}){
   if(op==="exchange"){
    const session=secret();await rpc(mode,null,null,hash(b.token),op,{next:hash(session)});return {session};
   }
+  if(op==="saveBrand"&&d.image==="replace"){
+   await rpc("employer",null,null,hash(b.session),"brand",{});
+   d.logo=await require("./jobLogo").normalizeLogo(d.logo);
+  }
   const value=await rpc(mode,signed?user.userId:null,mode==="admin"?user.sessionVersion:null,mode==="admin"?user.sessionDigest:signed?null:hash(b.session),op,d);
   if(op==="resume")return {file:crypt(origin,d.id,"jobs-pdf",value.resume,true).toString("base64")};
   if(op==="mine")for(const x of value.items)if(x.invite)x.invite=crypt(origin,x.id,"jobs-interview",x.invite,true).toString();
@@ -147,16 +158,31 @@ function createRecruitment({db,origin,mail=sendEmail}){
   }
  }
  function tick(){return running??=drain().catch(()=>console.warn("Recruitment worker unavailable")).finally(()=>{running=null;});}
- return {call,tick,start(){if(!timer){timer=setInterval(tick,30000);timer.unref();void tick();}},stop(){clearInterval(timer);timer=null;return running;}};
+ async function publicPage(kind,id,page="0"){
+  if(!["company","job","logo"].includes(kind)||typeof id!=="string"||!uuid.test(id)||typeof page!=="string"||!/^([0-9]{1,4}|10000)$/.test(page))deny("P0404");
+  const result=await rpc("web",null,null,null,kind,{id,page:Number(page)});
+  return {...result,origin};
+ }
+ return {call,publicPage,tick,start(){if(!timer){timer=setInterval(tick,30000);timer.unref();void tick();}},stop(){clearInterval(timer);timer=null;return running;}};
 }
 function mountRecruitment(app,service){
  const {protect}=require("../middleware/authMiddleware"),{requireAdmin,requireSuperAdmin}=require("../middleware/adminMiddleware");
+ app.get("/api/recruitment/public/:kind/:id",async(req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  res.set("X-Content-Type-Options","nosniff");
+  try{
+   const {kind,id}=req.params;
+   const info=await service.publicPage(kind,id,req.query.page);
+   if(kind==="logo")return res.type("image/webp").send(Buffer.from(info.logo,"base64"));
+   return res.json(info);
+  }catch(e){return res.status(e.code==="P0404"?404:503).json({success:false});}
+ });
  for(const mode of Object.keys(shapes)){
   const auth=mode==="admin"?[protect,requireAdmin,requireSuperAdmin]:mode==="student"?[protect]:[];
   app.post("/api/recruitment/"+mode,...auth,async(req,res)=>{
    res.set("Cache-Control","private, no-store");
    try{
-    if(!req.is("application/json")||!req.body||Buffer.byteLength(JSON.stringify(req.body))>(mode==="student"&&req.body.op==="apply"?740000:24000))deny();
+    if(!req.is("application/json")||!req.body||Buffer.byteLength(JSON.stringify(req.body))>((mode==="student"&&req.body.op==="apply")||(mode==="employer"&&req.body.op==="saveBrand")?740000:24000))deny();
     const result=await service.call(mode,req.body,req.user,req.ip);
     return res.json({success:true,...result});
    }catch(e){return res.status(new Map([["P0429",429],["42501",403],["22023",400],["P0404",404],["P0409",409]]).get(e.code)||503).json({success:false});}
