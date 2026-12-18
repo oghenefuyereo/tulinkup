@@ -25,7 +25,7 @@ function Submit({send,busy}){
       </div>
       {pdf?<label className="block text-sm">PDF up to 3 MiB<input required type="file" accept=".pdf,application/pdf" className={field} name="file"/></label>:
         <label className="block text-sm">Your response<textarea className={field} rows={5} required maxLength={6000} name="response"/></label>}
-      <p className={caption}>Your tutor can review this work privately. You can submit again if they request changes.</p>
+      <p className={caption}>Your tutor can review this work privately. You can submit again if they request changes or your grade is below the required passing score.</p>
       <button className="btn-primary">Submit work</button>
     </fieldset>
   </form>;
@@ -85,7 +85,7 @@ export default function CourseWork({base,owner,activity}){
       window.location.assign(data.downloadUrl);
     });
   }
-  const canSend=activity&&!owner&&page&&offset===0&&(!page.items.length||page.items[0].state==="revise");
+  const canSend=activity&&!owner&&page&&offset===0&&(!page.items.length||(page.items[0].state==="revise"||page.items[0].canResubmit===true));
   return <section className="min-w-0 space-y-4 rounded-xl border border-[#dbe2ee] bg-white p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-bold text-[#173472]">{owner?"Review submissions":"My submissions and feedback"}</h3>

@@ -7,6 +7,7 @@ import {useAuth} from "@/context/AuthContext";
 import {courseRequest,COURSE_FORMATS,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/coursesClient";
 import {ProgressBar,ProgressPanel,CompleteLesson} from "./CourseProgress";
 import CourseWork from "./CourseWork";
+import {Gradebook,MakeupPanel} from "./CourseAssessment";
 import {LessonActivities} from "./CourseActivities";
 import CourseVideoPreview from "./CourseVideoPreview";
 
@@ -116,6 +117,7 @@ function Overview({base}){
       <h1 className={heading}>{c.title}</h1>
       <p className="break-words font-semibold text-[#26469b]">By {c.tutorName}</p>
       <p className="whitespace-pre-wrap break-words leading-7">{c.description}</p>
+      <p className={muted}>Completion: pass quizzes, {c.manualPassPercent>0?"earn at least "+c.manualPassPercent+"% on each graded assignment and project":"receive a final grade on assignments and projects"}{c.format!=="self_paced"?", and attend live classes or approved make-ups":""}.</p>
       <p className={muted}>{c.moduleCount} {c.moduleCount===1?"module":"modules"} · {c.lessonCount} {c.lessonCount===1?"lesson":"lessons"} · Free{c.isOwner?" · "+c.enrolmentCount+" enrolled":""}</p>
       <div className="flex flex-wrap gap-2">
         {(c.isOwner||c.enrolled)&&<Link href={"/courses"+base+"/learn"} className="btn-primary">{c.isOwner?"Preview lessons":c.lastLessonId?"Continue learning":"Start learning"}</Link>}
@@ -125,6 +127,8 @@ function Overview({base}){
     </header>
     <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
     {c.isOwner?<ProgressPanel base={base}/>:<ProgressBar value={c.progress}/>}
+    {(c.isOwner||c.enrolled)&&<Gradebook base={base} owner={c.isOwner}/>}
+    {(c.isOwner||c.enrolled)&&data.sessions?.length>0&&<MakeupPanel base={base} owner={c.isOwner} sessions={data.sessions}/>}
     {(c.isOwner||c.enrolled)&&<CourseWork key={base} base={base} owner={c.isOwner}/>}
     <Outline modules={data.modules}/>
   </>;
@@ -157,6 +161,7 @@ function Study({base}){
       <p className={muted}>Lesson {index+1} of {items.length}{course.isOwner?" · Tutor preview":""}</p>
       <h1 className={heading}>{lesson.title}</h1>
       <Agenda items={data.sessions?.filter(s=>s.lessonId===lesson.lessonId)} owner={course.isOwner}/>
+      {!course.isOwner&&<MakeupPanel base={base} sessions={data.sessions} lessonId={lesson.lessonId}/>}
       {lesson.media.filter(m=>m.kind==="video").map(m=><CourseVideoPreview key={m.mediaId} path={mediaPath(m)}/>)}
       {lesson.body&&<p className="whitespace-pre-wrap break-words leading-7">{lesson.body}</p>}
       {lesson.media.filter(m=>m.kind==="pdf").map(m=><Download key={m.mediaId} path={mediaPath(m)} title={m.title}/>)}

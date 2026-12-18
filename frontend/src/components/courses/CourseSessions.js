@@ -43,7 +43,7 @@ export function Agenda({items=[],owner=false,draft=false,refresh}){
       <h2 className="text-lg font-bold text-[#173472]">{draft?"Planned sessions":"Live schedule"}</h2>
       {refresh&&<button className="btn-secondary" onClick={refresh}>Refresh schedule</button>}
     </div>
-    <p className={muted}>Times are shown in your local time zone. Attendance at each live session is required for completion.</p>
+    <p className={muted}>Times are shown in your local time zone. Attend each live session or complete an instructor-approved make-up.</p>
     {items.map(item=><article key={item.lessonId} className="space-y-2 border-t border-slate-200 pt-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0"><h3 className="break-words font-semibold">{item.title}</h3>
@@ -51,7 +51,7 @@ export function Agenda({items=[],owner=false,draft=false,refresh}){
         <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold capitalize text-[#26469b]">{item.status}</span>
       </div>
       {!draft&&item.meetingId&&["scheduled","live"].includes(item.status)&&<Link className="btn-primary" href={"/meetings/"+item.meetingId+"/room"}>{item.status==="live"?"Join classroom":"Open classroom"}</Link>}
-      {!draft&&item.meetingId&&!owner&&<p className={muted}>{item.attended?"Attendance recorded":item.status==="completed"?"No attendance recorded. Contact your tutor.":"Attendance is recorded when you join."}</p>}
+      {!draft&&item.meetingId&&!owner&&<p className={muted}>{item.attended?"Attendance recorded":item.makeupState==="completed"?"Make-up attendance confirmed":item.makeupState==="scheduled"?"Make-up scheduled":item.makeupState==="requested"?"Make-up requested":item.makeupState==="declined"?"Make-up request declined":item.status==="completed"?"No attendance recorded. You can request a make-up session.":"Attendance is recorded when you join."}</p>}
       {!draft&&owner&&item.roster&&<details><summary className="cursor-pointer text-sm font-semibold text-[#26469b]">Attendance · {item.roster.filter(r=>r.joinedAt).length} of {item.roster.length}</summary>
         <ul className="mt-2 space-y-1">{item.roster.map((r,i)=><li className={muted+" break-words"} key={i}>{r.name} · {r.joinedAt?"Joined "+when(r.joinedAt):"No join recorded"}</li>)}</ul>
       </details>}

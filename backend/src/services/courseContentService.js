@@ -7,6 +7,9 @@ const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const {sessionArgs,liveStatement}=require("./courseLive");
 const RPC=Object.freeze({
+  gradebook:"SELECT public.course_gradebook($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
+  completionPolicy:"SELECT public.course_completion_policy($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
+  makeup:"SELECT public.course_makeup($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::uuid,$8::text,$9::timestamptz,$10::integer,$11::integer) AS result",
   session:"SELECT public.course_schedule_session($1::bigint,$2::uuid,$3::text,$4::integer,$5::uuid,$6::timestamptz,$7::integer) AS result",
   complete:"SELECT public.course_complete_lesson($1::bigint,$2::uuid,$3::uuid,$4::text) AS result",
   roster:"SELECT public.course_progress_roster($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
@@ -118,6 +121,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
   }
   return {
     ...require("./courseWork").courseWork(run,storage,scope),
+    ...require("./coursePhase9").phase9Methods(run,scope),
     session(u,c,b){return run("session",sessionArgs(u,c,scope,b));},
     complete(u,c,b){
       object(b,["lessonId"]);

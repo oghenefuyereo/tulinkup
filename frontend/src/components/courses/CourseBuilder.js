@@ -8,6 +8,7 @@ import {uploadVideoFile} from "@/components/feed/communityVideoApi";
 import {ActivityBuilder} from "./CourseActivities";
 import {ScheduleEditor,Agenda} from "./CourseSessions";
 import CourseVideoPreview from "./CourseVideoPreview";
+import {Gradebook} from "./CourseAssessment";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6";
 const field="w-full rounded-xl border border-[#dbe2ee] bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#26469b]";
@@ -167,6 +168,7 @@ function Builder({courseId}){
       </>}
     </header>
     <Agenda items={data?.sessions} draft/>
+    {data&&<Gradebook base={base} owner/>}
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}
     {state?.error?<section className={panel}><Notice error>{state.error}</Notice><button className="btn-secondary mt-3" onClick={()=>{setEditingActivity(null);setSelected(null);refresh();}}>Refresh builder</button></section>:null}
