@@ -170,10 +170,6 @@
     height: 34px;
   }
   #header-notification-panel { max-width: calc(100vw - 1.5rem); }
-  button[aria-controls="header-notification-panel"] span {
-    background: #ffce16;
-    color: #142246;
-  }
   [aria-label="Learning feed"] > .panel {
     background: transparent;
     padding: 0;

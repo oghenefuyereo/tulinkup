@@ -140,11 +140,11 @@ export function MobileNav({ role }) {
                     : undefined
               }
 
-              // Highlight the active destination with a gold pill.
-              className={`mx-auto flex h-14 w-full min-w-0 max-w-[66px] flex-col items-center justify-center gap-1 rounded-2xl text-center text-[11px] font-medium text-[#101e40] transition-colors sm:text-xs ${
+              // Highlight the active destination in TuLinkUp blue.
+              className={`mx-auto flex h-14 w-full min-w-0 max-w-[66px] flex-col items-center justify-center gap-1 rounded-2xl text-center text-[11px] active:bg-[#26469b] active:text-white transition-colors sm:text-xs ${
                 active
-                  ? "bg-[#ffda55] font-semibold text-[#173472]"
-                  : "hover:bg-slate-100"
+                  ? "bg-[#26469b] font-semibold text-white"
+                  : "font-medium text-[#101e40] hover:bg-slate-100"
               }`}
             >
               {/* Display the icon associated with the navigation item. */}
