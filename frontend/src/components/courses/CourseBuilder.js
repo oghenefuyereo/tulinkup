@@ -9,6 +9,7 @@ import {ActivityBuilder} from "./CourseActivities";
 import {ScheduleEditor,Agenda} from "./CourseSessions";
 import CourseVideoPreview from "./CourseVideoPreview";
 import CourseCaptionEditor from "./CourseCaptionEditor";
+import {MarketplaceEditor} from "./CourseMarketplace";
 import {Gradebook} from "./CourseAssessment";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6";
@@ -170,6 +171,7 @@ function Builder({courseId}){
     </header>
     <Agenda items={data?.sessions} draft/>
     {data&&<Gradebook base={base} owner/>}
+    {data&&<MarketplaceEditor base={base} lesson={lesson} disabled={disabled} run={run} revision={version}/>}
     {notice&&<Notice>{notice}</Notice>}
     {error&&<Notice error>{error}</Notice>}
     {state?.error?<section className={panel}><Notice error>{state.error}</Notice><button className="btn-secondary mt-3" onClick={()=>{setEditingActivity(null);setSelected(null);refresh();}}>Refresh builder</button></section>:null}

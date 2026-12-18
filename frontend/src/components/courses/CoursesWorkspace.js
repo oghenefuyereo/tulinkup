@@ -113,6 +113,7 @@ function Workspace(){
     </header>
     <nav aria-label="Courses" className="flex flex-wrap gap-2">
       <button className={view==="discover"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("discover")}>Discover</button>
+      <button className={view==="wishlist"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("wishlist")}>Wishlist</button>
       <Link href="/courses/learning" className="btn-secondary" target={editor?"_blank":undefined}>My learning</Link>
       <button className={view==="portfolio"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("portfolio")}>My portfolio</button>
       {canManage&&<><button className={view==="drafts"?"btn-primary":"btn-secondary"} disabled={Boolean(editor||action)} onClick={()=>setView("drafts")}>My drafts</button>
@@ -125,6 +126,7 @@ function Workspace(){
     {canManage&&editor&&<Editor key={editor.courseId} course={editor} onClose={()=>setEditor(null)} onSaved={saved}/>}
     {data&&view==="portfolio"&&<CoursePortfolio/>}
     {data&&view==="discover"&&<Catalog view="discover"/>}
+    {data&&view==="wishlist"&&<Catalog view="wishlist"/>}
     {canManage&&view==="teaching"&&<Catalog view="teaching"/>}
     {canManage&&view==="drafts"&&<section className={panel+" space-y-4"}>
       <div className="flex flex-wrap items-center justify-between gap-3">

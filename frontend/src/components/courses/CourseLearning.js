@@ -11,6 +11,7 @@ import CourseNotices from "./CourseNotices";
 import CourseDiscussions from "./CourseDiscussions";
 import {Gradebook,MakeupPanel} from "./CourseAssessment";
 import {LessonActivities} from "./CourseActivities";
+import {CourseThumbnail,CourseRating,WishlistButton,ShareCourse,MarketplacePreviews,CourseReviews,RelatedCourses} from "./CourseMarketplace";
 import CourseVideoPreview from "./CourseVideoPreview";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6";
@@ -51,9 +52,9 @@ export function Catalog({view}){
   const [term,setTerm]=useState("");
   const path="/catalog?"+new URLSearchParams({view,q:term,level,offset:String(offset)}).toString();
   const {data,error,retry}=useCourse(path);
-  const learning=view==="learning",teaching=view==="teaching";
+  const learning=view==="learning",teaching=view==="teaching",wishlist=view==="wishlist";
   return <section className={panel+" space-y-4"}>
-    <h2 className="text-xl font-extrabold text-[#173472]">{learning?"Enrolled courses":teaching?"Published courses":"Discover courses"}</h2>
+    <h2 className="text-xl font-extrabold text-[#173472]">{learning?"Enrolled courses":teaching?"Published courses":wishlist?"My wishlist":"Discover courses"}</h2>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();setTerm(query.trim());setOffset(0);}}>
       <input className={field+" flex-1 basis-52"} aria-label="Search courses" type="search" maxLength={100} placeholder="Search by title, subject or tutor" value={query} onChange={e=>setQuery(e.target.value)}/>
       <select className={field} aria-label="Difficulty" value={level} onChange={e=>{setLevel(e.target.value);setOffset(0);}}>
@@ -64,18 +65,20 @@ export function Catalog({view}){
     </form>
     {!data?<Feedback error={error} retry={retry}/>:<>
       {!data.courses.length&&<div className="space-y-3 py-6 text-center">
-        <p className={muted}>{term||level||offset?"No courses match this page.":learning?"You have no available enrolments.":teaching?"Publish a course from its builder to see it here.":"No courses have been published yet."}</p>
+        <p className={muted}>{term||level||offset?"No courses match this page.":learning?"You have no available enrolments.":teaching?"Publish a course from its builder to see it here.":wishlist?"Save courses from Discover to find them here.":"No courses have been published yet."}</p>
         {(term||level||offset)?<button className={link} onClick={()=>{setQuery("");setTerm("");setLevel("");setOffset(0);}}>Clear filters</button>:learning&&<Link className="btn-primary" href="/courses">Discover courses</Link>}
       </div>}
       {data.courses.map(course=>{
         const base="/courses/"+course.courseId;
         return <article className="space-y-3 rounded-xl border border-[#dbe2ee] p-4" key={course.courseId}>
+          <CourseThumbnail value={course.thumbnail} title={course.title}/>
           <Summary course={course}/>
+          <CourseRating course={course}/>
           <ProgressBar value={course.progress}/>
           <p className={muted+" line-clamp-3 break-words"}>{course.description}</p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm font-semibold text-[#16664b]">{course.isOwner?course.enrolmentCount+" enrolled":course.enrolled?"Enrolled":"Free"}</span>
-            <Link className="btn-primary" href={base+(course.enrolled?"/learn":"")}>{course.isOwner?"Manage course":course.enrolled?(course.lastLessonId?"Continue learning":"Start learning"):"View course"}</Link>
+            <WishlistButton key={String(course.wishlisted)} course={course} onChange={wishlist?retry:undefined}/><Link className="btn-primary" href={base+(course.enrolled?"/learn":"")}>{course.isOwner?"Manage course":course.enrolled?(course.lastLessonId?"Continue learning":"Start learning"):"View course"}</Link>
           </div>
         </article>;
       })}
@@ -101,6 +104,7 @@ function Overview({base}){
   const router=useRouter();
   const {data,error,retry}=useCourse(base+"/overview");
   const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
+  const [ratingUpdate,setRatingUpdate]=useState(null);
   if(!data)return <Feedback error={error} retry={retry}/>;
   const c=data.course;
   async function change(){
@@ -115,9 +119,11 @@ function Overview({base}){
   }
   return <>
     <header className={panel+" space-y-3"}>
+      <CourseThumbnail value={c.thumbnail} title={c.title}/>
       <p className={muted+" break-words"}>{c.subject} · {COURSE_LEVELS[c.level]} · {COURSE_FORMATS[c.format]?.label}</p>
       <h1 className={heading}>{c.title}</h1>
       <p className="break-words font-semibold text-[#26469b]">By {c.tutorName}</p>
+      <CourseRating course={ratingUpdate??c}/>
       <p className="whitespace-pre-wrap break-words leading-7">{c.description}</p>
       <p className={muted}>Completion: pass quizzes, {c.manualPassPercent>0?"earn at least "+c.manualPassPercent+"% on each graded assignment and project":"receive a final grade on assignments and projects"}{c.format!=="self_paced"?", and attend live classes or approved make-ups":""}.</p>
       <p className={muted}>{c.moduleCount} {c.moduleCount===1?"module":"modules"} · {c.lessonCount} {c.lessonCount===1?"lesson":"lessons"} · Free{c.isOwner?" · "+c.enrolmentCount+" enrolled":""}</p>
@@ -125,8 +131,10 @@ function Overview({base}){
         {(c.isOwner||c.enrolled)&&<Link href={"/courses"+base+"/learn"} className="btn-primary">{c.isOwner?"Preview lessons":c.lastLessonId?"Continue learning":"Start learning"}</Link>}
         {!c.isOwner&&!c.enrolled&&data.enrolmentClosed?<p className={muted}>Enrolment closed. This cohort is full or has started.</p>:!c.enrolled&&<button disabled={busy} onClick={change} className={c.isOwner?"btn-secondary":"btn-primary"}>{busy?"Saving…":c.isOwner?"Unpublish to edit":"Enrol for free"}</button>}
       </div>
+      <div className="flex flex-wrap gap-2"><WishlistButton course={c}/><ShareCourse course={c}/></div>
       {message&&<Feedback error={message}/>}
     </header>
+    <MarketplacePreviews base={base} course={c}/>
     {(c.isOwner||c.enrolled)&&<CourseNotices key={base} base={base} owner={c.isOwner}/>}
     {(c.isOwner||c.enrolled)&&<CourseDiscussions key={base+":discussions"} base={base} lessons={data.modules.flatMap(m=>m.lessons)}/>}
     <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
@@ -135,6 +143,8 @@ function Overview({base}){
     {(c.isOwner||c.enrolled)&&data.sessions?.length>0&&<MakeupPanel base={base} owner={c.isOwner} sessions={data.sessions}/>}
     {(c.isOwner||c.enrolled)&&<CourseWork key={base} base={base} owner={c.isOwner}/>}
     <Outline modules={data.modules}/>
+    <CourseReviews base={base} course={{...c,...ratingUpdate}} onChanged={setRatingUpdate}/>
+    <RelatedCourses base={base}/>
   </>;
 }
 function Download({path,title}){

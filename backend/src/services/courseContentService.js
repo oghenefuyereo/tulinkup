@@ -7,6 +7,7 @@ const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const {sessionArgs,liveStatement}=require("./courseLive");
 const RPC=Object.freeze({
+  marketplace:"SELECT public.course_marketplace($1::bigint,$2::uuid,$3::text,$4::text,$5::jsonb) AS result",
   discussion:"SELECT public.course_discussion($1::bigint,$2::uuid,$3::text,$4::text,$5::jsonb) AS result",
   videoLearning:"SELECT public.course_video_learning($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::jsonb) AS result",
   notices:"SELECT public.course_notices($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::text,$8::timestamptz,$9::integer) AS result",
@@ -129,6 +130,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     ...require("./coursePhase10").phase10Methods(run,scope),
     ...require("./coursePhase11").phase11Methods(run,scope),
     ...require("./coursePhase12").phase12Methods(run,scope),
+    ...require("./coursePhase13").phase13Methods(run,scope,access=>({kind:"video",...provider().createPlaybackAccess(validProviderId(access.playbackId))})),
     session(u,c,b){return run("session",sessionArgs(u,c,scope,b));},
     complete(u,c,b){
       object(b,["lessonId"]);
@@ -165,7 +167,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     },
     catalog(u,q={}){
       object(q,[],["view","q","level","offset"]);
-      const view=choice(q.view??"discover",["discover","learning","teaching"]);
+      const view=choice(q.view??"discover",["discover","learning","teaching","wishlist"]);
       const offset=q.offset??"0";
       if(typeof offset!=="string"||!/^(0|[1-9][0-9]{0,5})$/.test(offset)||Number(offset)>100000)invalid();
       return run("catalog",[actor(u,view==="teaching"),scope,view,text(q.q??"",0,100),
