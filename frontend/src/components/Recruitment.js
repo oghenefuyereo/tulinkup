@@ -1,8 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import {useSearchParams} from "next/navigation";
 import Image from "next/image";
-import {ShareJob,CompanyIntro,RoleSummary,CompanyLogo} from "./JobSharing";
+import {ShareJob,CompanyIntro,RoleSummary,CompanyLogo,JobDeadline} from "./JobSharing";
 import {jobPath} from "@/lib/jobLinks.mjs";
 import {useEffect,useState,useRef} from "react";
 import {useAuth} from "@/context/AuthContext";
@@ -321,7 +322,7 @@ function EditPosting({job,mode,run}){
   <div className={row}><button className="btn-primary">Save changes</button><Action onClick={()=>toggle(false)}>Cancel</Action></div>
  </form>;
 }
-function Board({tab,edit}){
+function Board({tab}){
  const mine=["applications","interviews"].includes(tab);
  const [filters,search]=useState(initialSearch),[page,go]=useState(0);
  const {data,feedback,busy,run}=usePanel("student",mine?{op:"mine",page,filter:tab==="applications"?"all":tab}:{op:"browse",filter:tab,page,...filters});
@@ -337,30 +338,34 @@ function Board({tab,edit}){
  {x.moderated?<p>TuLinkUp removed this posting.</p>:<><Conversation x={x} mode="student"/>{x.stage!=="withdrawn"&&<Report id={x.job_id}/>}</>}
  {!terminal(x.stage)&&<Action onClick={()=>window.confirm("Withdraw permanently? This removes your application details and résumé. Existing meetings are managed separately.")&&run({op:"withdraw",id:x.id,revision:x.revision},"Application withdrawn.")}>Withdraw</Action>}
  </article>:<article className={card} key={x.id}>
- <div className={row}><CompanyLogo company={x.company}/><div>
+ <div className="flex items-start gap-3">
+ <CompanyLogo company={x.company||{name:x.org}}/>
+ <div className="min-w-0 flex-1 space-y-1">
+ <h2 className={heading}><Link className="hover:underline" href={jobPath(x.id)}>{x.info.title} <span aria-hidden="true">↗</span></Link></h2>
  <p className="font-semibold text-[#26469b]">{x.company?.id?<Link href={jobPath(x.company.id,true)}>{x.org}</Link>:(x.campus?"Campus · ":"")+x.org}</p>
- <h2 className={heading}><Link href={jobPath(x.id)}>{x.info.title}</Link></h2></div></div>
- <Link className="font-semibold text-[#26469b]" href={jobPath(x.id)}>View job details →</Link>
- {x.shared&&<ShareJob id={x.id} title={x.info.title+" at "+x.org}/>}
- <p>{x.info.type} · {x.info.location} · {x.info.arrangement}</p><p>{x.info.pay}</p><p>Closes {when(x.deadline)}</p>
- <p className="whitespace-pre-wrap">{x.info.description}</p>
- {x.company&&<details><summary>About {x.org}</summary><p>{x.company.about}</p><External href={x.company.website}>Company website</External></details>}
- <Action onClick={()=>run({op:"save",job:x.id,saved:!x.saved},x.saved?"Removed from saved jobs.":"Job saved.")}>{x.saved?"Unsave":"Save job"}</Action>
- <Report id={x.id}/>
- {x.stage?<p>Application · {x.stage}</p>:<ApplicationPanel job={x.id} run={run} edit={edit}/>}
+ {x.company?.id&&<p className="text-xs text-[#68758c]">Approved employer</p>}
+ <p className="text-sm text-[#68758c]">{[x.info.type,x.info.arrangement,x.info.location].filter(Boolean).join(" · ")}</p>
+ </div></div>
+ <p className="font-bold">{x.info.pay}</p>
+ <div className="flex flex-wrap items-center justify-between gap-3">
+ <p className="text-sm text-[#68758c]">Closes <JobDeadline value={x.deadline}/></p>
+ <div className={row}><Action onClick={()=>run({op:"save",job:x.id,saved:!x.saved},x.saved?"Removed from saved jobs.":"Job saved.")}>{x.saved?"Unsave":"Save job"}</Action>
+ <Link className="btn-secondary" href={jobPath(x.id)}>View job →</Link></div></div>
+ {x.stage&&<p className="text-sm">Application · {x.stage}</p>}
  </article>)}
  <Pager page={page} more={data?.more} go={go}/>
  </fieldset>;
 }
 export function Jobs(){
  const {user,loading}=useAuth(),[tab,select]=useState("all");
- useEffect(()=>{const q=new URLSearchParams(window.location.search);if(q.has("applications")||q.has("alerts")){const t=setTimeout(()=>select(q.has("alerts")?"alerts":"applications"),0);return ()=>clearTimeout(t);}},[]);
+ const query=useSearchParams();
+ useEffect(()=>{const q=query;const target=q.get("tab")||(q.has("alerts")?"alerts":q.has("applications")?"applications":null);if(["all","campus","placements","saved","alerts","applications","interviews","profile","reports"].includes(target)){const t=setTimeout(()=>select(target),0);return ()=>clearTimeout(t);}},[query]);
  return <main className={stack}><Banner title="Jobs and internships"><p>Find your next opportunity on campus or with a verified employer.</p></Banner>
  {!loading && !user && (<div className={row}><Link className="btn-secondary" href="/employers">Employer dashboard</Link><Link className="btn-secondary" href="/institutions/dashboard">School recruitment</Link></div>)}
  {loading?<p>Checking account…</p>:!user?<Link className="btn-primary" href="/login">Sign in to browse jobs</Link>:user.role!=="student"?<p>Use a verified student account to browse and apply.</p>:<>
  <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",alerts:"Job alerts",applications:"My applications",interviews:"Interviews",profile:"Career profile",reports:"My reports"}).map(([k,label])=>
  <button key={k} className={tab===k?"btn-primary":"btn-secondary"} aria-pressed={tab===k} onClick={()=>select(k)}>{label}</button>)}</nav>
- {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
+ {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab}/>}</>}
  </main>;
 }
 function Candidate({x,job,run,mode,teamId,showThread=false}){

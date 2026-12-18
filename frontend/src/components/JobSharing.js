@@ -5,7 +5,7 @@ import Link from "next/link";
 import {jobPath,shareLinks,logoPath} from "@/lib/jobLinks.mjs";
 
 export function CompanyLogo({company}){
- return company?.id&&company.logo?<Image unoptimized src={logoPath(company)} width={64} height={64} alt="" className="h-16 w-16 shrink-0 rounded-xl border bg-white object-contain p-1"/>:null;
+ return company?.id&&company.logo?<Image unoptimized src={logoPath(company)} width={64} height={64} alt="" className="h-16 w-16 shrink-0 rounded-xl border bg-white object-contain p-1"/>:<span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-[#eef2fc] text-xl font-bold text-[#26469b]">{(company?.name||"Company").trim().charAt(0).toUpperCase()}</span>;
 }
 export function ShareJob({id,title,company=false}){
  const [links,set]=useState(null),[notice,say]=useState("");
@@ -39,16 +39,23 @@ export function CompanyIntro({company,linked=true}){
   <a href={company.website} className="font-semibold text-[#26469b]" rel="noopener noreferrer nofollow" target="_blank">Visit website ↗</a>
  </div>;
 }
-export function RoleSummary({job}){
+export function JobDeadline({value}){
  const [local,set]=useState(null);
- useEffect(()=>{const t=setTimeout(()=>set(new Date(job.deadline).toLocaleString()),0);return ()=>clearTimeout(t);},[job.deadline]);
+ useEffect(()=>{const t=setTimeout(()=>{const d=new Date(value);set(Number.isFinite(d.getTime())?{value,label:new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(d)}:null);},0);return ()=>clearTimeout(t);},[value]);
+ const date=new Date(value);
+ if(!value||!Number.isFinite(date.getTime()))return <span>Not specified</span>;
+ return <time dateTime={date.toISOString()}>{local?.value===value?local.label:date.toUTCString()}</time>;
+}
+export function RoleSummary({job}){
  const {info}=job;
- return <article className="panel min-w-0 space-y-4 break-words p-6">
+ return <article className="panel min-w-0 space-y-4 break-words p-5 sm:p-6">
+  <div className="flex items-center gap-3"><CompanyLogo company={job.company||{name:job.org}}/><div>
   <p className="font-semibold text-[#26469b]">{job.org||job.company?.name}</p>
+  {job.company?.id&&<p className="text-sm text-[#68758c]">Approved employer</p>}</div></div>
   <h1 className="text-3xl font-extrabold text-[#173472]">{info.title}</h1>
   <div className="flex flex-wrap gap-2">{[info.type,info.arrangement,info.location].filter(Boolean).map((v,i)=><span key={i} className="rounded-lg bg-[#eef2fc] px-3 py-2 text-sm font-semibold text-[#173472]">{v}</span>)}</div>
-  <p className="font-bold">{info.pay}</p>
-  <p>Apply by <time dateTime={job.deadline}>{local||new Date(job.deadline).toUTCString()}</time></p>
-  <p className="whitespace-pre-wrap border-t pt-4 leading-7">{info.description}</p>
+  <p className="text-lg font-bold">{info.pay}</p>
+  <p className="text-sm text-[#68758c]">Application deadline: <JobDeadline value={job.deadline}/></p>
+  <section className="border-t pt-4"><h2 className="mb-3 text-xl font-bold text-[#173472]">Job description</h2><p className="whitespace-pre-wrap leading-7">{info.description}</p></section>
  </article>;
 }

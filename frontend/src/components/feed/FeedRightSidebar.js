@@ -293,9 +293,7 @@ export function FeedRightSidebar({
   } else if (isSection("/jobs")) {
     sectionOrder = [
       "jobs",
-      "tutors",
-      "subjects",
-      "classes",
+      "careerTools",
     ];
   } else if (isSection("/profile")) {
     sectionOrder = [
@@ -416,6 +414,17 @@ export function FeedRightSidebar({
         />
       </SidebarSection>
     ) : null,
+    careerTools: user?.role === "student" ? (
+      <SidebarSection title="Your career">
+        <div className="space-y-3 text-sm font-semibold text-[#26469b]">
+          <Link className="block hover:underline" href="/jobs?tab=saved">Saved jobs</Link>
+          <Link className="block hover:underline" href="/jobs?tab=applications">My applications</Link>
+          <Link className="block hover:underline" href="/jobs?tab=interviews">Upcoming interviews</Link>
+          <Link className="block hover:underline" href="/jobs?tab=alerts">Job alerts</Link>
+          <Link className="block hover:underline" href="/jobs?tab=profile">Career profile</Link>
+        </div>
+      </SidebarSection>
+    ) : null,
     jobs: (
 <SidebarSection title="Career announcements">
         <Link
@@ -447,7 +456,7 @@ export function FeedRightSidebar({
 
   return (
     <aside
-      aria-label="Learning recommendations"
+      aria-label={isSection("/jobs") ? "Career resources" : "Learning recommendations"}
       className="hidden min-w-0 space-y-4 xl:sticky xl:top-24 xl:block xl:self-start xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto"
     >
       {sectionOrder.map((key) => (
