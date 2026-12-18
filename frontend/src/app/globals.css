@@ -201,9 +201,20 @@
 }
 @media (width < 64rem) {
   [aria-label="Filter learning feed"] button {
-    font-size: 13px;
-    padding-inline: clamp(9px, 3vw, 16px);
+    flex: 1 0 auto;
+    min-height: 40px;
+    font-size: clamp(0.71875rem, 3.25vw, 0.8125rem);
+    padding-inline: 3px;
+    white-space: nowrap;
   }
+}
+@media (30rem <= width < 64rem) {
+  [aria-label="Filter learning feed"] button {
+    flex: none;
+    padding-inline: 14px;
+  }
+}
+@media (width < 64rem) {
   [aria-label="Learning feed"] > section[aria-busy] > div:first-child:has(h2:only-child) {
     display: none;
   }
