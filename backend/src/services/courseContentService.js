@@ -7,6 +7,7 @@ const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const {sessionArgs,liveStatement}=require("./courseLive");
 const RPC=Object.freeze({
+  videoLearning:"SELECT public.course_video_learning($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::jsonb) AS result",
   notices:"SELECT public.course_notices($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::text,$8::timestamptz,$9::integer) AS result",
   dueNotifications:"SELECT public.course_due_notifications($1::text) AS result",
   gradebook:"SELECT public.course_gradebook($1::bigint,$2::uuid,$3::text,$4::integer) AS result",
@@ -125,6 +126,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     ...require("./courseWork").courseWork(run,storage,scope),
     ...require("./coursePhase9").phase9Methods(run,scope),
     ...require("./coursePhase10").phase10Methods(run,scope),
+    ...require("./coursePhase11").phase11Methods(run,scope),
     session(u,c,b){return run("session",sessionArgs(u,c,scope,b));},
     complete(u,c,b){
       object(b,["lessonId"]);

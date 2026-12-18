@@ -165,7 +165,7 @@ function Study({base}){
       <CourseNotices key={lesson.lessonId} base={base} owner={course.isOwner} lessonId={lesson.lessonId}/>
       <Agenda items={data.sessions?.filter(s=>s.lessonId===lesson.lessonId)} owner={course.isOwner}/>
       {!course.isOwner&&<MakeupPanel base={base} sessions={data.sessions} lessonId={lesson.lessonId}/>}
-      {lesson.media.filter(m=>m.kind==="video").map(m=><CourseVideoPreview key={m.mediaId} path={mediaPath(m)}/>)}
+      {lesson.media.filter(m=>m.kind==="video").map(m=><CourseVideoPreview key={m.mediaId} path={mediaPath(m)} learningPath={base+"/lessons/"+lesson.lessonId+"/media/"+m.mediaId+"/learning"} learner={!course.isOwner} onCompletion={setProgress}/>)}
       {lesson.body&&<p className="whitespace-pre-wrap break-words leading-7">{lesson.body}</p>}
       {lesson.media.filter(m=>m.kind==="pdf").map(m=><Download key={m.mediaId} path={mediaPath(m)} title={m.title}/>)}
       {lesson.links.map((r,i)=><div key={i}><a className={link+" break-words"} href={r.url} target="_blank" rel="noopener noreferrer">{r.title} ↗</a></div>)}

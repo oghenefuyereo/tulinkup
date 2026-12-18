@@ -21,7 +21,7 @@ export function courseProxyTarget(method,rawSegments,query) {
     hasCourse&&b==="lessons"&&UUID.test(c??"")&&(
       n===4&&method==="POST"&&["video","pdf","activity","submit-quiz"].includes(d)||
       n===6&&d==="media"&&UUID.test(e??"")&&(
-        f==="remove"&&method==="POST"||f==="access"&&method==="GET"
+        ["remove","learning"].includes(f)&&method==="POST"||f==="access"&&method==="GET"
       ));
   if(!allowed)return null;
   const seen=new Set();

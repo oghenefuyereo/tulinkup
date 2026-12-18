@@ -8,6 +8,7 @@ import {uploadVideoFile} from "@/components/feed/communityVideoApi";
 import {ActivityBuilder} from "./CourseActivities";
 import {ScheduleEditor,Agenda} from "./CourseSessions";
 import CourseVideoPreview from "./CourseVideoPreview";
+import CourseCaptionEditor from "./CourseCaptionEditor";
 import {Gradebook} from "./CourseAssessment";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6";
@@ -91,7 +92,7 @@ function MediaPanel({lesson,path,disabled,run,refresh}){
     return <div key={m.mediaId} className="space-y-3 rounded-xl border border-[#e3e7ef] p-3">
       <div className="flex flex-wrap justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-[#173472]">{m.title}</p><p className={muted}>{stateLabel[m.state]??m.state}{m.durationSeconds? " · "+Math.ceil(m.durationSeconds/60)+" min":""}</p></div>
         {m.state!=="cleanup"&&<SmallButton disabled={disabled} onClick={()=>remove(m)}>Remove</SmallButton>}</div>
-      {m.state==="ready"&&m.kind==="video"&&<><SmallButton disabled={disabled} onClick={()=>setPreview(v=>v===m.mediaId?null:m.mediaId)}>{preview===m.mediaId?"Close preview":"Preview video"}</SmallButton>{preview===m.mediaId&&<CourseVideoPreview path={accessPath(m)}/>}</>}
+      {m.state==="ready"&&m.kind==="video"&&<><SmallButton disabled={disabled} onClick={()=>setPreview(v=>v===m.mediaId?null:m.mediaId)}>{preview===m.mediaId?"Close preview":"Preview video"}</SmallButton>{preview===m.mediaId&&<CourseVideoPreview path={accessPath(m)} learningPath={path+"/media/"+m.mediaId+"/learning"} draft/>}<CourseCaptionEditor path={path+"/media/"+m.mediaId+"/learning"} disabled={disabled} changed={()=>setPreview(null)}/></>}
       {m.state==="ready"&&m.kind==="pdf"&&<>
         <SmallButton disabled={disabled} onClick={()=>void run(async signal=>{const data=await courseRequest(accessPath(m),{signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});setDownload({mediaId:m.mediaId,url:data.downloadUrl});},null,false)}>Get download link</SmallButton>
         {download?.mediaId===m.mediaId&&<a href={download.url} target="_blank" rel="noopener noreferrer" className="ml-2 font-semibold text-[#26469b]">Download PDF</a>}

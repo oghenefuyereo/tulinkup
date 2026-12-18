@@ -5,8 +5,8 @@ export const COURSE_FORMATS={
   hybrid:{label:"Hybrid",description:"Recorded learning combined with live instructor sessions."}
 };
 export const COURSE_LEVELS={all:"All levels",beginner:"Beginner",intermediate:"Intermediate",advanced:"Advanced"};
-export async function courseRequest(path="",{method="GET",body,signal}={}){
-  const res=await fetch("/api/courses"+path,{method,cache:"no-store",credentials:"same-origin",
+export async function courseRequest(path="",{method="GET",body,signal,keepalive=false}={}){
+  const res=await fetch("/api/courses"+path,{method,cache:"no-store",credentials:"same-origin",keepalive,
     signal:signal??AbortSignal.timeout(25000),...(method==="GET"?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
   const data=await res.json();
   if(!res.ok||data?.success!==true)throw Object.assign(new Error(data?.message||"Courses are temporarily unavailable."),{status:res.status});

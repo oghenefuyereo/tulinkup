@@ -55,6 +55,7 @@ function createCourseRoutes({service,content=null,rawPdf=null,protect,router=nul
     out.post("/:courseId/publication",handle(r=>content.publication(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/enrol",handle(r=>content.enrol(r.user,r.params.courseId,r.body)));
     out.post("/:courseId/study",handle(r=>content.study(r.user,r.params.courseId,r.body)));
+    out.post("/:courseId/lessons/:lessonId/media/:mediaId/learning",handle(r=>content.videoLearning(r.user,r.params.courseId,r.params.lessonId,r.params.mediaId,r.body)));
     out.get("/:courseId/study/:lessonId/media/:mediaId",handle(r=>content.studyMedia(r.user,r.params.courseId,r.params.lessonId,r.params.mediaId)));
     out.get("/:courseId/builder",handle(r=>content.builder(r.user,r.params.courseId,r.query)));
     out.post("/:courseId/content",handle(r=>content.mutate(r.user,r.params.courseId,r.body)));
