@@ -7,6 +7,7 @@ const providerId=/^[A-Za-z0-9_-]{1,255}$/;
 const {activityInput,attemptInput}=require("./courseActivityInput");
 const {sessionArgs,liveStatement}=require("./courseLive");
 const RPC=Object.freeze({
+  discussion:"SELECT public.course_discussion($1::bigint,$2::uuid,$3::text,$4::text,$5::jsonb) AS result",
   videoLearning:"SELECT public.course_video_learning($1::bigint,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::jsonb) AS result",
   notices:"SELECT public.course_notices($1::bigint,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::text,$8::timestamptz,$9::integer) AS result",
   dueNotifications:"SELECT public.course_due_notifications($1::text) AS result",
@@ -90,7 +91,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
       if(error?.code==="P0422")throw new CourseError(422,"Complete the course before publishing.");
       if(error?.code==="22P02")throw new CourseError(400,"Check the course information.");
       if(error?.code==="23505")throw new CourseError(409,"Course content already exists. Refresh before retrying.");
-      if(error?.code==="P0429")throw new CourseError(429,"Course content or daily upload limit reached.");
+      if(error?.code==="P0429")throw new CourseError(429,name==="discussion"?"Discussion limit reached. Unpin an existing discussion or try again later.":"Course content or daily upload limit reached.");
       throw mapCourseError(error);
     }
   }
@@ -127,6 +128,7 @@ function createCourseContentService({database,storage,scope,muxFactory=()=>creat
     ...require("./coursePhase9").phase9Methods(run,scope),
     ...require("./coursePhase10").phase10Methods(run,scope),
     ...require("./coursePhase11").phase11Methods(run,scope),
+    ...require("./coursePhase12").phase12Methods(run,scope),
     session(u,c,b){return run("session",sessionArgs(u,c,scope,b));},
     complete(u,c,b){
       object(b,["lessonId"]);

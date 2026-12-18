@@ -8,6 +8,7 @@ import {courseRequest,COURSE_FORMATS,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/
 import {ProgressBar,ProgressPanel,CompleteLesson} from "./CourseProgress";
 import CourseWork from "./CourseWork";
 import CourseNotices from "./CourseNotices";
+import CourseDiscussions from "./CourseDiscussions";
 import {Gradebook,MakeupPanel} from "./CourseAssessment";
 import {LessonActivities} from "./CourseActivities";
 import CourseVideoPreview from "./CourseVideoPreview";
@@ -127,6 +128,7 @@ function Overview({base}){
       {message&&<Feedback error={message}/>}
     </header>
     {(c.isOwner||c.enrolled)&&<CourseNotices key={base} base={base} owner={c.isOwner}/>}
+    {(c.isOwner||c.enrolled)&&<CourseDiscussions key={base+":discussions"} base={base} lessons={data.modules.flatMap(m=>m.lessons)}/>}
     <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
     {c.isOwner?<ProgressPanel base={base}/>:<ProgressBar value={c.progress}/>}
     {(c.isOwner||c.enrolled)&&<Gradebook base={base} owner={c.isOwner}/>}
@@ -170,6 +172,7 @@ function Study({base}){
       {lesson.media.filter(m=>m.kind==="pdf").map(m=><Download key={m.mediaId} path={mediaPath(m)} title={m.title}/>)}
       {lesson.links.map((r,i)=><div key={i}><a className={link+" break-words"} href={r.url} target="_blank" rel="noopener noreferrer">{r.title} ↗</a></div>)}
       <LessonActivities base={base} items={lesson.activities} path={base+"/lessons/"+lesson.lessonId} preview={course.isOwner}/>
+      <CourseDiscussions key={lesson.lessonId+":discussions"} base={base} lessonId={lesson.lessonId}/>
       {!course.isOwner&&<CompleteLesson base={base} lessonId={lesson.lessonId} progress={progress??course.progress} changed={setProgress}/>}
       <div className="flex flex-wrap justify-between gap-2 border-t border-[#dbe2ee] pt-4">
         <button className="btn-secondary" disabled={index<=0} onClick={()=>select(items[index-1].lessonId)}>Previous lesson</button>
