@@ -328,7 +328,35 @@ export function AuthForm({
 
   // Display the login or registration form.
   return (
-    <AuthCard
+    <div className="lg:grid lg:grid-cols-[44%_minmax(0,1fr)]">
+      {/* Display the branding section on larger screens. */}
+      <aside className="hidden bg-[#173472] text-white lg:block">
+        <div className="sticky top-0 flex min-h-[calc(100dvh-128px)] flex-col justify-center gap-12 p-12">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#f5c518]">
+            Learn. Practice. Build. Connect. Grow.
+          </p>
+
+          {/* Change the heading depending on the form mode. */}
+          <p className="mt-5 max-w-lg text-5xl font-extrabold leading-[1.07] tracking-[-.05em]">
+            {register
+              ? "Join a learning community built for progress."
+              : "Welcome back to your next breakthrough."}
+          </p>
+
+          <p className="mt-5 max-w-md leading-7 text-blue-100/75">
+            Discover expert support, organise your sessions, and keep moving
+            toward your goals.
+          </p>
+        </div>
+
+        {/* Display the company behind TuLinkUp. */}
+        <p className="text-sm text-blue-100/80">
+          TuLinkUp by Inovenatic Group
+        </p>
+      </div>
+      </aside>
+      <AuthCard
       title={register ? "Create your account" : "Welcome back"}
       description={register ? "Choose your role and start with TuLinkUp." : "Log in to manage your learning journey."}
     >
@@ -547,6 +575,7 @@ export function AuthForm({
           </p>
 
           <InstitutionPartnership />
-    </AuthCard>
+      </AuthCard>
+    </div>
   );
 }
