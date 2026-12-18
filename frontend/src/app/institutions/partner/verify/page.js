@@ -15,7 +15,7 @@ export default function Verify(){
   }catch(e){setError(e.status===404?"This link was used or has expired. Check for a confirmation email before applying again.":"Unable to verify right now. Please try again.");}
   finally{setBusy(false);}
  }
- return <AuthCard title={result?"Request under review":"Confirm your work email"}>
+ return <AuthCard message={result ? "partnership" : "verify"} title={result?"Request under review":"Confirm your work email"}>
   {result?<><p>{result.existing?"You already have an application under review. Your earlier application is still on file.":"Your email is verified. Our team will follow up by email."}</p>
    {result.booking&&<><p>Choose a 30-minute session with the TuLinkUp Team. No account is needed.</p><Link className="btn-primary inline-flex" href={result.booking}>Book a demo</Link></>}</>:
    <><p>Confirm only if you submitted a partnership or demo request. This sends your details to the TuLinkUp team for review.</p>

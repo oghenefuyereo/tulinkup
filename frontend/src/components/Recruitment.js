@@ -682,7 +682,7 @@ function EmployerAccess({link,run,finish,register,feedback,busy}){
     <input autoComplete="one-time-code" className="form-input mt-2 block font-normal" maxLength={32} value={factor} onChange={e=>code(e.target.value.trim().toLowerCase())}/>
     <span className="mt-2 block text-sm font-normal text-[#566680]">Using your recovery code disables two-step verification. Set it up again after signing in.</span>
    </label>;
- return <AuthCard title={link?"Confirm your work email":titles[choice]}
+ return <AuthCard message={link ? "verify" : choice === "register" ? "employerSignup" : choice === "reset" ? "recovery" : "employerLogin"} title={link?"Confirm your work email":titles[choice]}
    description={link?null:choice==="password"?"Log in to manage your jobs and applicants.":"Verify your work email to continue."}>
   <fieldset disabled={busy} className="min-w-0 space-y-5">
   {link&&<>
@@ -732,7 +732,7 @@ export function Employer({register=false}){
   if(data&&!link&&!new URLSearchParams(window.location.hash.slice(1)).has("login"))window.location.replace("/dashboard/employer");
  },[data,link]);
  if(link||(!data&&error))return <EmployerAccess key={link?"link":"entry"} link={link} register={register} busy={busy} feedback={error&&![401,403].includes(error.status)?feedback:<p role="status">{busy?"Please wait…":message}</p>} run={run} finish={()=>show(null)}/>;
- return <AuthCard title="Employer portal">
+ return <AuthCard message={register ? "employerSignup" : "employerLogin"} title="Employer portal">
   {data?<Link className="btn-primary w-full" href="/dashboard/employer">Open employer dashboard</Link>:feedback}
  </AuthCard>;
 }

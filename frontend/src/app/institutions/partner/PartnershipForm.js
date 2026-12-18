@@ -53,7 +53,7 @@ export default function PartnershipForm({demoOnly=false}){
         403:"Please reopen the form from TuLinkUp and try again."})[e.status]||"We couldn’t confirm delivery. Check your inbox first, then retry in a minute.");
     }finally{setBusy(false);}
   }
-  return <AuthCard wide title={sent?"Check your work email":demoOnly?"Request a campus demo":"Partner with TuLinkUp"}>
+  return <AuthCard message={sent ? "verify" : "partnership"} wide title={sent?"Check your work email":demoOnly?"Request a campus demo":"Partner with TuLinkUp"}>
       <section id="request">
         {!sent && <div className="mb-4">
           <h2 ref={heading} tabIndex={-1} className="flex flex-wrap items-baseline justify-between gap-1 font-bold text-[#173472] outline-none">

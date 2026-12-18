@@ -50,7 +50,7 @@ export function Onboarding(){
    window.history.replaceState(null,"",window.location.pathname);setDone(true);
   }catch(e){setError(problem(e));}finally{setBusy(false);}
  }
- return <AuthCard title={done?"Thank you":info?.primary?"Set up your institution":"Institution invitation"}>
+ return <AuthCard message="partnership" title={done?"Thank you":info?.primary?"Set up your institution":"Institution invitation"}>
   <div className="space-y-5">
    {done?<><p role="status">{info.primary?"Your profile is ready for review. TuLinkUp will check your domain and confirm activation separately.":"You have accepted your institution administrator assignment."}</p>{!info.primary&&<Link href="/institutions/dashboard" className="btn-primary mt-4 inline-flex">Institution administrator sign-in</Link>}</>:
     <form onSubmit={submit}><fieldset disabled={busy} className="min-w-0 space-y-5">

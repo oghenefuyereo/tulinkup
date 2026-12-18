@@ -50,7 +50,7 @@ export default function InstitutionSignIn({token,onReady,initialError}){
   }finally{wait(false);}
  }
  const byPassword=stage==="password";
- return <AuthCard title={stage==="factor"?(challenge.setup?"Set up two-factor sign-in":"Verify your sign-in"):stage==="link"?"Confirm your sign-in":byPassword?"Welcome back":"Work email verification"}>
+ return <AuthCard message="campus" title={stage==="factor"?(challenge.setup?"Set up two-factor sign-in":"Verify your sign-in"):stage==="link"?"Confirm your sign-in":byPassword?"Welcome back":"Work email verification"}>
   <form key={stage} onSubmit={submit}>
    <fieldset disabled={busy} className="min-w-0 space-y-5">
     {stage==="factor"?<>

@@ -206,7 +206,7 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
   }
 
   return (
-    <AuthCard title={heading}>
+    <AuthCard message={verify ? "verify" : "recovery"} title={heading}>
         {reset && !done && !recoveryReady && (
           token === null || recoveryResult?.invalid ? (
             <p role="alert" className="text-sm text-red-700">
