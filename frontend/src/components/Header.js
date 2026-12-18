@@ -124,7 +124,8 @@ export function Header() {
     return (
       <header aria-label="TuLinkUp authentication header" className="border-b border-[#e7eaf1] bg-white">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center px-5 sm:px-6">
-          <Logo />
+          {/* Keep login in place, including any job return URL and typed credentials. */}
+          {onLogin ? <Logo staticBrand /> : user ? <Logo /> : <Logo href="/login" />}
         </div>
       </header>
     );

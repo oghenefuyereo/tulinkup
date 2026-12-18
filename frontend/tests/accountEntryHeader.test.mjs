@@ -56,3 +56,12 @@ test("Employer registration and sign-in have distinct destinations",()=>{
  assert.match(links,/href="\/employers">Employer sign-in/);
  assert.match(read("app/employers/page.js"),/mode === "register"/);
 });
+
+test("Login branding stays in place and other signed-out forms skip the learning feed",()=>{
+ const header=read("components/Header.js");
+ assert.ok(header.includes('const onLogin = pathname === "/login" || pathname === "/login/"'));
+ assert.ok(header.includes('onLogin ? <Logo staticBrand /> : user ? <Logo /> : <Logo href="/login" />'));
+ const logo=read("components/Logo.js");
+ assert.ok(logo.includes('staticBrand ? {} : { href }'));
+ assert.ok(logo.includes('href = "/"'));
+});
