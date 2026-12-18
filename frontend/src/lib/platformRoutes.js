@@ -6,14 +6,20 @@ export function isMeetingRoomRoute(pathname) {
   );
 }
 
+// Share the platform header without adding feed sidebars to account forms.
+export function isAccountEntryPath(pathname) {
+  return typeof pathname === "string" &&
+    /^\/(?:login|register|forgot-password|reset-password|verify-email|employers|institutions\/dashboard)\/?$/.test(pathname);
+}
+
 // Define pages that use the shared TuLinkUp platform layout.
 export function isPlatformRoute(pathname) {
   if (typeof pathname !== "string") {
     return false;
   }
 
-  // Display the shared layout on the homepage.
-  if (pathname === "/") {
+  // Use the same header on the homepage and account entry screens.
+  if (pathname === "/" || isAccountEntryPath(pathname)) {
     return true;
   }
 

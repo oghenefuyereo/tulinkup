@@ -14,7 +14,6 @@ import { privacyPolicy } from "@/content/privacyPolicy";
 import { useState, useEffect } from "react";
 
 // Import the TuLinkUp logo.
-import { Logo } from "./Logo";
 import AccountEmailForm from "./AccountEmailForm";
 
 // Create a reusable form for both login and registration.
@@ -330,9 +329,7 @@ export function AuthForm({
   return (
     <div className="flex min-h-[calc(100vh-72px)] bg-[#f7f9fd]">
       {/* Display the branding section on larger screens. */}
-      <div className="hidden w-[44%] flex-col justify-between bg-[#173472] p-12 text-white lg:flex">
-        <Logo light />
-
+      <div className="hidden w-[44%] flex-col justify-center gap-12 bg-[#173472] p-12 text-white lg:flex">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#f5c518]">
             Learn. Practice. Build.
@@ -360,11 +357,6 @@ export function AuthForm({
       {/* Display the main authentication form. */}
       <div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-[470px] rounded-[26px] border border-[#e2e7ef] bg-white p-6 shadow-[0_18px_60px_rgba(28,45,78,.08)] sm:p-9">
-          {/* Show the logo on smaller screens. */}
-          <div className="mb-8 lg:hidden">
-            <Logo />
-          </div>
-
           {/* Display the appropriate login or registration heading. */}
           <h1 className="text-3xl font-extrabold tracking-[-.04em]">
             {register ? "Create your account" : "Welcome back"}

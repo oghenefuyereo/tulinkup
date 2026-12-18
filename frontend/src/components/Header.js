@@ -14,7 +14,7 @@ import Link from "next/link";
 
 // Import usePathname to detect changes in the current page.
 import { usePathname } from "next/navigation";
-import { isMeetingRoomRoute, isPlatformRoute } from "@/lib/platformRoutes";
+import { isAccountEntryPath, isMeetingRoomRoute, isPlatformRoute } from "@/lib/platformRoutes";
 
 // Import the icons and logo used in the header.
 import { Icon } from "./Icons";
@@ -35,6 +35,8 @@ export function Header() {
 
   // Get the current page path.
   const pathname = usePathname();
+  const guestEntry = isAccountEntryPath(pathname) && !user;
+  const onLogin = pathname === "/login" || pathname === "/login/";
 
   // Send each user to the dashboard for their account role.
   const dashboards = {
@@ -161,42 +163,53 @@ export function Header() {
           </form>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            {user ? (
-              <NotificationBell key={String(user.id)} />
-            ) : (
-              <Link href="/login" aria-label="Log in to view notifications" title="Notifications" className="grid h-10 w-10 place-items-center rounded-full text-[#26469b]">
-                <Icon name="bell" className="h-5 w-5" />
-              </Link>
-            )}
-
-            {/* Private messaging with live unread counts. */}
-            {showMessages && (
+            {guestEntry ? (
               <Link
-                href="/messages"
-                title="Messages"
-                aria-label={
-                  unreadCount > 0
-                    ? `Messages, ${unreadCount} unread`
-                    : "Messages"
-                }
-                className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#26469b] transition hover:bg-[#edf1fa]"
+                href={onLogin ? "/register" : "/login"}
+                className="whitespace-nowrap rounded-xl px-2 py-2 text-sm font-bold text-[#26469b] hover:bg-[#edf1fa]"
               >
-                <Icon name="message" className="h-5 w-5" />
-
-                <UnreadMessageBadge
-                  count={unreadCount}
-                  variant="overlay"
-                />
+                {onLogin ? "Get started" : "Log in"}
               </Link>
-            )}
+            ) : (
+              <>
+                {user ? (
+                  <NotificationBell key={String(user.id)} />
+                ) : (
+                  <Link href="/login" aria-label="Log in to view notifications" title="Notifications" className="grid h-10 w-10 place-items-center rounded-full text-[#26469b]">
+                    <Icon name="bell" className="h-5 w-5" />
+                  </Link>
+                )}
 
-            <Link
-              href={user ? "/profile" : "/login"}
-              aria-label={user ? "My profile" : "Log in"}
-              className="hidden h-10 w-10 place-items-center rounded-full bg-[#f0f3f9] text-[#173472] lg:grid"
-            >
-              <UserAvatar size={40} />
-            </Link>
+                {/* Private messaging with live unread counts. */}
+                {showMessages && (
+                  <Link
+                    href="/messages"
+                    title="Messages"
+                    aria-label={
+                      unreadCount > 0
+                        ? `Messages, ${unreadCount} unread`
+                        : "Messages"
+                    }
+                    className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#26469b] transition hover:bg-[#edf1fa]"
+                  >
+                    <Icon name="message" className="h-5 w-5" />
+
+                    <UnreadMessageBadge
+                      count={unreadCount}
+                      variant="overlay"
+                    />
+                  </Link>
+                )}
+
+                <Link
+                  href={user ? "/profile" : "/login"}
+                  aria-label={user ? "My profile" : "Log in"}
+                  className="hidden h-10 w-10 place-items-center rounded-full bg-[#f0f3f9] text-[#173472] lg:grid"
+                >
+                  <UserAvatar size={40} />
+                </Link>
+              </>
+            )}
 
             {/* Preserve account and dashboard access. */}
             <button
@@ -219,7 +232,7 @@ export function Header() {
           <nav
             id="feed-account-menu"
             aria-label="Feed account navigation"
-            className="absolute right-3 top-full mt-2 flex w-64 flex-col gap-2 rounded-2xl border border-[#e3e7ef] bg-white p-4 shadow-lg sm:right-6"
+            className="absolute right-3 top-full mt-2 flex max-h-[calc(100dvh-9rem)] overflow-y-auto w-64 flex-col gap-2 rounded-2xl border border-[#e3e7ef] bg-white p-4 shadow-lg sm:right-6"
           >
             {user ? (
               <>
