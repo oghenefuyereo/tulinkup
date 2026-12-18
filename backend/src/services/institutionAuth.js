@@ -88,4 +88,4 @@ async function authenticate(run,origin,b,ip){
  if(saved.setup!==setup)deny();
  return result;
 }
-module.exports={authenticate,totp,base32,open};
+module.exports={authenticate,totp,base32,open,seal};

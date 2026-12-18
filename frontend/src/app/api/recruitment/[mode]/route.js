@@ -65,10 +65,10 @@ export async function POST(request,{params}){
  try{
   const res=await fetch(new URL("/api/recruitment/"+mode,process.env.API_URL||"http://localhost:5001"),{
    headers,method:"POST",body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
-  if(mode==="employer"&&body.op==="logout"){
+  if(mode==="employer"&&(body.op==="logout"||body.op==="revokeAccess"&&res.ok)){
    const out=reply({success:true});out.cookies.set(cookie,"",{...settings,maxAge:0});return out;
   }
-  if(!res.ok)return fail([400,401,403,404,409,429].includes(res.status)?res.status:503,"Unavailable");
+  if(!res.ok)return fail([400,401,403,404,409,428,429].includes(res.status)?res.status:503,"Unavailable");
   const value=await boundedJson(res.body,body.op==="resume"?740000:300000,signal);
   if(value?.success!==true)return fail(503,"Unavailable");
   if(mode==="employer"&&["exchange","password","setPassword"].includes(body.op)){

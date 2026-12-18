@@ -17,7 +17,7 @@ function Conversation({x,mode}){
  if(x.stage==="withdrawn")return null;
  return <div className={stack}>
   <Action aria-expanded={open} onClick={()=>toggle(!open)}>{open?"Close conversation":"Messages & interview"}{!open&&Number(x.unread)>0?" · "+x.unread+" unread":""}</Action>
-  {open&&<Thread mode={mode} id={x.id} request={api}/>}
+  {open&&<Thread Report={Report} mode={mode} id={x.id} request={api}/>}
  </div>;
 }
 const card="panel min-w-0 space-y-4 break-words p-5",stack="min-w-0 space-y-4",row="flex flex-wrap items-center gap-3";
@@ -62,9 +62,11 @@ function usePanel(mode,params){
    const payload=body.file instanceof File?{...body,file:await readPdf(body.file)}:body;
    const result=await api(mode,payload);
    callback?.(result);
-   if(body.op!=="resume"){if(["logout","exchange","password","setPassword"].includes(body.op))set(null);say(success);refresh();}
+   if(body.op!=="resume"){if(["logout","revokeAccess","exchange","password","setPassword"].includes(body.op))set(null);say(success);refresh();}
   }catch(err){
-   if(err.status===429)say("Too many attempts. Try again later.");
+   if(err.status===428)say("Enter a fresh authenticator code or your one-time recovery code. Wait for a new code if you just used one.");
+   else if(body.op==="beginSetup"&&err.status===403)say("Check your current password.");
+   else if(err.status===429)say("Too many attempts. Try again later.");
    else if(body.op==="password"&&[400,403].includes(err.status))say("Check your work email and password or request a sign-in link.");
    else if(["exchange","setPassword"].includes(body.op)&&[400,403].includes(err.status))say("Check the invited work email or request a fresh link.");
    else if(body.op==="decision"&&err.status===409)say("Refresh the application. Cancel or end any active interview before changing the decision.");
@@ -141,6 +143,7 @@ function StudentJob({id,published}){
   {editing?<><Profile/><Action onClick={()=>edit(false)}>Return to application</Action></>:<fieldset className={card} disabled={busy}>
    {feedback}
    <Action onClick={()=>run({op:"save",job:id,saved:!data.saved},data.saved?"Removed from saved jobs.":"Job saved.")}>{data.saved?"Unsave":"Save job"}</Action>
+   <Report id={id}/>
    {data.stage?<p>Application · {data.stage}</p>:<ApplicationPanel job={id} run={run} edit={()=>edit(true)}/>}
   </fieldset>}
  </>;
@@ -292,7 +295,7 @@ function Board({tab,edit}){
  <h2 className={heading}>{x.title}</h2><p>{x.org} · <strong className="capitalize">{x.stage}</strong> · {when(x.changed)}</p>
  {x.note&&<p>Recruiter note · {x.note}</p>}
  {x.invite?<Link className="btn-primary" href={x.invite}>Open interview · {when(x.starts_at)}</Link>:x.stage==="interview"&&!x.native_call&&<p>This interview link is unavailable. Check Meetings for an accepted invitation.</p>}
- <Conversation x={x} mode="student"/>
+ {x.moderated?<p>TuLinkUp removed this posting.</p>:<><Conversation x={x} mode="student"/>{x.stage!=="withdrawn"&&<Report id={x.job_id}/>}</>}
  {!terminal(x.stage)&&<Action onClick={()=>window.confirm("Withdraw permanently? This removes your application details and résumé. Existing meetings are managed separately.")&&run({op:"withdraw",id:x.id,revision:x.revision},"Application withdrawn.")}>Withdraw</Action>}
  </article>:<article className={card} key={x.id}>
  <div className={row}><CompanyLogo company={x.company}/><div>
@@ -304,6 +307,7 @@ function Board({tab,edit}){
  <p className="whitespace-pre-wrap">{x.info.description}</p>
  {x.company&&<details><summary>About {x.org}</summary><p>{x.company.about}</p><External href={x.company.website}>Company website</External></details>}
  <Action onClick={()=>run({op:"save",job:x.id,saved:!x.saved},x.saved?"Removed from saved jobs.":"Job saved.")}>{x.saved?"Unsave":"Save job"}</Action>
+ <Report id={x.id}/>
  {x.stage?<p>Application · {x.stage}</p>:<ApplicationPanel job={x.id} run={run} edit={edit}/>}
  </article>)}
  <Pager page={page} more={data?.more} go={go}/>
@@ -315,9 +319,9 @@ export function Jobs(){
  return <main className={stack}><Banner title="Jobs and internships"><p>Find your next opportunity on campus or with a verified employer.</p></Banner>
  {!loading && !user && (<div className={row}><Link className="btn-secondary" href="/employers">Employer dashboard</Link><Link className="btn-secondary" href="/institutions/dashboard">School recruitment</Link></div>)}
  {loading?<p>Checking account…</p>:!user?<Link className="btn-primary" href="/login">Sign in to browse jobs</Link>:user.role!=="student"?<p>Use a verified student account to browse and apply.</p>:<>
- <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",alerts:"Job alerts",applications:"My applications",interviews:"Interviews",profile:"Career profile"}).map(([k,label])=>
+ <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",alerts:"Job alerts",applications:"My applications",interviews:"Interviews",profile:"Career profile",reports:"My reports"}).map(([k,label])=>
  <button key={k} className={tab===k?"btn-primary":"btn-secondary"} aria-pressed={tab===k} onClick={()=>select(k)}>{label}</button>)}</nav>
- {tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
+ {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab} edit={()=>select("profile")}/>}</>}
  </main>;
 }
 function Candidate({x,job,run,mode}){
@@ -398,7 +402,7 @@ function Postings({mode,publicCompany}){
    run({op:"shareJob",id:x.id,revision:x.revision,visible:!x.shared},x.shared?"Public sharing disabled.":"Public link ready.");
   }}>{x.shared?"Turn off public sharing":"Enable public sharing"}</Action>
  </div>:<a className="font-semibold text-[#26469b]" href="#company-profile">Publish your company profile to share jobs publicly</a>)}
- <div className={row}><Action onClick={()=>{open(x);go(0);}}>Review applicants</Action>
+ <div className={row}>{x.moderated?<strong>Removed by TuLinkUp</strong>:<Action onClick={()=>{open(x);go(0);}}>Review applicants</Action>}
  {!x.closed&&<Action onClick={()=>window.confirm("Close this posting to new applications?")&&run({op:"close",job:x.id},"Posting closed.")}>Close posting</Action>}</div></article>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
 }
@@ -515,15 +519,109 @@ function EmployerWorkspace({data:account,run:accountAction}){
  </div>;
 }
 
+function Report({id,message=""}){
+ const [status,say]=useState(""),[busy,set]=useState(false),[sent,finish]=useState(false);
+ return <details className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+  <summary className="cursor-pointer font-semibold text-[#26469b]">Report this {message?"message":"posting"}</summary>
+  {!sent&&<form className="mt-3 space-y-3" onSubmit={async e=>{
+   e.preventDefault();if(busy)return;
+   const f=fields(e);set(true);say("");
+   try{await api("student",{op:"reportJob",id,message,...f});finish(true);say("Report received. Follow its status under My reports.");}
+   catch(err){say(err.status===409?"You already have an open report for this item.":err.status===429?"Reporting limit reached. Try again later.":errorText(err));}
+   finally{set(false);}
+  }}>
+   <p>TuLinkUp moderators will receive the posting{message?" and this message":""}. The hiring team cannot see your report. Leave out contact information and payment details.</p>
+   <Field name="category" label="Reason" choices={["Payment request","Impersonation","Misleading listing","Harassment","Personal data request","Other"]}/>
+   <Field name="description" area rows={3} label="What happened?" minLength={10} maxLength={1000}/>
+   <button disabled={busy} className="btn-secondary">{busy?"Sending…":"Submit report"}</button>
+  </form>}
+  <p role="status">{status}</p>
+ </details>;
+}
+function Reports({admin=false}){
+ const [page,go]=useState(0),[filter,choose]=useState("pending");
+ const {data,feedback,run,busy}=usePanel(admin?"admin":"student",admin?{op:"reports",page,filter}:{op:"myReports",page});
+ return <fieldset className={stack} disabled={busy}>
+  <h2 className={heading}>{admin?"Recruitment safety reports":"My reports"}</h2>
+  {admin&&<div className={row}>{["pending","history"].map(k=><Action key={k} aria-pressed={k===filter} onClick={()=>{choose(k);go(0);}}>{k==="pending"?"Open reports":"Review history"}</Action>)}</div>}
+  {feedback}
+  {data?.items.length===0&&<p>No reports here.</p>}
+  {data?.items.map(x=><article key={x.id+x.status} className={card}>
+   <h3 className="font-bold">{x.org} · {admin?x.evidence.posting.title:x.title}</h3>
+   <p>{when(x.created)} · {x.category} · {x.status}</p>
+   {admin&&<>
+    <p className="whitespace-pre-wrap">{x.description}</p>
+    {x.evidence.message&&<blockquote className="whitespace-pre-wrap border-l-4 border-yellow-400 p-3">Reported message · {x.evidence.message}</blockquote>}
+    <details><summary>Posting at report time</summary>
+     <p>{x.evidence.posting.location} · {x.evidence.posting.pay} · {x.evidence.posting.type}</p>
+     <p className="whitespace-pre-wrap">{x.evidence.posting.description}</p>
+    </details>
+    <p>Current posting · {x.current_title} · {x.campus?"Campus":"Employer"} {x.moderated?"· Removed":""}</p>
+    {x.note&&<p>Internal note · {x.note} · {when(x.reviewed)}</p>}
+    {filter==="pending"&&<form className={stack} onSubmit={e=>{
+     e.preventDefault();const f=fields(e);
+     if(f.state==="removed"&&!window.confirm("Remove this posting, block recruitment access for this job and cancel its interviews? This cannot be undone here."))return;
+     run({op:"moderate",id:x.id,revision:x.revision,jobRevision:x.job_revision,...f},"Review recorded.");
+    }}>
+     <label className="block font-bold">Decision<select className={field} required name="state" defaultValue="">
+      <option value="">Choose action</option>{x.status==="open"&&<option value="reviewing">Start review</option>}
+      <option value="dismissed">Dismiss report</option><option value="removed">{x.moderated?"Confirm already removed":"Remove posting"}</option>
+     </select></label>
+     <Field name="note" label="Internal review note" area minLength={5} maxLength={500}/>
+     <button className="btn-primary">Save decision</button>
+    </form>}
+   </>}
+  </article>)}
+  <Pager page={page} more={data?.more} go={go}/>
+ </fieldset>;
+}
+function EmployerSecurity({hasPassword,accountRun}){
+ const {data,feedback,busy,run}=usePanel("employer",{op:"security"});
+ const [seed,setSeed]=useState(""),[backup,store]=useState("");
+ const labels={login_password:"Password sign-in",login_link:"Email link sign-in",password_changed:"Password changed",revoked_access:"Access revoked",employer_recovered:"Recovery code used",employer_secured:"Two-step verification enabled"};
+ return <details className={card}>
+  <summary className="cursor-pointer font-semibold">Account security · {data?(data.enabled?"Two-step verification on":"Two-step verification off"):"Checking…"}</summary>
+  {feedback}
+  {backup&&<div className="rounded-xl bg-amber-50 p-4">
+   <p>Save this one-time recovery code somewhere private now. Using it at sign-in turns off two-step verification so you can set up a replacement device.</p>
+   <code className="block select-all break-all p-2">{backup}</code><Action onClick={()=>store("")}>I saved my recovery code</Action>
+  </div>}
+  {data&&!data.enabled&&(!hasPassword?<p>Set a password first to enable an authenticator.</p>:!seed?
+   <form className={stack} onSubmit={e=>{
+    e.preventDefault();const f=fields(e);e.currentTarget.reset();
+    run({op:"beginSetup",password:f.password},"Enter the setup key in your authenticator app.",r=>setSeed(r.setupKey));
+   }}>
+    <p>Add a code from an authenticator app to password sign-in, email links and password resets.</p>
+    <Field label="Current password" name="password" type="password" autoComplete="current-password" minLength={15} maxLength={128}/>
+    <button className="btn-primary" disabled={busy}>Set up two-step verification</button>
+   </form>:<form className={stack} onSubmit={e=>{
+    e.preventDefault();const f=fields(e);e.currentTarget.reset();
+    run({op:"confirmSetup",code:f.code},"Two-step verification enabled.",r=>{setSeed("");store(r.recovery);});
+   }}>
+    <p>Choose manual entry with a time-based code in your authenticator. Keep the key private. Setup expires in 10 minutes.</p>
+    <code className="block select-all break-all">{seed}</code>
+    <Field label="Six-digit code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/>
+    <button disabled={busy} className="btn-primary">Verify and enable</button> <Action onClick={()=>setSeed("")}>Cancel</Action>
+   </form>)}
+  <h3 className="font-bold">Recent security activity</h3>
+  {data?.events.map((x,i)=><p key={i}>{labels[x.kind]} · {when(x.occurred)}</p>)}
+  <Action onClick={()=>window.confirm("Sign out and invalidate all outstanding employer sign-in links?")&&accountRun({op:"revokeAccess"},"Access revoked.")}>Sign out and revoke links</Action>
+ </details>;
+}
 function EmployerAccess({link,run,finish}){
  const [choice,select]=useState("password"),[warning,warn]=useState("");
+ const [factor,code]=useState("");
  const byEmail=choice!=="password"&&!link;
  const titles={password:"Employer sign-in",register:"Create an employer account",reset:"Reset your password",email:"Sign in by email"};
  return <section className={card}>
   <h2 className={heading}>{link?"Confirm your work email":titles[choice]}</h2>
+  {!byEmail&&<label className="block font-semibold">Authenticator or recovery code (if enabled)
+    <input autoComplete="one-time-code" className={field} maxLength={32} value={factor} onChange={e=>code(e.target.value.trim().toLowerCase())}/>
+    <span className="text-sm font-normal">Using your recovery code disables two-step verification. Set it up again after signing in.</span>
+   </label>}
   {link&&<>
    <p>Continue with this one-time link, or set a password now to sign in faster next time.</p>
-   <Action onClick={()=>run({op:"exchange",token:link},"Signed in.",finish)}>Continue with email link</Action>
+   <Action onClick={()=>run({op:"exchange",token:link,factor},"Signed in.",finish)}>Continue with email link</Action>
    <h3 className="font-bold">Set or reset your password</h3>
    <p>This replaces any existing employer password and signs out other devices.</p>
   </>}
@@ -534,7 +632,7 @@ function EmployerAccess({link,run,finish}){
    if(byEmail){run({op:"request",email},"Check your inbox for a private link. Wait a minute before requesting another.");return;}
    if(link&&password!==confirm){warn("Passwords do not match.");return;}
    if(password.trim().length<15){warn("Use at least 15 characters excluding spaces at the ends.");return;}
-   run(link?{op:"setPassword",token:link,email,password}:{op:"password",email,password},link?"Password saved. You are signed in.":"Signed in.",finish);
+   run(link?{op:"setPassword",token:link,email,password,factor}:{op:"password",email,password,factor},link?"Password saved. You are signed in.":"Signed in.",finish);
   }}>
    <Field name="email" label="Work email" type="email" autoComplete="username" maxLength={254}/>
    {!byEmail&&<Field name="password" label={link?"New password":"Password"} type="password" minLength={15} maxLength={128} autoComplete={link?"new-password":"current-password"}/>}
@@ -571,6 +669,7 @@ export function Employer(){
   <p>Confirm your work email with a fresh link, then choose Set or reset your password.</p>
   <Action onClick={()=>run({op:"request",email:data.email},"Check your work inbox for a private link.")}>Send password setup link</Action>
  </details>
+ <EmployerSecurity key={data.email} hasPassword={data.hasPassword} accountRun={run}/>
  {data.reason&&<p>Review message · {data.reason}</p>}
  {data.state==="suspended"?<p>Recruitment access is suspended.</p>:<EmployerWorkspace key={data.email} data={data} run={run}/>}
  </>}</fieldset>;
@@ -579,7 +678,9 @@ export function EmployerReview(){
  const [page,go]=useState(0);
  const {data,feedback,run,busy}=usePanel("admin",{op:"employers",page});
  return <fieldset disabled={busy} className={stack}>
- <h1 className={heading}>Employer approvals</h1>
+ <h1 className={heading}>Recruitment safety</h1>
+ <Reports admin/>
+ <h2 className={heading}>Employer approvals</h2>
  <p>Verify the company and the representative’s authority independently before approval. The sign-in link verifies access to the mailbox only.</p>
  {feedback}
  {data?.items.length===0&&<p>No registrations to review.</p>}

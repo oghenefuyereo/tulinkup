@@ -8,7 +8,7 @@ const row="flex flex-wrap items-center gap-2";
 const date=value=>new Date(value).toLocaleString();
 function Button({children,...props}){return <button type="button" className="btn-secondary" {...props}>{children}</button>;}
 
-export default function RecruitmentThread({mode,id,request}){
+export default function RecruitmentThread({mode,id,request,Report}){
  const student=mode==="student";
  const [data,set]=useState(null),[notice,say]=useState(""),[busy,wait]=useState(false),[connection,connect]=useState(null);
  const [before,page]=useState(""),[version,reload]=useState(0);
@@ -95,6 +95,7 @@ export default function RecruitmentThread({mode,id,request}){
    <div className="space-y-3">{data.messages.map(m=><article key={m.key} className={m.event?"rounded-lg border-l-4 border-yellow-400 bg-white p-3":m.mine?"ml-5 rounded-xl bg-blue-100 p-3":"mr-5 rounded-xl bg-white p-3"}>
     <p className="text-xs font-semibold">{m.event?"Interview update":m.mine?"You":student?"Hiring team":"Applicant"} · {date(m.sent_at)}</p>
     <p className="whitespace-pre-wrap break-words">{m.body}</p>
+    {student&&!m.mine&&!m.event&&<Report id={id} message={m.key}/>}
    </article>)}</div>
    {active&&!before&&<form className="space-y-2" onSubmit={e=>{
     e.preventDefault();const body=new FormData(e.currentTarget).get("body").trim();
