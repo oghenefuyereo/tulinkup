@@ -10,7 +10,8 @@ function validCount(value) {
 
 export default function TutorCommunityProfile({
   userId,
-  postStatistic = null
+  postStatistic = null,
+  completedSessionCount = null
 }) {
   const { user, loading } = useAuth();
   const viewerId = user?.userId ?? user?.id;
@@ -23,7 +24,14 @@ export default function TutorCommunityProfile({
     userId == null ||
     String(viewerId) === String(userId)
   ) {
-    return null;
+    return (
+      <div className="mt-6">
+        <TutorCommunityStatistics
+          postStatistic={postStatistic}
+          completedSessionCount={completedSessionCount}
+        />
+      </div>
+    );
   }
 
   return (
@@ -31,13 +39,15 @@ export default function TutorCommunityProfile({
       key={`${user.role}:${viewerId}:${userId}`}
       userId={userId}
       postStatistic={postStatistic}
+      completedSessionCount={completedSessionCount}
     />
   );
 }
 
 function TutorCommunityProfileContent({
   userId,
-  postStatistic = null
+  postStatistic = null,
+  completedSessionCount = null
 }) {
   const { user, loading: authLoading } = useAuth();
 
@@ -159,40 +169,12 @@ function TutorCommunityProfileContent({
 
   return (
     <div className="mt-6 space-y-3">
-      <div className={`grid ${
-        postStatistic ? "grid-cols-4" : "grid-cols-3"
-      } divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4`}>
-
-        <div className="px-1 text-center">
-          <p className="text-2xl font-extrabold">
-            {followers}
-          </p>
-          <p className="mt-1 text-sm font-semibold">
-            Followers
-          </p>
-        </div>
-
-        <div className="px-1 text-center">
-          <p className="text-2xl font-extrabold">
-            {following}
-          </p>
-          <p className="mt-1 text-sm font-semibold">
-            Following
-          </p>
-        </div>
-
-        <div className="px-1 text-center">
-          <p className="text-2xl font-extrabold">—</p>
-          <p className="mt-1 text-sm font-semibold">
-            Sessions
-          </p>
-          <p className="mt-1 text-xs text-[#68758c]">
-            Completed sessions
-          </p>
-        </div>
-
-        {postStatistic}
-      </div>
+      <TutorCommunityStatistics
+        followers={followers}
+        following={following}
+        postStatistic={postStatistic}
+        completedSessionCount={completedSessionCount}
+      />
 
       {loading && (
         <p role="status" className="text-sm text-[#68758c]">
@@ -215,5 +197,52 @@ function TutorCommunityProfileContent({
         </p>
       )}
     </div>
+  );
+}
+
+
+function TutorCommunityStatistics({
+  followers = "—",
+  following = "—",
+  postStatistic = null,
+  completedSessionCount = null
+}) {
+  return (
+    <div className={`grid ${
+        postStatistic ? "grid-cols-4" : "grid-cols-3"
+      } divide-x divide-[#e5e9f0] border-y border-[#e5e9f0] py-4`}>
+
+        <div className="px-1 text-center">
+          <p className="text-2xl font-extrabold">
+            {followers}
+          </p>
+          <p className="mt-1 text-sm font-semibold">
+            Followers
+          </p>
+        </div>
+
+        <div className="px-1 text-center">
+          <p className="text-2xl font-extrabold">
+            {following}
+          </p>
+          <p className="mt-1 text-sm font-semibold">
+            Following
+          </p>
+        </div>
+
+        <div className="px-1 text-center">
+          <p className="text-2xl font-extrabold">
+            {validCount(completedSessionCount) ? completedSessionCount : "—"}
+          </p>
+          <p className="mt-1 text-sm font-semibold">
+            Sessions
+          </p>
+          <p className="mt-1 text-xs text-[#68758c]">
+            Completed sessions
+          </p>
+        </div>
+
+        {postStatistic}
+      </div>
   );
 }

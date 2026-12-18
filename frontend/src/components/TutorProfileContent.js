@@ -508,10 +508,14 @@ export default function TutorProfileContent({
         </div>
 
         {owner ? (
-          <CommunityNetworkCounts postStatistic={postStatistic} />
+          <CommunityNetworkCounts
+            postStatistic={postStatistic}
+            completedSessionCount={tutor.completedSessionCount}
+          />
         ) : (
           <TutorCommunityProfile
             userId={tutor.userId ?? tutor.user_id}
+            completedSessionCount={tutor.completedSessionCount}
             postStatistic={postStatistic}
           />
         )}

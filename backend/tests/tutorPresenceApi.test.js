@@ -87,6 +87,13 @@ require.cache[dbPath] = {
     async query(sql, params = []) {
       queries.push({ sql, params });
 
+      if (/public\.tutor_completed_session_count/.test(sql)) {
+        return { rows: [{ count: params[0] === "101" ? "4" : "0" }] };
+      }
+      if (/FROM public\.tutor_profiles\s+WHERE user_id/.test(sql)) {
+        return { rows: tutors.filter(t => t.user_id === params[0]) };
+      }
+      if (/FROM public\.tutor_availability/.test(sql)) return { rows: [] };
       assert.match(sql, /public\.tutor_profiles/);
       assert.match(sql, /u\.role\s*=\s*'tutor'/);
       assert.match(sql, /u\.account_status\s*=\s*'active'/);
@@ -136,6 +143,7 @@ require.cache[pricingPath] = {
   loaded: true,
   exports: {
     PRICING: pricing,
+    getAgreementPricing() { return pricing; },
     async getPricingConfig() {
       return pricing;
     },
@@ -148,6 +156,7 @@ require.cache[pricingPath] = {
 
 const {
   getTutors,
+  getMyTutorProfile,
   getTutorBySlug
 } = require("../src/controllers/tutorController");
 
@@ -159,6 +168,10 @@ const {
 const app = express();
 
 app.get("/api/tutors", getTutors);
+app.get("/api/tutors/me/profile", (req, res) => {
+  req.user = { userId: "101", role: "tutor" };
+  return getMyTutorProfile(req, res);
+});
 app.get("/api/tutors/:slug", getTutorBySlug);
 
 app.get("/api/tutor-profiles", getTutorProfiles);
@@ -375,4 +388,14 @@ test("both APIs reflect tutor reconnection", async () => {
     assert.equal(result.status, 200);
     assert.equal(result.data.tutor.presenceStatus, "online");
   }
+});
+
+test("public and owner profile return the same completed session total", async () => {
+  const own = await request("/api/tutors/me/profile");
+  const pub = await request("/api/tutors/" + tutors[0].slug);
+  const empty = await request("/api/tutors/" + tutors[1].slug);
+  assert.equal(own.status, 200);
+  assert.equal(own.data.profile.completedSessionCount, 4);
+  assert.equal(pub.data.tutor.completedSessionCount, 4);
+  assert.equal(empty.data.tutor.completedSessionCount, 0);
 });

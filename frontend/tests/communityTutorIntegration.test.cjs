@@ -92,6 +92,8 @@ function load(file, options = {}) {
           React.createElement("a", { href }, children);
       }
 
+      if (id === "./CommunityFollowActions") return () => null;
+
       if (id === "./CommunityMessageButton") {
         return () => React.createElement(
           "button",
@@ -550,14 +552,14 @@ test("loading account state hides messaging control", () => {
   );
 });
 
-function renderCounts(user, loading = false) {
+function renderCounts(user, loading = false, completedSessionCount = null) {
   const { exports } = load(
     "components/community/CommunityNetworkCounts.js",
     { user, loading }
   );
 
   return renderToStaticMarkup(
-    React.createElement(exports.default)
+    React.createElement(exports.default, { completedSessionCount })
   );
 }
 
@@ -594,5 +596,19 @@ test("network counts use account-specific component identity", () => {
     const element = exports.default();
 
     assert.equal(element.key, `${user.role}:${user.id}`);
+  }
+});
+
+
+test("tutor session statistic preserves zero and real counts on owner and public profiles", () => {
+  const { exports } = load("components/community/TutorCommunityProfile.js");
+  for (const count of [0, 12, null, -1, "12"]) {
+    const expected = Number.isSafeInteger(count) && count >= 0 ? count : "—";
+    for (const html of [
+      renderCounts({ id: "1", role: "tutor" }, false, count),
+      renderToStaticMarkup(React.createElement(exports.default, { userId: "1", completedSessionCount: count }))
+    ]) {
+      assert.match(html, new RegExp('font-extrabold">' + expected + '</p><p[^>]*>Sessions</p>'));
+    }
   }
 });

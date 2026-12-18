@@ -1,5 +1,6 @@
 // Import the database connection to retrieve tutor information.
 const pool = require("../config/db");
+const { getCompletedSessionCount } = require("../services/tutorCompletedSessions");
 
 const {
   tutorPresenceService
@@ -235,6 +236,7 @@ async function getMyTutorProfile(req, res) {
       profile: {
         ...row,
 
+        completedSessionCount: await getCompletedSessionCount(pool, userId),
         biography: row.bio || "",
 
         ...pricing,
@@ -357,7 +359,10 @@ async function getTutorBySlug(req, res) {
     // Send the tutor's profile information to the frontend.
     return res.json({
       success: true,
-      tutor,
+      tutor: {
+        ...tutor,
+        completedSessionCount: await getCompletedSessionCount(pool, tutor.userId),
+      },
     });
   } catch (error) {
     // Log any errors that happen while retrieving the tutor.

@@ -11,7 +11,7 @@ function validCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function NetworkCounts({ accountKey, postStatistic }) {
+function NetworkCounts({ accountKey, postStatistic, completedSessionCount }) {
   const [counts, setCounts] = useState(null);
 
   useEffect(() => {
@@ -87,7 +87,9 @@ function NetworkCounts({ accountKey, postStatistic }) {
       ))}
 
       <div className="px-1 text-center">
-        <p className="text-2xl font-extrabold">—</p>
+        <p className="text-2xl font-extrabold">
+          {validCount(completedSessionCount) ? completedSessionCount : "—"}
+        </p>
         <p className="mt-1 text-sm font-semibold">
           Sessions
         </p>
@@ -101,7 +103,7 @@ function NetworkCounts({ accountKey, postStatistic }) {
   );
 }
 
-export default function CommunityNetworkCounts({ postStatistic = null } = {}) {
+export default function CommunityNetworkCounts({ postStatistic = null, completedSessionCount = null } = {}) {
   const { user, loading } = useAuth();
 
   const accountId = user?.userId ?? user?.id;
@@ -121,6 +123,7 @@ export default function CommunityNetworkCounts({ postStatistic = null } = {}) {
       key={accountKey}
       accountKey={accountKey}
       postStatistic={postStatistic}
+      completedSessionCount={completedSessionCount}
     />
   );
 }
