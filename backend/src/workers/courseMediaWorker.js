@@ -1,7 +1,11 @@
 "use strict";
 function createCourseMediaWorker({service,intervalMs=15000}){
-  let stopped=true,timer,active;
+  let stopped=true,timer,active,nextReminder=0;
   async function cycle(){
+    if(service.dueNotifications&&Date.now()>=nextReminder){
+      nextReminder=Date.now()+60000;
+      try{await service.dueNotifications();}catch{console.warn("Course deadline notifications will retry.");}
+    }
     for(let i=0;i<4&&!stopped;i++){
       const {job}=await service.claim();
       if(!job)break;

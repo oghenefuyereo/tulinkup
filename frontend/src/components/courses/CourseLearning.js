@@ -7,6 +7,7 @@ import {useAuth} from "@/context/AuthContext";
 import {courseRequest,COURSE_FORMATS,COURSE_LEVELS,COURSES_ENABLED} from "@/lib/coursesClient";
 import {ProgressBar,ProgressPanel,CompleteLesson} from "./CourseProgress";
 import CourseWork from "./CourseWork";
+import CourseNotices from "./CourseNotices";
 import {Gradebook,MakeupPanel} from "./CourseAssessment";
 import {LessonActivities} from "./CourseActivities";
 import CourseVideoPreview from "./CourseVideoPreview";
@@ -125,6 +126,7 @@ function Overview({base}){
       </div>
       {message&&<Feedback error={message}/>}
     </header>
+    {(c.isOwner||c.enrolled)&&<CourseNotices key={base} base={base} owner={c.isOwner}/>}
     <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
     {c.isOwner?<ProgressPanel base={base}/>:<ProgressBar value={c.progress}/>}
     {(c.isOwner||c.enrolled)&&<Gradebook base={base} owner={c.isOwner}/>}
@@ -160,6 +162,7 @@ function Study({base}){
       <Link href={"/courses"+base} className={link+" break-words"}>{course.title}</Link>
       <p className={muted}>Lesson {index+1} of {items.length}{course.isOwner?" · Tutor preview":""}</p>
       <h1 className={heading}>{lesson.title}</h1>
+      <CourseNotices key={lesson.lessonId} base={base} owner={course.isOwner} lessonId={lesson.lessonId}/>
       <Agenda items={data.sessions?.filter(s=>s.lessonId===lesson.lessonId)} owner={course.isOwner}/>
       {!course.isOwner&&<MakeupPanel base={base} sessions={data.sessions} lessonId={lesson.lessonId}/>}
       {lesson.media.filter(m=>m.kind==="video").map(m=><CourseVideoPreview key={m.mediaId} path={mediaPath(m)}/>)}

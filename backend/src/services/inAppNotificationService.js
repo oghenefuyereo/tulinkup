@@ -47,7 +47,7 @@ async function listNotifications(database, userId) {
       (SELECT count(*)::int FROM public.in_app_notifications
        WHERE recipient_user_id=$1 AND scope=$2 AND read_at IS NULL) AS unread_count,
       COALESCE((SELECT jsonb_agg(to_jsonb(n) ORDER BY (n.read_at IS NULL) DESC, n.created_at DESC, n.id DESC)
-        FROM (SELECT id, event_type, created_at, read_at
+        FROM (SELECT id, event_type, created_at, read_at, course_id
               FROM public.in_app_notifications
               WHERE recipient_user_id=$1 AND scope=$2
               ORDER BY (read_at IS NULL) DESC, created_at DESC, id DESC LIMIT 30) n

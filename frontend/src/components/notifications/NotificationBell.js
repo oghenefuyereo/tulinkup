@@ -7,6 +7,16 @@ import { Icon } from "../Icons";
 const content = {
   meeting_scheduled: {title: "Meeting scheduled", message: "Your meeting has been scheduled.", href: "/meetings"},
   meeting_join_confirmed: {title: "Meeting confirmed", message: "You are a confirmed participant.", href: "/meetings"},
+  course_announcement: {title:"New course announcement",message:"Your instructor has posted an update."},
+  course_assignment_due: {title:"Assignment deadline approaching",message:"Check your course for work due within 24 hours."},
+  course_grade_published: {title:"Course grade published",message:"Your instructor has graded your work. Check your gradebook."},
+  course_revision_requested: {title:"Assignment revision requested",message:"Your instructor has asked you to revise your work."},
+  course_completed: {title:"Course completed",message:"Congratulations! Your course certificate is available."},
+  course_makeup_requested: {title:"Makeup session requested",message:"A learner has requested a makeup session."},
+  course_makeup_scheduled: {title:"Makeup session scheduled",message:"Check your course for the agreed schedule and instructions."},
+  course_makeup_declined: {title:"Makeup session declined",message:"Check your course for the instructor’s response."},
+  course_makeup_completed: {title:"Makeup session completed",message:"Your makeup attendance has been recorded."},
+  course_makeup_due: {title:"Makeup session approaching",message:"Your scheduled makeup begins within an hour."},
   meeting_reminder_60: {title: "Meeting in about an hour", message: "Open Meetings to prepare for your upcoming meeting.", href: "/meetings"},
   meeting_reminder_15: {title: "Meeting starting soon", message: "Your meeting starts in about 15 minutes.", href: "/meetings"},
   meeting_invitation: {title: "Meeting invitation", message: "You have been invited to a meeting.", href: "/meetings"},
@@ -153,13 +163,15 @@ export default function NotificationBell() {
           {data?.notifications.map((item) => {
             const message = content[item.event_type];
             if (!message) return null;
+            const courseLink = item.event_type.startsWith("course_") && /^[0-9a-f-]{36}$/i.test(item.course_id ?? "") ? "/courses/" + item.course_id : null;
+            const href = courseLink || message.href || "/dashboard/tutor";
             return <article key={item.id} className={`border-b border-[#e7eaf1] p-4 last:border-b-0 ${item.read_at ? "" : "bg-[#f0f4fc]"}`}>
               <p className="text-sm font-bold text-[#17233d]">{message.title}{!item.read_at && <span className="ml-2 text-xs text-[#26469b]">New</span>}</p>
               <p className="mt-1 text-sm text-[#68758c]">{message.message}</p>
               <p className="mt-2 text-xs text-[#68758c]">{new Date(item.created_at).toLocaleString()}</p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold">
                 {!message.accountNotice && <Link
-                  href={message.href || "/dashboard/tutor"}
+                  href={href}
                   onClick={async (event) => {
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
@@ -175,11 +187,11 @@ export default function NotificationBell() {
                       }
                     }
 
-                    window.location.assign(message.href || "/dashboard/tutor");
+                    window.location.assign(href);
                   }}
                   className="text-[#26469b] underline"
                 >
-                  View dashboard
+                  {courseLink ? "View course" : "View dashboard"}
                 </Link>}
                 {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => markRead(item.id)} className="text-[#26469b] underline disabled:opacity-50">{reading === item.id ? "Updating…" : "Mark as read"}</button>}
               </div>

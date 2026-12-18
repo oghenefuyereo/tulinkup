@@ -36,7 +36,7 @@ async function handle(request, { params }) {
     if (data?.success !== true) return json({ success: false }, 502);
     if (read) return json({ success: true });
     if (!Array.isArray(data.notifications) || !Number.isSafeInteger(data.unreadCount) || data.unreadCount < 0) return json({ success: false }, 502);
-    return json({ success: true, unreadCount: data.unreadCount, notifications: data.notifications.map(({ id, event_type, created_at, read_at }) => ({ id, event_type, created_at, read_at })) });
+    return json({ success: true, unreadCount: data.unreadCount, notifications: data.notifications.map(({ id, event_type, created_at, read_at, course_id }) => ({ id, event_type, created_at, read_at, course_id })) });
   } catch {
     return json({ success: false, message: "Notifications temporarily unavailable." }, 502);
   }
