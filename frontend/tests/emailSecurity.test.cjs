@@ -19,6 +19,7 @@ function compile(file, globals = {}, imports = {}) {
   vm.runInNewContext(outputText, {
     exports,
     require: id => {
+      if (id === "@/components/AuthCard") return compile("components/AuthCard.jsx");
       if (Object.hasOwn(imports, id)) return imports[id];
       if (file === "components/AccountEmailForm.js" && id === "./PasswordField") {
         return compile("components/PasswordField.jsx");

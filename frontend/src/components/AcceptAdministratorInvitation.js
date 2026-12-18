@@ -1,5 +1,6 @@
 "use client";
 
+import AuthCard from "@/components/AuthCard";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 
@@ -48,16 +49,13 @@ export default function AcceptAdministratorInvitation() {
   }
 
   return (
-    <main className="page-wrap max-w-xl py-12">
-      <div className="panel space-y-4 p-6">
-        <h1 className="text-2xl font-extrabold text-[#173472]">Accept administrator invitation</h1>
+    <AuthCard title="Accept administrator invitation">
         {accepted ? <p>Invitation accepted. <Link className="underline" href="/login">Sign in</Link> with your invited email address. Your Super Administrator must confirm your identity before you can enroll an authenticator.</p> :
           <form className="space-y-4" method="post" onSubmit={accept}>
-            <label className="block">New password <input className="block w-full rounded border p-2" name="password" type="password" autoComplete="new-password" minLength={8} disabled={!hydrated} required /></label>
+            <label className="block">New password <input className="form-input mt-2" name="password" type="password" autoComplete="new-password" minLength={8} disabled={!hydrated} required /></label>
             <p role="status" aria-live="polite">{message}</p>
-            <button className="rounded bg-[#173472] px-4 py-2 text-white" disabled={!hydrated || busy}>Accept invitation</button>
+            <button className="btn-primary w-full" disabled={!hydrated || busy}>Accept invitation</button>
           </form>}
-      </div>
-    </main>
+    </AuthCard>
   );
 }

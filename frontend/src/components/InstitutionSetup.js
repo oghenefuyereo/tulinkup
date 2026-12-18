@@ -1,4 +1,5 @@
 "use client";
+import AuthCard from "@/components/AuthCard";
 import {CampusConnection} from "./InstitutionCampus";
 import {useState} from "react";
 import Image from "next/image";
@@ -49,18 +50,14 @@ export function Onboarding(){
    window.history.replaceState(null,"",window.location.pathname);setDone(true);
   }catch(e){setError(problem(e));}finally{setBusy(false);}
  }
- return <section className="mx-auto my-10 max-w-2xl px-4 text-[#173472]">
-  <header className="rounded-t-2xl border-b-4 border-[#f3c729] bg-[#173472] p-7 text-white">
-   <p className="text-sm font-semibold text-yellow-300">TuLinkUp for institutions</p>
-   <h1 className="mt-2 text-3xl font-extrabold">{done?"Thank you":info?.primary?"Set up your institution":"Institution invitation"}</h1>
-  </header>
-  <div className="rounded-b-2xl border border-slate-200 bg-white p-6">
+ return <AuthCard title={done?"Thank you":info?.primary?"Set up your institution":"Institution invitation"}>
+  <div className="space-y-5">
    {done?<><p role="status">{info.primary?"Your profile is ready for review. TuLinkUp will check your domain and confirm activation separately.":"You have accepted your institution administrator assignment."}</p>{!info.primary&&<Link href="/institutions/dashboard" className="btn-primary mt-4 inline-flex">Institution administrator sign-in</Link>}</>:
     <form onSubmit={submit}><fieldset disabled={busy} className="min-w-0 space-y-5">
      {!info?<p>Review the institution and your assignment before accepting. Only continue if you expected this invitation.</p>:<>
       <p className="break-words font-bold">{info.name} · {info.domain}</p>
       {info.primary&&<>
-       <label className="block font-bold">Official institution name<input name="name" defaultValue={info.name} className={field} minLength={2} maxLength={180} required/></label>
+       <label className="block font-bold">Official institution name<input name="name" defaultValue={info.name} className="form-input mt-2 block font-normal" minLength={2} maxLength={180} required/></label>
        <label className="block font-bold">About the institution<textarea name="summary" className={field} rows={4} minLength={10} maxLength={1200} required/></label>
        <label className="block font-bold">Brand colour<input type="color" name="color" defaultValue="#173472" className="ml-3 align-middle"/></label>
        <label className="block font-bold">Logo (optional)<input type="file" name="logo" className={field} accept="image/png,image/jpeg,image/webp"/></label>
@@ -70,10 +67,10 @@ export function Onboarding(){
       <label className="flex items-start gap-3"><input type="checkbox" name="authorized" required className="mt-1"/>I am the intended recipient and am authorized to administer this institution on TuLinkUp.</label>
      </>}
      {error&&<p role="alert" className="text-red-800">{error}</p>}
-     <button className="btn-primary">{busy?"Please wait…":!info?"Review invitation":info.primary?"Submit profile and accept":"Accept assignment"}</button>
+     <button className="btn-primary w-full">{busy?"Please wait…":!info?"Review invitation":info.primary?"Submit profile and accept":"Accept assignment"}</button>
     </fieldset></form>}
   </div>
- </section>;
+ </AuthCard>;
 }
 
 export default function InstitutionSetup({application}){

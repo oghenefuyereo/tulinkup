@@ -22,12 +22,12 @@ test("Login and registration rely on the header for branding",()=>{
  assert.doesNotMatch(read("components/AuthForm.jsx"),/<Logo\b/);
 });
 
-test("Only personal authentication pages use the minimal layout",()=>{
- for(const path of ["/login","/register","/forgot-password","/reset-password","/verify-email"]){
+test("Account entry pages use the minimal layout",()=>{
+ for(const path of ["/login","/register","/forgot-password","/reset-password","/verify-email","/employers","/admin-mfa","/accept-admin-invitation","/institutions/partner","/institutions/partner/verify","/institutions/demo","/institutions/onboarding"]){
   assert.equal(isMinimalAuthRoute(path),true);
   assert.equal(isMinimalAuthRoute(path+"/"),true);
  }
- for(const path of [null,"/","/jobs","/employers","/institutions/dashboard","/login-other","/login/extra"]){
+ for(const path of [null,"/","/jobs","/dashboard/employer","/institutions/dashboard","/login-other","/login/extra"]){
   assert.equal(isMinimalAuthRoute(path),false);
  }
 });
@@ -40,4 +40,19 @@ test("Authentication header returns before platform navigation",()=>{
  assert.match(focused,/<Logo\s*\/>/);
  assert.doesNotMatch(focused,/<form|<nav|Get started|NotificationBell|UserAvatar/);
  assert.match(read("app/layout.js"),/<AuthFooter\s*\/>/);
+});
+
+test("All account entry flows use the shared card",()=>{
+ for(const file of ["components/AuthForm.jsx","components/InstitutionSignIn.js",
+   "components/AccountEmailForm.js","components/AcceptAdministratorInvitation.js",
+   "components/InstitutionSetup.js","components/Recruitment.js","app/admin-mfa/page.js",
+   "app/institutions/partner/PartnershipForm.js","app/institutions/partner/verify/page.js"]){
+   assert.match(read(file),/<AuthCard\b/,file);
+ }
+});
+test("Employer registration and sign-in have distinct destinations",()=>{
+ const links=read("components/InstitutionPartnership.jsx");
+ assert.match(links,/href="\/employers\?mode=register">Join as an employer/);
+ assert.match(links,/href="\/employers">Employer sign-in/);
+ assert.match(read("app/employers/page.js"),/mode === "register"/);
 });

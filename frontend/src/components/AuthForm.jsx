@@ -3,6 +3,7 @@
 "use client";
 
 // Import Link for navigation between login and registration pages.
+import AuthCard from "@/components/AuthCard";
 import { InstitutionPartnership } from "./InstitutionPartnership";
 import PasswordField from "./PasswordField";
 import Link from "next/link";
@@ -327,47 +328,10 @@ export function AuthForm({
 
   // Display the login or registration form.
   return (
-    <div className="flex min-h-[calc(100dvh-128px)] bg-[#f7f9fd]">
-      {/* Display the branding section on larger screens. */}
-      <div className="hidden w-[44%] flex-col justify-center gap-12 bg-[#173472] p-12 text-white lg:flex">
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#f5c518]">
-            Learn. Practice. Build. Connect. Grow.
-          </p>
-
-          {/* Change the heading depending on the form mode. */}
-          <h1 className="mt-5 max-w-lg text-5xl font-extrabold leading-[1.07] tracking-[-.05em]">
-            {register
-              ? "Join a learning community built for progress."
-              : "Welcome back to your next breakthrough."}
-          </h1>
-
-          <p className="mt-5 max-w-md leading-7 text-blue-100/75">
-            Discover expert support, organise your sessions, and keep moving
-            toward your goals.
-          </p>
-        </div>
-
-        {/* Display the company behind TuLinkUp. */}
-        <p className="text-sm text-blue-100/60">
-          TuLinkUp by Inovenatic Group
-        </p>
-      </div>
-
-      {/* Display the main authentication form. */}
-      <div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-[470px] rounded-[26px] border border-[#e2e7ef] bg-white p-6 shadow-[0_18px_60px_rgba(28,45,78,.08)] sm:p-9">
-          {/* Display the appropriate login or registration heading. */}
-          <h1 className="text-3xl font-extrabold tracking-[-.04em]">
-            {register ? "Create your account" : "Welcome back"}
-          </h1>
-
-          <p className="mt-2 text-sm text-[#71809a]">
-            {register
-              ? "Choose your role and start with TuLinkUp."
-              : "Log in to manage your learning journey."}
-          </p>
-
+    <AuthCard
+      title={register ? "Create your account" : "Welcome back"}
+      description={register ? "Choose your role and start with TuLinkUp." : "Log in to manage your learning journey."}
+    >
           {/* Submit the form using the authentication function. */}
           <form onSubmit={submit} className="mt-7 space-y-5">
             {/* Allow new users to choose between student and tutor accounts. */}
@@ -476,7 +440,7 @@ export function AuthForm({
                 </span>
               </label>
             ) : (
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 {/* Allow users to select the remember me option. */}
                 <label className="flex gap-2 text-[#66728a]">
                   <input
@@ -583,8 +547,6 @@ export function AuthForm({
           </p>
 
           <InstitutionPartnership />
-        </div>
-      </div>
-    </div>
+    </AuthCard>
   );
 }

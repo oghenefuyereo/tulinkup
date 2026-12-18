@@ -1,3 +1,4 @@
+import AuthCard from "@/components/AuthCard";
 import AdminMfaPanel from "@/components/AdminMfaPanel";
 
 export const metadata = {
@@ -7,5 +8,5 @@ export const metadata = {
 };
 
 export default function AdministratorVerificationPage() {
-  return <main className="page-wrap max-w-2xl py-12"><AdminMfaPanel /></main>;
+  return <AuthCard title="Administrator verification"><AdminMfaPanel /></AuthCard>;
 }

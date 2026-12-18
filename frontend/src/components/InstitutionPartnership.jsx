@@ -26,9 +26,9 @@ export function InstitutionPartnership({ compact = false }) {
       </Link>
       <Link className="mt-3 block text-sm font-bold text-[#26469b]" href="/institutions/dashboard">Institution administrator sign-in</Link>
       <div className="mt-6 border-t pt-5">
-        <h2 className="font-bold text-[#173472]">Looking to hire students?</h2>
-        <p className="my-2 text-sm">Post jobs and internships and review applicants on TuLinkUp.</p>
-        <Link className="btn-secondary" href="/employers">Join as an employer</Link>
+        <h2 className="text-sm font-extrabold text-[#173472]">Looking to hire students?</h2>
+        <p className="mt-2 mb-4 text-sm leading-6 text-[#68758c]">Post jobs and internships and review applicants on TuLinkUp.</p>
+        <Link className="btn-secondary" href="/employers?mode=register">Join as an employer</Link>
         <Link className="mt-3 block text-sm font-bold text-[#26469b]" href="/employers">Employer sign-in</Link>
       </div>
     </section>

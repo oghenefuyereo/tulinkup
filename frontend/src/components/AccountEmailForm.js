@@ -1,5 +1,6 @@
 "use client";
 
+import AuthCard from "@/components/AuthCard";
 import PasswordField from "./PasswordField";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -205,9 +206,7 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
   }
 
   return (
-    <main className="mx-auto w-full max-w-lg px-4 py-8 sm:px-6 sm:py-14">
-      <section className="panel space-y-5 p-5 sm:p-8">
-        <h1 className="text-2xl font-extrabold sm:text-3xl">{heading}</h1>
+    <AuthCard title={heading}>
         {reset && !done && !recoveryReady && (
           token === null || recoveryResult?.invalid ? (
             <p role="alert" className="text-sm text-red-700">
@@ -311,7 +310,7 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
                 </p>
               )}
               <button type="submit" disabled={busy || (verify && !verificationReady)}
-                className="btn-primary w-full disabled:opacity-50 sm:w-auto">
+                className="btn-primary w-full disabled:opacity-50">
                 {busy ? "Please wait…" : verify ? "Verify email" : reset ? "Reset password" : "Send reset link"}
               </button>
             </form>
@@ -349,7 +348,6 @@ export default function AccountEmailForm({ mode, initialEmail = "", initialMessa
           )}
           {user && <button type="button" onClick={logout}>Log out</button>}
         </div>
-      </section>
-    </main>
+    </AuthCard>
   );
 }

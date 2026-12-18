@@ -1,9 +1,10 @@
 "use client";
+import AuthCard from "@/components/AuthCard";
 import {useState} from "react";
 import Link from "next/link";
 import {partnershipRequest} from "@/lib/partnershipRequest";
 
-const field="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-normal text-slate-900";
+const field="form-input mt-2 block font-normal";
 const plain="text-sm font-semibold text-[#26469b] underline";
 export default function InstitutionSignIn({token,onReady,initialError}){
  const [stage,setStage]=useState(token?"link":"email"),[challenge,setChallenge]=useState(null);
@@ -49,13 +50,9 @@ export default function InstitutionSignIn({token,onReady,initialError}){
   }finally{wait(false);}
  }
  const byPassword=stage==="password";
- return <section className="mx-auto my-12 max-w-lg px-4 text-[#173472]">
-  <header className="rounded-t-2xl border-b-4 border-yellow-400 bg-[#173472] p-7 text-white">
-   <p className="font-bold text-yellow-300">TuLinkUp for institutions</p>
-   <h1 className="mt-2 text-3xl font-extrabold">{stage==="factor"?(challenge.setup?"Set up two-factor sign-in":"Verify your sign-in"):stage==="link"?"Confirm your sign-in":byPassword?"Welcome back":"Work email verification"}</h1>
-  </header>
+ return <AuthCard title={stage==="factor"?(challenge.setup?"Set up two-factor sign-in":"Verify your sign-in"):stage==="link"?"Confirm your sign-in":byPassword?"Welcome back":"Work email verification"}>
   <form key={stage} onSubmit={submit}>
-   <fieldset disabled={busy} className="min-w-0 space-y-4 rounded-b-2xl bg-white p-6 shadow-sm">
+   <fieldset disabled={busy} className="min-w-0 space-y-5">
     {stage==="factor"?<>
      {challenge.setup&&<>
       <p>Open Google Authenticator or Microsoft Authenticator. Add a time-based account named TuLinkUp using the manual setup key below. Your app generates the six-digit code; it is not sent by email.</p>
@@ -82,7 +79,7 @@ export default function InstitutionSignIn({token,onReady,initialError}){
      <button className="btn-primary w-full">Continue to verification</button>
      <button type="button" className={plain} onClick={()=>change("email")}>Request another link</button>
     </>:<>
-     <p>{byPassword?"Sign in to manage your institution and campus services.":"First time here or lost access? Enter your accepted administrator email. Open the secure link to set up your password and authenticator, or recover access."}</p>
+     <p className="text-[#566680]">{byPassword?"Sign in to manage your institution and campus services.":"First time here or lost access? Enter your accepted administrator email. Open the secure link to set up your password and authenticator, or recover access."}</p>
      <label className="block font-bold">Institutional email<input name="email" type="email" autoComplete="username" maxLength={254} required className={field}/></label>
      {byPassword&&<>
       <label className="block font-bold">Password<input name="password" type="password" minLength={15} maxLength={128} autoComplete="current-password" required className={field}/></label>
@@ -98,8 +95,8 @@ export default function InstitutionSignIn({token,onReady,initialError}){
     {busy&&<p role="status">Please wait…</p>}
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert" className="text-red-800">{error}</p>}
-    <p className="border-t pt-4 text-sm">Not yet a partner? <Link href="/institutions/partner" className={plain}>Request a partnership</Link></p>
+    <p className="border-t border-[#e2e7ef] pt-5 text-center text-sm">Not yet a partner? <Link href="/institutions/partner" className={plain}>Request a partnership</Link></p>
    </fieldset>
   </form>
- </section>;
+ </AuthCard>;
 }

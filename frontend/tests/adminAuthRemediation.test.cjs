@@ -28,6 +28,7 @@ const authSecurity = load("lib/authMutationSecurity.js");
 
 test("invitation form uses POST and disables all credential fields in pre-hydration HTML", () => {
   const { default: Invitation } = load("components/AcceptAdministratorInvitation.js", {
+    "@/components/AuthCard": load("components/AuthCard.jsx"),
     "next/link": ({ href, children }) => React.createElement("a", { href }, children),
   });
   const html = renderToStaticMarkup(React.createElement(Invitation));

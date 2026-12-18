@@ -1,4 +1,5 @@
 "use client";
+import AuthCard from "@/components/AuthCard";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
@@ -672,18 +673,20 @@ function EmployerSecurity({hasPassword,accountRun}){
   <Action onClick={()=>window.confirm("Sign out and invalidate all outstanding employer sign-in links?")&&accountRun({op:"revokeAccess"},"Access revoked.")}>Sign out and revoke links</Action>
  </details>;
 }
-function EmployerAccess({link,run,finish}){
- const [choice,select]=useState("password"),[warning,warn]=useState("");
+function EmployerAccess({link,run,finish,register,feedback,busy}){
+ const [choice,select]=useState(register?"register":"password"),[warning,warn]=useState("");
  const [factor,code]=useState("");
  const byEmail=choice!=="password"&&!link;
  const titles={password:"Employer sign-in",register:"Create an employer account",reset:"Reset your password",email:"Sign in by email"};
- return <section className={card}>
-  <h2 className={heading}>{link?"Confirm your work email":titles[choice]}</h2>
-  {!byEmail&&<label className="block font-semibold">Authenticator or recovery code (if enabled)
-    <input autoComplete="one-time-code" className={field} maxLength={32} value={factor} onChange={e=>code(e.target.value.trim().toLowerCase())}/>
-    <span className="text-sm font-normal">Using your recovery code disables two-step verification. Set it up again after signing in.</span>
-   </label>}
+ const factorField=!byEmail&&<label className="block font-semibold">Authenticator or recovery code (if enabled)
+    <input autoComplete="one-time-code" className="form-input mt-2 block font-normal" maxLength={32} value={factor} onChange={e=>code(e.target.value.trim().toLowerCase())}/>
+    <span className="mt-2 block text-sm font-normal text-[#566680]">Using your recovery code disables two-step verification. Set it up again after signing in.</span>
+   </label>;
+ return <AuthCard title={link?"Confirm your work email":titles[choice]}
+   description={link?null:choice==="password"?"Log in to manage your jobs and applicants.":"Verify your work email to continue."}>
+  <fieldset disabled={busy} className="min-w-0 space-y-5">
   {link&&<>
+   {factorField}
    <p>Continue with this one-time link, or set a password now to sign in faster next time.</p>
    <Action onClick={()=>run({op:"exchange",token:link,factor},"Signed in.",finish)}>Continue with email link</Action>
    <h3 className="font-bold">Set or reset your password</h3>
@@ -698,23 +701,26 @@ function EmployerAccess({link,run,finish}){
    if(password.trim().length<15){warn("Use at least 15 characters excluding spaces at the ends.");return;}
    run(link?{op:"setPassword",token:link,email,password,factor}:{op:"password",email,password,factor},link?"Password saved. You are signed in.":"Signed in.",finish);
   }}>
-   <Field name="email" label="Work email" type="email" autoComplete="username" maxLength={254}/>
-   {!byEmail&&<Field name="password" label={link?"New password":"Password"} type="password" minLength={15} maxLength={128} autoComplete={link?"new-password":"current-password"}/>}
+   <Field className="form-input mt-2 block font-normal" name="email" label="Work email" type="email" autoComplete="username" maxLength={254}/>
+   {!byEmail&&<Field className="form-input mt-2 block font-normal" name="password" label={link?"New password":"Password"} type="password" minLength={15} maxLength={128} autoComplete={link?"new-password":"current-password"}/>}
    {link&&<><p>Use 15 to 128 characters. A long, unique passphrase works well.</p>
-    <Field name="confirm" label="Confirm new password" type="password" minLength={15} maxLength={128} autoComplete="new-password"/></>}
+    <Field className="form-input mt-2 block font-normal" name="confirm" label="Confirm new password" type="password" minLength={15} maxLength={128} autoComplete="new-password"/></>}
+   {!link&&factorField}
    {warning&&<p role="alert">{warning}</p>}
-   <button className="btn-primary">{link?"Save password and sign in":byEmail?"Email me a secure link":"Sign in"}</button>
+   <button className="btn-primary w-full">{link?"Save password and sign in":byEmail?"Email me a secure link":"Sign in"}</button>
   </form>
-  {link?<Link href="/employers" onClick={finish}>Request another link</Link>:<div className={row}>
+  {link?<Link href="/employers" onClick={finish}>Request another link</Link>:<div className="grid gap-3 border-t border-[#e2e7ef] pt-5 text-center font-bold text-[#26469b]">
    {Object.entries({password:"Sign in with password",register:"Create account",reset:"Forgot password?",email:"Email me a sign-in link"}).map(([value,label])=>choice!==value&&
-    <Action key={value} onClick={()=>{warn("");select(value);}}>{label}</Action>)}
+    <button type="button" key={value} onClick={()=>{warn("");select(value);}}>{label}</button>)}
   </div>}
- </section>;
+  {feedback}
+  </fieldset>
+ </AuthCard>;
 }
 
-export function Employer(){
+export function Employer({register=false}){
  const [link,show]=useState(null);
- const {data,feedback,run,busy,error}=usePanel("employer",{op:"account"});
+ const {data,feedback,run,busy,error,message}=usePanel("employer",{op:"account"});
  useEffect(()=>{
   const token=new URLSearchParams(window.location.hash.slice(1)).get("login");
   if(token){
@@ -725,11 +731,10 @@ export function Employer(){
  useEffect(()=>{
   if(data&&!link&&!new URLSearchParams(window.location.hash.slice(1)).has("login"))window.location.replace("/dashboard/employer");
  },[data,link]);
- return <fieldset disabled={busy} className={stack}>
- <Banner title="Recruit with TuLinkUp"><p>Sign in to manage jobs or verify your work email to start drafting.</p></Banner>
- {(link||(!data&&error))&&<EmployerAccess key={link?"link":"entry"} link={link} run={run} finish={()=>show(null)}/>}
- {data&&!link?<Link className="btn-primary" href="/dashboard/employer">Open employer dashboard</Link>:feedback}
- </fieldset>;
+ if(link||(!data&&error))return <EmployerAccess key={link?"link":"entry"} link={link} register={register} busy={busy} feedback={error&&![401,403].includes(error.status)?feedback:<p role="status">{busy?"Please wait…":message}</p>} run={run} finish={()=>show(null)}/>;
+ return <AuthCard title="Employer portal">
+  {data?<Link className="btn-primary w-full" href="/dashboard/employer">Open employer dashboard</Link>:feedback}
+ </AuthCard>;
 }
 
 export {usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,Network,Analytics,Candidate,EmployerSecurity};

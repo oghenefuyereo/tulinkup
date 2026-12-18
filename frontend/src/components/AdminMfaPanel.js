@@ -72,8 +72,8 @@ export default function AdminMfaPanel({ security = false }) {
   }
 
   return (
-    <section className="panel space-y-4 p-6">
-      <h1 className="text-2xl font-extrabold text-[#173472]">{security ? "Account security" : "Administrator verification"}</h1>
+    <section className={security ? "panel space-y-4 p-6" : "space-y-4"}>
+      {security && <h1 className="text-2xl font-extrabold text-[#173472]">Account security</h1>}
       {status && <div className="space-y-2">
         <p>Enrolled authenticators: {status.authenticators}</p>
         <p>Remaining recovery codes: {status.remaining_codes}</p>
@@ -102,7 +102,7 @@ export default function AdminMfaPanel({ security = false }) {
           <button type="button" className="btn-secondary" disabled={busy} onClick={() => setRecovery(!recovery)}>Use a recovery code</button>
           {recovery && <form method="post" onSubmit={recover}>
             <label className="block">Recovery code
-              <input name="code" type="password" autoComplete="off" maxLength={32} required className="mt-2 rounded border p-2" />
+              <input name="code" type="password" autoComplete="off" maxLength={32} required className="form-input mt-2" />
             </label>
             <button className="btn-secondary mt-2" disabled={busy}>Confirm recovery</button>
           </form>}
