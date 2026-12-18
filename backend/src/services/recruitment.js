@@ -10,7 +10,7 @@ const token=/^[a-f0-9]{64}$/;
 const security=require("./employerSecurity");
 const passwords=require("./employerPassword");
 const conversation={thread:"id before",sendMessage:"id requestId body",joinCall:"id revision",cancelCall:"id revision"};
-const common={...conversation,offerCall:"id revision starts minutes",endCall:"id revision",editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
+const common={analytics:"page",work:"id",...conversation,offerCall:"id revision starts minutes",endCall:"id revision",editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
  security:"",beginSetup:"password",confirmSetup:"code",revokeAccess:"",brand:"",saveBrand:"revision about industry location visible image logo",shareJob:"id revision visible",
@@ -18,7 +18,7 @@ const shapes={
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
  password:"email password",setPassword:"email password token",request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
  admin:{reports:"page filter",moderate:"id revision jobRevision state note",employers:"page",verify:"id revision state note"},
- student:{...conversation,reportJob:"id category description message",myReports:"page",acceptCall:"id revision",declineCall:"id revision",alerts:"",addAlert:"filter query type arrangement location days consent",pauseAlert:"id",resumeAlert:"id",deleteAlert:"id",detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
+ student:{samples:"page",removeSamples:"id",...conversation,reportJob:"id category description message",myReports:"page",acceptCall:"id revision",declineCall:"id revision",alerts:"",addAlert:"filter query type arrangement location days consent",pauseAlert:"id",resumeAlert:"id",deleteAlert:"id",detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
 function deny(code="22023"){throw Object.assign(new Error("Recruitment unavailable"),{code});}
 function str(v,max,min=1){
@@ -43,6 +43,16 @@ function validate(mode,b,origin){
  if(["exchange","password","setPassword"].includes(op)&&"factor" in b){
   if(typeof b.factor!=="string"||! /^(?:[0-9]{6}|[a-f0-9]{32})?$/.test(b.factor))deny();
   keys.push("factor");
+ }
+ if(op==="apply"&&"samples" in b){
+  keys.push("samples","sampleConsent");
+  if(b.sampleConsent!==true||!Array.isArray(b.samples)||!b.samples.length||b.samples.length>3)deny();
+  const seen=new Set();
+  for(const x of b.samples){
+   if(!x||Object.keys(x).length!==2||!["project","certificate"].includes(x.kind)||
+    typeof x.version!=="string"||!uuid.test(x.version)||seen.has(x.version.toLowerCase()))deny();
+   seen.add(x.version.toLowerCase());
+  }
  }
  if(op==="browse"&&"sort" in b)keys.push("type","arrangement","location","days","sort");
  if(mode==="school"||mode==="employer"&&!["exchange","request","password","setPassword"].includes(op)){

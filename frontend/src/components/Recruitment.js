@@ -98,17 +98,51 @@ function Profile(){
  <Field name="certificate" label="Shareable certificate link (optional)" type="url" optional maxLength={500} value={p.certificate}/>
  <button className="btn-primary">Save career profile</button></form>}</fieldset>;
 }
+function Sample({item}){
+ return <div className="min-w-0 space-y-1 break-words">
+ <strong>{item.title}</strong>
+ {item.certificate?<p>Certificate · {when(item.issued)} · <External href={"/verify-course/"+item.certificate}>Verify certificate</External></p>:
+ <><p>Project · {item.course}</p><p className="whitespace-pre-wrap">{item.summary}</p><External href={item.url}>Visit project</External></>}
+ </div>;
+}
+function Picker({selected,change}){
+ const [page,go]=useState(0);
+ const {data,feedback}=usePanel("student",{op:"samples",page});
+ return <fieldset className={card}><legend className="font-bold">TuLinkUp work samples (optional) · {selected.length}/3</legend>
+ <p>Choose saved projects or certificates you have enabled for sharing. Grades, feedback and submission files stay private.</p>
+ {feedback}
+ {data&&!data.items.length&&<p>No items on this page. <Link href="/courses/learning" target="_blank" className="underline">Open My learning</Link></p>}
+ {data?.items.map(x=><div key={x.version} className="flex items-start gap-3 border-t py-3">
+ <input type="checkbox" className="mt-1 size-5 shrink-0" aria-label={"Attach "+x.content.title}
+ checked={selected.some(y=>y.version===x.version)} disabled={selected.length>=3&&!selected.some(y=>y.version===x.version)}
+ onChange={e=>change(e.target.checked?[...selected,x]:selected.filter(y=>y.version!==x.version))}/>
+ <Sample item={x.content}/></div>)}
+ <Pager page={page} more={data?.more} go={go}/>
+ {selected.length>0&&<div className="space-y-2 rounded-xl bg-slate-50 p-3">
+ {selected.map(x=><div className={row} key={x.version}>{x.content.title}<Action onClick={()=>change(selected.filter(y=>y!==x))}>Remove</Action></div>)}
+ <p>Changing a project version or turning off certificate sharing removes that item from applications. You can also remove all attached samples in My applications.</p>
+ <label key={selected.map(x=>x.version).join()}><input name="sampleConsent" required type="checkbox"/> I agree to share the selected items and their links with this recruiter for this application.</label>
+ </div>}</fieldset>;
+}
+function ReviewSamples({id,mode}){
+ const {data,feedback}=usePanel(mode,{op:"work",id});
+ return <section className={card}><h4 className="font-bold">Selected work samples</h4>{feedback}
+ {data&&!data.items.length&&<p>No samples remain available.</p>}
+ {data?.items.map((x,i)=><Sample key={i} item={x}/>)}</section>;
+}
 function Apply({job,run,edit}){
+ const [selected,change]=useState([]);
  const {data,feedback}=usePanel("student",{op:"profile"});
  const p=data?.profile;
  if(!data)return feedback;
  if(!p)return <Action onClick={edit}>Create your career profile to apply</Action>;
  return <form className={stack} onSubmit={e=>{
   e.preventDefault();const f=fields(e);
-  run({op:"apply",job,id:crypto.randomUUID(),letter:f.letter,file:f.file,consent:f.consent==="on"},"Application submitted. Follow progress in My applications.");
+  run({op:"apply",job,id:crypto.randomUUID(),...(selected.length?{samples:selected.map(({kind,version})=>({kind,version})),sampleConsent:f.sampleConsent==="on"}:{}),letter:f.letter,file:f.file,consent:f.consent==="on"},"Application submitted. Follow progress in My applications.");
  }}>
  <h3 className="font-bold">Your application</h3><p>{p.headline} · {p.skills}</p><p>{p.experience}</p>
  <div className={row}><External href={p.portfolio}>Portfolio</External><External href={p.certificate}>Certificate</External><Action onClick={edit}>Edit profile</Action></div>
+ <Picker selected={selected} change={change}/>
  <Field name="letter" area label="Why are you interested?" minLength={20} maxLength={1800}/>
  <Field name="file" type="file" optional accept=".pdf,application/pdf" label="Résumé (optional PDF, up to 512 KiB)"/>
  <label className="block"><input type="checkbox" required name="consent"/> I agree to share my name, account email, career profile, application and attached résumé with this recruiter.</label>
@@ -118,7 +152,7 @@ function ApplicationPanel({job,run,edit}){
  const [expanded,toggle]=useState(false);
  return <details onToggle={e=>toggle(e.currentTarget.open)}>
   <summary className="cursor-pointer font-bold text-[#26469b]">Apply now</summary>
-  {expanded&&<Apply job={job} run={run} edit={edit}/>}
+  {expanded&&<Apply key={job} job={job} run={run} edit={edit}/>}
  </details>;
 }
 export function JobAccess({id,published}){
@@ -295,6 +329,7 @@ function Board({tab,edit}){
  <h2 className={heading}>{x.title}</h2><p>{x.org} · <strong className="capitalize">{x.stage}</strong> · {when(x.changed)}</p>
  {x.note&&<p>Recruiter note · {x.note}</p>}
  {x.invite?<Link className="btn-primary" href={x.invite}>Open interview · {when(x.starts_at)}</Link>:x.stage==="interview"&&!x.native_call&&<p>This interview link is unavailable. Check Meetings for an accepted invitation.</p>}
+ {x.has_samples&&<Action onClick={()=>window.confirm("Remove all selected work samples from this application? Your career profile links and application will remain.")&&run({op:"removeSamples",id:x.id},"Work samples removed.")}>Remove attached work samples</Action>}
  {x.moderated?<p>TuLinkUp removed this posting.</p>:<><Conversation x={x} mode="student"/>{x.stage!=="withdrawn"&&<Report id={x.job_id}/>}</>}
  {!terminal(x.stage)&&<Action onClick={()=>window.confirm("Withdraw permanently? This removes your application details and résumé. Existing meetings are managed separately.")&&run({op:"withdraw",id:x.id,revision:x.revision},"Application withdrawn.")}>Withdraw</Action>}
  </article>:<article className={card} key={x.id}>
@@ -325,12 +360,15 @@ export function Jobs(){
  </main>;
 }
 function Candidate({x,job,run,mode}){
+ const [expanded,toggle]=useState(false);
  const [state,choose]=useState(""),p=x.details;
  const base={id:x.id,job,revision:x.revision};
  return <article className={card}>
  <h3 className={heading}>{p.name} · {x.stage}</h3><p>{p.email}</p><p>{p.headline}</p>
  <p>Skills · {p.skills}</p><p>{p.experience}</p><p className="whitespace-pre-wrap">{p.letter}</p>
  <div className={row}><External href={p.portfolio}>Portfolio</External><External href={p.certificate}>Certificate</External>
+ {x.has_samples&&<Action aria-expanded={expanded} onClick={()=>toggle(!expanded)}>{expanded?"Hide":"View"} work samples</Action>}
+ {expanded&&x.has_samples&&<ReviewSamples mode={mode} id={x.id}/>}
  {x.attached&&<Action onClick={()=>run({...base,op:"resume"},"",r=>download(r.file,"resume.pdf"))}>Download résumé</Action>}</div>
  {x.note&&<p>Shared note · {x.note}</p>}
  <Conversation x={x} mode={mode}/>
@@ -363,10 +401,29 @@ function Network({mode}){
  </div>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
 }
+const stages=[["submitted","Submitted"],["shortlisted","Shortlisted"],["interview","Interview"],["hired","Hired"],["declined","Declined"],["withdrawn","Withdrawn"]];
+function Breakdown({counts}){
+ return <div className="space-y-2">
+ <p className="font-bold">{counts.total} applications · {counts.total?(100*counts.hired/counts.total).toFixed(1)+"% hired":"No hire rate yet"}</p>
+ {stages.map(([k,label])=><div className="flex items-center gap-3 text-sm" key={k}>
+ <span className="w-24">{label}</span><div aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded bg-slate-100">
+ <div className={k==="hired"?"h-full bg-emerald-600":"h-full bg-[#26469b]"} style={{width:(counts.total?100*counts[k]/counts.total:0)+"%"}}/></div>
+ <strong>{counts[k]}</strong></div>)}</div>;
+}
+function Analytics({mode}){
+ const [page,go]=useState(0);
+ const {data,feedback}=usePanel(mode,{op:"analytics",page});
+ return <section className={stack}><div className={row}><h2 className={heading}>Recruitment analytics</h2></div>
+ <p>Each application counts once at its current stage. The hire rate includes withdrawals in the total. Closed postings count toward all-time results. Removed postings are excluded.</p>
+ {feedback}{data&&<><div className={card}><h3 className={heading}>{data.summary.active} open · {data.summary.postings} total postings</h3>
+ <Breakdown counts={data.summary}/></div>
+ {data.items.map(x=><article key={x.id} className={card}><h3 className="font-bold">{x.title} · {x.open?"Open":"Closed"}</h3><p>Posted {when(x.created)}</p><Breakdown counts={x}/></article>)}
+ <Pager page={page} more={data.more} go={go}/></>}</section>;
+}
 export function Recruiter({mode,publicCompany=false}){
  const [network,show]=useState(false);
- return <div className={stack}><div className={row}><Action onClick={()=>show(false)}>Recruitment</Action><Action onClick={()=>show(true)}>{mode==="school"?"Employer partnerships":"School partnerships"}</Action></div>
- {network?<Network mode={mode}/>:<Postings mode={mode} publicCompany={publicCompany}/>}</div>;
+ return <div className={stack}><div className={row}><Action onClick={()=>show(false)}>Recruitment</Action><Action onClick={()=>show("analytics")}>Analytics</Action><Action onClick={()=>show(true)}>{mode==="school"?"Employer partnerships":"School partnerships"}</Action></div>
+ {network==="analytics"?<Analytics mode={mode}/>:network?<Network mode={mode}/>:<Postings mode={mode} publicCompany={publicCompany}/>}</div>;
 }
 function Postings({mode,publicCompany}){
  const [job,open]=useState(null),[page,go]=useState(0);
