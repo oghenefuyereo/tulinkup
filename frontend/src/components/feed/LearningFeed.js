@@ -121,12 +121,12 @@ export function LearningFeed() {
         )}
 
         {!canUsePosts && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7eaf1] pt-4">
+        <div className="composer-preview mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7eaf1] pt-4">
           {[
             ["book", "Post"],
             ["courses", "Video"],
             ["message", "Question"],
-            ["bookmark", "Resource"],
+            ["bookmark", "Resources"],
           ].map(([icon, label]) => (
             <span
               key={label}

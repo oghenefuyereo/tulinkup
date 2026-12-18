@@ -181,17 +181,29 @@
     box-shadow: none;
   }
   [aria-label="Learning feed"] > .panel:has(.composer-actions) > p:last-child { display: none; }
-  [aria-label="Learning feed"] .composer-actions {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
+  /* Reserve a little more space for the two longer labels on narrow phones. */
+  .composer-actions, .composer-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 0.88fr) minmax(0, 1.08fr) minmax(0, 1.22fr);
+    gap: 2px;
   }
-  [aria-label="Learning feed"] .composer-actions button {
-    min-width: calc((100% - 8px) / 3);
-    flex-direction: row;
+  .composer-actions > button, .composer-preview > span {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 0;
     justify-content: center;
-    scroll-snap-align: start;
+    flex-direction: column;
+    gap: 4px;
+    font-size: clamp(11px, 3.3vw, 13px);
   }
+}
+@media (40rem <= width < 64rem) {
+  .composer-actions > button, .composer-preview > span {
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+@media (width < 64rem) {
   [aria-label="Filter learning feed"] button {
     font-size: 13px;
     padding-inline: clamp(9px, 3vw, 16px);

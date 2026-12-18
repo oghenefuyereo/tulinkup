@@ -424,7 +424,7 @@ export function CommunityPostComposer({
             ["text", "Post", "edit"],
             ["video", "Video", "courses"],
             ["question", "Question", "comment"],
-            ["resource", "Resource", "globe"]
+            ["resource", "Resources", "globe"]
           ].map(([type, label, icon]) => (
             <button
               key={type}
