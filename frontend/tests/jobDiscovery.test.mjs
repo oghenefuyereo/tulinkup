@@ -11,7 +11,7 @@ test("Discovery cards link to details and retain save without inline application
 });
 test("Details retain access and application controls",()=>{
  const detail=read("src/app/(platform)/jobs/[jobId]/page.js");
- assert.match(detail,/<JobAccess/); assert.match(detail,/<ShareJob/);
+ assert.match(detail,/<JobAccess/); assert.match(detail,/Back to jobs/); assert.doesNotMatch(detail,/<Jobs|<RoleSummary/); assert.match(recruitment,/<ShareJob id=\{id\}/);
  assert.match(recruitment.split("function StudentJob(")[1].split("function BrandManager(")[0],/<ApplicationPanel/);
 });
 test("Careers sidebar excludes tutoring recommendations",()=>{

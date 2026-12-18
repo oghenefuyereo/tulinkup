@@ -156,36 +156,34 @@ function Apply({job,run,edit}){
 function ApplicationPanel({job,run,edit}){
  const [expanded,toggle]=useState(false);
  return <details onToggle={e=>toggle(e.currentTarget.open)}>
-  <summary className="cursor-pointer font-bold text-[#26469b]">Apply now</summary>
+  <summary className="btn-primary cursor-pointer list-none">Apply now</summary>
   {expanded&&<Apply key={job} job={job} run={run} edit={edit}/>}
  </details>;
 }
-export function JobAccess({id,published}){
+export function JobAccess({id,published,job}){
  const {user,loading}=useAuth();
- if(loading)return <p role="status">Checking application access…</p>;
- if(!user)return <section className={card}>
-  <h2 className={heading}>{published?"Interested in this job?":"Check availability"}</h2>
-  <p>{published?"Apply through your verified student account.":"This opportunity may be restricted or closed. Sign in with your student account to check."}</p>
-  <div className={row}><Link className="btn-primary" href={"/login?job="+id}>{published?"Log in to apply":"Student sign-in"}</Link>
-   <Link href="/register" className="btn-secondary">Create a student account</Link></div>
- </section>;
- if(user.role!=="student")return <p className={card}>Only verified students can apply.</p>;
- return <StudentJob key={id} id={id} published={published}/>;
+ const wrap=controls=>job?<RoleSummary job={job}>{controls}</RoleSummary>:controls;
+ if(loading)return wrap(<p role="status">Checking application access…</p>);
+ if(!user)return wrap(<div className={row}><Link className="btn-primary" href={"/login?job="+id}>{published?"Log in to apply":"Student sign-in"}</Link><Link href="/register" className="btn-secondary">Create a student account</Link></div>);
+ if(user.role!=="student")return wrap(<p>Only verified students can apply.</p>);
+ return <StudentJob key={id} id={id} published={published} job={job}/>;
 }
-function StudentJob({id,published}){
+function StudentJob({id,job}){
  const [editing,edit]=useState(false);
  const {data,feedback,error,busy,run}=usePanel("student",{op:"detail",id});
- if(error?.status===404)return <p className={card}>This opportunity is closed or unavailable to your account.</p>;
- if(!data)return feedback;
- return <>
-  {!published&&<><RoleSummary job={data}/>{data.company&&<section className={card}><CompanyIntro company={data.company}/></section>}</>}
-  {editing?<><Profile/><Action onClick={()=>edit(false)}>Return to application</Action></>:<fieldset className={card} disabled={busy}>
+ if(error?.status===404)return job?<RoleSummary job={job}><p>This opportunity is closed or unavailable to your account.</p></RoleSummary>:<p className={card}>This opportunity is closed or unavailable to your account.</p>;
+ if(!data)return job?<RoleSummary job={job}>{feedback}</RoleSummary>:feedback;
+ const detail=job||data;
+ return <RoleSummary job={detail} footer={<Report id={id}/>}>
+  {editing?<><Profile/><Action onClick={()=>edit(false)}>Return to application</Action></>:<fieldset className="min-w-0 space-y-3" disabled={busy}>
    {feedback}
-   <Action onClick={()=>run({op:"save",job:id,saved:!data.saved},data.saved?"Removed from saved jobs.":"Job saved.")}>{data.saved?"Unsave":"Save job"}</Action>
-   <Report id={id}/>
-   {data.stage?<p>Application · {data.stage}</p>:<ApplicationPanel job={id} run={run} edit={()=>edit(true)}/>}
+   <div className="flex flex-wrap items-start gap-3">
+    {data.stage?<p>Application · {data.stage}</p>:<ApplicationPanel job={id} run={run} edit={()=>edit(true)}/>}
+    <Action onClick={()=>run({op:"save",job:id,saved:!data.saved},data.saved?"Removed from saved jobs.":"Job saved.")}>{data.saved?"Unsave":"Save"}</Action>
+    {job&&<ShareJob id={id} title={detail.info.title+" at "+detail.company.name}/>}
+   </div>
   </fieldset>}
- </>;
+ </RoleSummary>;
 }
 function BrandManager(){
  const {data,feedback,busy,run}=usePanel("employer",{op:"brand"});
