@@ -79,11 +79,11 @@ function usePanel(mode,params){
    else if(body.op==="editJob"&&err.status===400)say("Check the posting details and choose a future deadline within 180 days.");
    else if(body.op==="saveBrand"&&err.status===400)say("Check the profile fields and choose a still logo up to 512 KiB and 4 megapixels.");
    else if(body.op==="request"&&err.status===400)say("Enter a valid company email address.");
-   else say(errorText(err));
+   else {say(errorText(err)); if(mode==="student"&&params.op==="detail")refresh();}
   }finally{guard.current=false;disable(false);}
  }
  const feedback=<div className={row}><p role="status">{busy?"Saving…":!current?"Loading…":message||((mode==="employer"&&params.op==="account"&&[401,403].includes(current.error?.status))?"":current.error?errorText(current.error):"")}</p>
- <Action onClick={()=>{say("");refresh();}}>{params.op==="account"?"Refresh status":"Refresh"}</Action></div>;
+ {(mode!=="student"||params.op!=="detail"||current?.error)&&<Action onClick={()=>{say("");refresh();}}>{mode==="student"&&params.op==="detail"?"Retry":params.op==="account"?"Refresh status":"Refresh"}</Action>}</div>;
  return {data:current?.result,error:current?.error,feedback,run,busy,message,refresh};
 }
 function Pager({page,more,go}){

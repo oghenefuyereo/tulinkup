@@ -19,3 +19,9 @@ test("Careers sidebar excludes tutoring recommendations",()=>{
  const section=sidebar.split('else if (isSection("/jobs"))')[1].split('else if')[0];
  assert.match(section,/careerTools/); assert.doesNotMatch(section,/tutors|subjects|classes/);
 });
+
+test("Job detail refresh is hidden except on loading failure",()=>{
+ assert.match(recruitment,/mode!=="student"\|\|params.op!=="detail"\|\|current\?\.error/);
+ assert.match(recruitment,/params.op==="detail"\?"Retry"/);
+ assert.match(recruitment,/callback\?\.\(result\)/);
+});
