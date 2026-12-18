@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import Image from "next/image";
-import {ShareJob,CompanyIntro,RoleSummary,CompanyLogo,JobDeadline} from "./JobSharing";
+import {ShareJob,RoleSummary,CompanyLogo} from "./JobSharing";
+import {useJobPage,useJobTab} from "./JobBrowseProvider";
+import {initialSearch,previewFields} from "@/lib/jobBrowse.mjs";
 import {jobPath} from "@/lib/jobLinks.mjs";
 import {useEffect,useState,useRef} from "react";
 import {useAuth} from "@/context/AuthContext";
@@ -241,8 +243,7 @@ function BrandEditor({company,run,busy}){
   </form>
  </details>;
 }
-const initialSearch={query:"",location:"",type:"",arrangement:"",days:"",sort:"newest"};
-function SearchFilters({tab,apply,run}){
+function SearchFilters({tab,apply,run,values}){
  const [reset,clear]=useState(0);
  function submit(e){
   e.preventDefault();
@@ -256,19 +257,19 @@ function SearchFilters({tab,apply,run}){
  }
  return <form key={reset} onSubmit={submit} className={card}>
   <div className="grid gap-3 sm:grid-cols-2">
-   <Field optional name="query" label="Keywords" placeholder="Job title, company or skill" maxLength={100}/>
-   <Field optional name="location" label="Location or eligibility" placeholder="City, province or country" maxLength={100}/>
-   <label className="font-semibold">Opportunity type<select className={field} name="type">
+   <Field optional name="query" value={values.query} label="Keywords" placeholder="Job title, company or skill" maxLength={100}/>
+   <Field optional name="location" value={values.location} label="Location or eligibility" placeholder="City, province or country" maxLength={100}/>
+   <label className="font-semibold">Opportunity type<select className={field} name="type" defaultValue={values.type}>
     <option value="">Any type</option>
     {(tab==="placements"?["Internship","Co-op"]:["Full-time","Part-time","Contract","Internship","Co-op","Campus event"]).map(v=><option key={v}>{v}</option>)}
    </select></label>
-   <label className="font-semibold">Work setting<select className={field} name="arrangement">
+   <label className="font-semibold">Work setting<select className={field} name="arrangement" defaultValue={values.arrangement}>
     <option value="">Any setting</option><option>Remote</option><option>Hybrid</option><option>On-site</option>
    </select></label>
-   <label className="font-semibold">Posted<select className={field} name="days">
+   <label className="font-semibold">Posted<select className={field} name="days" defaultValue={values.days}>
     <option value="">Any time</option><option value="1">Past 24 hours</option><option value="7">Past week</option><option value="30">Past 30 days</option>
    </select></label>
-   <label className="font-semibold">Sort by<select className={field} name="sort">
+   <label className="font-semibold">Sort by<select className={field} name="sort" defaultValue={values.sort}>
     <option value="newest">Newest first</option><option value="deadline">Closing soon</option>
    </select></label>
   </div>
@@ -295,10 +296,10 @@ function AlertSettings({changed}){
   </article>)}
  </fieldset>;
 }
-function Alerts({edit}){
+function Alerts(){
  const [revision,refresh]=useState(0);
  return <div className={stack}><AlertSettings changed={()=>refresh(n=>n+1)}/>
-  <h2 className={heading}>New matches</h2><Board key={revision} tab="matches" edit={edit}/></div>;
+  <h2 className={heading}>New matches</h2><Board key={revision} tab="matches"/></div>;
 }
 function EditPosting({job,mode,run}){
  const [editing,toggle]=useState(false);
@@ -323,10 +324,10 @@ function EditPosting({job,mode,run}){
 }
 function Board({tab}){
  const mine=["applications","interviews"].includes(tab);
- const [filters,search]=useState(initialSearch),[page,go]=useState(0);
+ const {filters,search,page,go}=useJobPage(tab);
  const {data,feedback,busy,run}=usePanel("student",mine?{op:"mine",page,filter:tab==="applications"?"all":tab}:{op:"browse",filter:tab,page,...filters});
  return <fieldset disabled={busy} className={stack}>
- {!mine&&tab!=="matches"&&<SearchFilters tab={tab} apply={f=>{search(f);go(0);}} run={run}/>}
+ {!mine&&tab!=="matches"&&<SearchFilters tab={tab} apply={search} values={filters} run={run}/>}
  {feedback}
  {data?.items.length===0&&<p className={card}>{mine?"Nothing here yet. Check back after you apply.":tab==="campus"?"No matching openings at your verified partner campuses.":"No matching opportunities right now."}</p>}
  {data?.items.map(x=>mine?<article className={card} key={x.id}>
@@ -336,35 +337,57 @@ function Board({tab}){
  {x.has_samples&&<Action onClick={()=>window.confirm("Remove all selected work samples from this application? Your career profile links and application will remain.")&&run({op:"removeSamples",id:x.id},"Work samples removed.")}>Remove attached work samples</Action>}
  {x.moderated?<p>TuLinkUp removed this posting.</p>:<><Conversation x={x} mode="student"/>{x.stage!=="withdrawn"&&<Report id={x.job_id}/>}</>}
  {!terminal(x.stage)&&<Action onClick={()=>window.confirm("Withdraw permanently? This removes your application details and résumé. Existing meetings are managed separately.")&&run({op:"withdraw",id:x.id,revision:x.revision},"Application withdrawn.")}>Withdraw</Action>}
- </article>:<article className={card} key={x.id}>
- <div className="flex items-start gap-3">
- <CompanyLogo company={x.company||{name:x.org}}/>
- <div className="min-w-0 flex-1 space-y-1">
- <h2 className={heading}><Link className="hover:underline" href={jobPath(x.id)}>{x.info.title} <span aria-hidden="true">↗</span></Link></h2>
- <p className="font-semibold text-[#26469b]">{x.company?.id?<Link href={jobPath(x.company.id,true)}>{x.org}</Link>:(x.campus?"Campus · ":"")+x.org}</p>
- {x.company?.id&&<p className="text-xs text-[#68758c]">Approved employer</p>}
- <p className="text-sm text-[#68758c]">{[x.info.type,x.info.arrangement,x.info.location].filter(Boolean).join(" · ")}</p>
- </div></div>
- <p className="font-bold">{x.info.pay}</p>
- <div className="flex flex-wrap items-center justify-between gap-3">
- <p className="text-sm text-[#68758c]">Closes <JobDeadline value={x.deadline}/></p>
- <div className={row}><Action onClick={()=>run({op:"save",job:x.id,saved:!x.saved},x.saved?"Removed from saved jobs.":"Job saved.")}>{x.saved?"Unsave":"Save job"}</Action>
- <Link className="btn-secondary" href={jobPath(x.id)}>View job →</Link></div></div>
- {x.stage&&<p className="text-sm">Application · {x.stage}</p>}
- </article>)}
+ </article>:<JobPreview key={x.id} job={x} run={run}/>)}
  <Pager page={page} more={data?.more} go={go}/>
  </fieldset>;
 }
+function JobPreview({job:x,run}){
+ const preview=previewFields(x);
+ return <article className="panel relative min-w-0 break-words">
+  <Link href={jobPath(x.id)} prefetch={false}
+    className="group block rounded-2xl p-4 transition-colors hover:bg-[#f7f9ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#26469b] sm:p-5">
+   <div className="flex items-start gap-3">
+    <div className="hidden sm:block"><CompanyLogo company={x.company||{name:x.org}}/></div>
+    <div className="min-w-0 flex-1 space-y-1">
+     <h2 className="text-lg font-bold leading-snug text-[#173472] group-hover:underline sm:text-xl">{preview.title} <span aria-hidden="true">↗</span></h2>
+     <p className="text-sm font-semibold text-[#26469b]">{x.org||x.company?.name}
+      {x.campus?" · Campus":x.company?.id?" · Approved employer":""}</p>
+     {preview.summary&&<p className="text-sm text-slate-700">{preview.summary}</p>}
+    </div>
+   </div>
+   <div className="mt-3 min-h-12 space-y-1 pr-24">
+    {preview.pay&&<p className="font-bold text-[#173472]">{preview.pay}</p>}
+    {preview.closes&&<p className="text-sm text-slate-600">Closes <time dateTime={x.deadline}>{preview.closes}</time></p>}
+    {x.stage&&<p className="text-sm text-slate-600">Application · {x.stage}</p>}
+   </div>
+  </Link>
+  <button type="button" aria-pressed={Boolean(x.saved)} aria-label={"Save "+preview.title}
+   className="absolute bottom-4 right-4 min-h-11 rounded-xl border border-[#dbe2ee] bg-white px-3 text-sm font-semibold text-[#26469b] hover:bg-[#eef2fc] focus-visible:outline-2 sm:bottom-5 sm:right-5"
+   onClick={()=>run({op:"save",job:x.id,saved:!x.saved},x.saved?"Removed from saved jobs.":"Job saved.")}>{x.saved?"Unsave":"Save"}</button>
+ </article>;
+}
+
 export function Jobs(){
- const {user,loading}=useAuth(),[tab,select]=useState("all");
+ const {user,loading}=useAuth(),{tab,select}=useJobTab();
  const query=useSearchParams();
- useEffect(()=>{const q=query;const target=q.get("tab")||(q.has("alerts")?"alerts":q.has("applications")?"applications":null);if(["all","campus","placements","saved","alerts","applications","interviews","profile","reports"].includes(target)){const t=setTimeout(()=>select(target),0);return ()=>clearTimeout(t);}},[query]);
+ useEffect(()=>{const q=query;const target=q.get("tab")||(q.has("alerts")?"alerts":q.has("applications")?"applications":null);if(["all","campus","placements","saved","alerts","applications","interviews","profile","reports"].includes(target)){const t=setTimeout(()=>select(target),0);return ()=>clearTimeout(t);}},[query,select]);
+ function chooseTab(next){
+  // Keep a legacy email deep link from overriding a later tab selection on Back.
+  if(query.has("tab")||query.has("alerts")||query.has("applications")){
+   const url=new URL(window.location.href);
+   url.searchParams.delete("alerts");
+   url.searchParams.delete("applications");
+   url.searchParams.set("tab",next);
+   window.history.replaceState(null,"",url.pathname+url.search+url.hash);
+  }
+  select(next);
+ }
  return <main className={stack}><Banner title="Jobs and internships"><p>Find your next opportunity on campus or with a verified employer.</p></Banner>
  {!loading && !user && (<div className={row}><Link className="btn-secondary" href="/employers">Employer dashboard</Link><Link className="btn-secondary" href="/institutions/dashboard">School recruitment</Link></div>)}
  {loading?<p>Checking account…</p>:!user?<Link className="btn-primary" href="/login">Sign in to browse jobs</Link>:user.role!=="student"?<p>Use a verified student account to browse and apply.</p>:<>
  <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",alerts:"Job alerts",applications:"My applications",interviews:"Interviews",profile:"Career profile",reports:"My reports"}).map(([k,label])=>
- <button key={k} className={tab===k?"btn-primary":"btn-secondary"} aria-pressed={tab===k} onClick={()=>select(k)}>{label}</button>)}</nav>
- {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId} edit={()=>select("profile")}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab}/>}</>}
+ <button key={k} className={tab===k?"btn-primary":"btn-secondary"} aria-pressed={tab===k} onClick={()=>chooseTab(k)}>{label}</button>)}</nav>
+ {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab}/>}</>}
  </main>;
 }
 function Candidate({x,job,run,mode,teamId,showThread=false}){
