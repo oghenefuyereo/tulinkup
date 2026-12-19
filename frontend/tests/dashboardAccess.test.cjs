@@ -188,3 +188,20 @@ test("retired administrator background review route cannot be entered even by a 
     assert.equal(response.headers.get("cache-control"), "private, no-store");
   }
 });
+
+test("shared personal workspaces never change the authenticated dashboard role", async () => {
+  for (const mode of ["learner", "educator", "professional"]) {
+    for (const role of ["student", "tutor", "admin"]) {
+      const { proxy, config } = setup(async () => Response.json({user:{role}}));
+      const url = "/dashboard/workspace/" + mode;
+      assert.equal(unstable_doesMiddlewareMatch({config,nextConfig:{},url}), true);
+      const response = await proxy(request(url, "session"));
+      if (role === "admin") assert.equal(response.headers.get("location"), origin + "/dashboard/admin");
+      else assert.equal(response.headers.get("x-middleware-next"), "1");
+    }
+    const absent = await setup(() => {throw Error("unexpected");}).proxy(request("/dashboard/workspace/"+mode));
+    assert.equal(absent.headers.get("location"), origin+"/login");
+    const unverified = await setup(async () => Response.json({user:{role:"student",verificationRequired:true}})).proxy(request("/dashboard/workspace/"+mode,"session"));
+    assert.equal(unverified.headers.get("location"), origin+"/verify-email");
+  }
+});

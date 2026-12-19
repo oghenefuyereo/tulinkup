@@ -24,6 +24,9 @@ import { UserAvatar } from "./UserAvatar";
 // Create the main navigation header for TuLinkUp.
 import { SAVED_POSTS_ENABLED } from "@/lib/communitySavedPostsClient";
 import {canUseMeetings} from "@/lib/meetingsClient";
+import { AccountModeSwitcher } from "./AccountModeSwitcher";
+import { useAccountMode } from "@/context/useAccountMode";
+import { ACCOUNT_MODES, accountModePath, accountModeFromPath } from "@/lib/accountModes.mjs";
 
 const browseLinks = [
   ["/tutors", "Find a tutor", "search"],
@@ -67,7 +70,7 @@ function AccountSheet({ children, close }) {
   );
 }
 
-function AccountMenu({ user, dashboard, logout, loading }) {
+function AccountMenu({ user, dashboard, logout, loading, accountMode }) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
   const sheet = expanded === "sheet";
@@ -112,7 +115,7 @@ function AccountMenu({ user, dashboard, logout, loading }) {
       accounts.push(["/saved-posts", "Saved posts", "bookmark"]);
     }
     if (pathname.startsWith("/dashboard/")) {
-      accounts.push([dashboard + "/group-classes", user.role === "tutor" ? "Manage classes" : "My classes", "courses"]);
+      accounts.push(["/dashboard/" + user.role + "/group-classes", user.role === "tutor" ? "Manage classes" : "My classes", "courses"]);
     }
     accounts.push(["/profile?view=settings", "Settings", "settings"]);
   }
@@ -130,13 +133,14 @@ function AccountMenu({ user, dashboard, logout, loading }) {
               <UserAvatar size={48} />
               <div className="min-w-0 flex-1">
                 <p className="break-words text-sm font-extrabold">{user.fullName}</p>
-                <p className="mt-1 text-xs font-medium capitalize text-[#566680]">{user.role} account</p>
+                <p className="mt-1 text-xs font-medium capitalize text-[#566680]">{ACCOUNT_MODES.find(mode => mode.id === accountMode)?.label ?? user.role} account</p>
               </div>
               {sheet && <button type="button" aria-label="Close account menu" onClick={close}
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-slate-100">
                 <Icon name="close" className="h-5 w-5" />
               </button>}
             </div>
+            {accountMode && <div className="mb-2 border-b border-[#e7eaf1] pb-2"><AccountModeSwitcher user={user} close={close} currentMode={accountMode}/></div>}
             <h2 className={sectionTitle}>Account</h2>
             {accounts.map(([href, label, icon]) => (
               <Link key={href} href={href} onClick={close} className={href === "/saved-posts" || href.endsWith("/group-classes") ? row + " lg:hidden" : row}>
@@ -196,11 +200,13 @@ export function Header() {
 
   // Store information about the currently logged-in user.
   const { user, loading, clearUser } = useAuth();
+  const { active: preferredMode } = useAccountMode(user);
   const { unreadCount } = useUnreadMessages();
   const showMessages = user ? user.role !== "admin" : !loading;
 
   // Get the current page path.
   const pathname = usePathname();
+  const accountMode = preferredMode && (accountModeFromPath(pathname) ?? preferredMode);
   const guestEntry = isAccountEntryPath(pathname) && !user;
   const onLogin = pathname === "/login" || pathname === "/login/";
 
@@ -211,11 +217,11 @@ export function Header() {
     tutor: "/dashboard/tutor",
   };
 
-  const dashboard =
+  const dashboard = accountModePath(accountMode) ?? (
     typeof user?.role === "string" &&
     Object.hasOwn(dashboards, user.role)
       ? dashboards[user.role]
-      : "/login";
+      : "/login");
 
   // Define the main navigation links.
   const links = [
@@ -401,7 +407,7 @@ export function Header() {
 
               </>
             )}
-            <AccountMenu loading={loading} key={pathname + ":" + (user?.id ?? "guest")} user={user} dashboard={dashboard} logout={logout} />
+            <AccountMenu loading={loading} key={pathname + ":" + (user?.id ?? "guest")} user={user} dashboard={dashboard} logout={logout} accountMode={accountMode} />
           </div>
         </div>
       </header>

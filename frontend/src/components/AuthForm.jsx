@@ -16,6 +16,7 @@ import { useState, useEffect } from "react";
 
 // Import the TuLinkUp logo.
 import AccountEmailForm from "./AccountEmailForm";
+import { accountModeFromPath } from "@/lib/accountModes.mjs";
 
 // Create a reusable form for both login and registration.
 export function AuthForm({
@@ -297,7 +298,8 @@ export function AuthForm({
 
         const ownDashboard =
           pathname === dashboards[role] ||
-          pathname.startsWith(dashboards[role] + "/");
+          pathname.startsWith(dashboards[role] + "/") ||
+          Boolean(accountModeFromPath(pathname));
 
         if (
           target.origin === window.location.origin &&
@@ -331,7 +333,7 @@ export function AuthForm({
     <AuthCard
       message={register ? form.role : "login"}
       title={register ? "Create your account" : "Welcome back"}
-      description={register ? "Choose your role and start with TuLinkUp." : "Log in to manage your learning journey."}
+      description={register ? "Create your personal TuLinkUp account. Choose how to get started." : "Log in to manage your learning journey."}
     >
           {/* Submit the form using the authentication function. */}
           <form onSubmit={submit} className="mt-7 space-y-5">
@@ -354,13 +356,13 @@ export function AuthForm({
                       }`}
                     >
                       <span className="block text-sm font-extrabold capitalize">
-                        {role}
+                        {role === "student" ? "Learner / Professional" : "Educator"}
                       </span>
 
                       <span className="mt-1 block text-xs text-[#748096]">
                         {role === "student"
-                          ? "I want to learn"
-                          : "I want to teach"}
+                          ? "Learn, connect and host meetings"
+                          : "Teach with the existing educator verification process"}
                       </span>
                     </button>
                   ))}

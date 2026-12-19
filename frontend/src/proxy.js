@@ -40,7 +40,10 @@ export async function proxy(request) {
     });
   }
 
+  // The three presentation workspaces are shared by personal accounts only.
+  const isPersonalWorkspace = /^\/dashboard\/workspace\/(?:learner|educator|professional)$/.test(pathname);
   const canAccessDashboard = dashboard && (
+    (isPersonalWorkspace && (dashboard === "/dashboard/student" || dashboard === "/dashboard/tutor")) ||
     pathname === dashboard ||
     (pathname.startsWith(dashboard + "/") &&
       (dashboard !== "/dashboard/admin" || canVisitAdminPage(adminAccess, pathname))) ||
@@ -69,6 +72,7 @@ export const config = {
     "/messages",
     "/classroom/:path*",
     "/dashboard/admin/:path*",
+    "/dashboard/workspace/:path*",
     "/dashboard/student/:path*",
     "/dashboard/tutor/:path*",
     "/dashboard/group-classes/create",

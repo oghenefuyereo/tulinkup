@@ -14,10 +14,11 @@ const files = [
   "components/DashboardShell", "components/AdminDashboardShell",
   "components/messaging/MessagingWorkspace", "app/(platform)/messages/page",
   "app/api/messages/[...path]/route", "lib/adminNavigation", "lib/platformRoutes", "lib/meetingsClient",
+  "lib/accountModes.mjs", "context/useAccountMode", "components/AccountModeSwitcher", "components/AccountWorkspace", "lib/coursesClient",
 ];
 const sources = new Map(files.map(file => [
   file,
-  ts.transpileModule(readFileSync(path.join(__dirname, "../src", file + ".js"), "utf8"), {
+  ts.transpileModule(readFileSync(path.join(__dirname, "../src", file.endsWith(".mjs") ? file : file + ".js"), "utf8"), {
     fileName: file + ".jsx",
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -34,6 +35,7 @@ function setup({
   loading = false,
   verificationRequired = false,
   meetingsEnabled = false,
+  coursesEnabled = false,
   savedPostsEnabled = false
 } = {}) {
   const user = role
@@ -54,7 +56,7 @@ function setup({
     modules.set(file, exports);
     vm.runInNewContext(sources.get(file), {
       exports, URL, AbortSignal, Buffer, Response, console,
-      process: { env: { NEXT_PUBLIC_MEETINGS_ENABLED: String(meetingsEnabled), API_URL: "https://backend.example" } },
+      process: { env: { NEXT_PUBLIC_MEETINGS_ENABLED: String(meetingsEnabled), NEXT_PUBLIC_COURSES_ENABLED: String(coursesEnabled), API_URL: "https://backend.example" } },
       fetch: async (url, options) => {
         calls.push({ url: String(url), options });
         return Response.json({ success: false }, { status: 403 });
@@ -64,7 +66,7 @@ function setup({
         if (id === "react") {
           return file === "components/Header" ? { ...React, useState: () => [true, () => {}] } : React;
         }
-        if (id === "next/link") return ({ href, children }) => React.createElement("a", { href }, children);
+        if (id === "next/link") return ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children);
         if (id === "next/navigation") return { usePathname: () => pathname };
         if (id === "next/headers") return { cookies: async () => ({ get: () => ({ value: "admin-session" }) }) };
         if (id === "next/server") return { NextResponse: { json: (...args) => Response.json(...args) } };
@@ -102,7 +104,7 @@ test("shared navigation displays the correct account dashboard and participant M
     for (const pathname of ["/profile", "/dashboard/" + role, "/about"]) {
       const { render } = setup({ role, pathname });
       const header = render("components/Header", "Header");
-      assert.ok(header.includes('href="/dashboard/' + role + '"'));
+      assert.ok(header.includes('href="' + ({admin:'/dashboard/admin',student:'/dashboard/workspace/learner',tutor:'/dashboard/workspace/educator'}[role]) + '"'));
       for (const other of ["admin", "student", "tutor"].filter(other => other !== role)) {
         assert.equal(header.includes('href="/dashboard/' + other), false);
       }
@@ -310,5 +312,50 @@ test("Profile has a single five-tab mobile bar and no duplicate from DashboardSh
     assert.equal((bar.match(/<a /g) || []).length, 5);
     assert.match(bar, /Home.*Explore.*Classes.*Meetings.*Profile/s);
     assert.equal(render("components/MobileNav", "MobileNav", { role }), "");
+  }
+});
+
+test("personal mode switcher shows exactly three workspace destinations, unlike organization and admin accounts", () => {
+  for (const role of ["student", "tutor", "admin", undefined]) {
+    const html = setup({role}).render("components/Header", "Header");
+    for (const mode of ["learner", "educator", "professional"]) {
+      assert.equal(html.includes('href="/dashboard/workspace/' + mode + '"'), role === "student" || role === "tutor", role);
+    }
+    if (role === "student" || role === "tutor") {
+      assert.match(html, /Switch account mode/);
+      assert.match(html, /aria-current="page"/);
+    }
+  }
+});
+
+test("professional workspace offers real meeting tools to eligible personal accounts", () => {
+  for (const role of ["student", "tutor"]) {
+    const html = setup({role, meetingsEnabled:true}).render("components/AccountWorkspace", "default", {mode:"professional"});
+    assert.match(html, /Professional workspace/);
+    assert.match(html, /href="\/meetings"/);
+    assert.match(html, /href="\/meetings\/settings"/);
+    assert.equal(html.includes('href="/jobs"'), role === "student");
+    assert.doesNotMatch(html, /href="\/dashboard\/tutor\/verification"/);
+  }
+  const denied = setup({role:"student", verificationRequired:true, meetingsEnabled:true})
+    .render("components/AccountWorkspace", "default", {mode:"professional"});
+  assert.match(denied, /Verify your email/);
+  assert.doesNotMatch(denied, /href="\/meetings"/);
+});
+
+test("educator mode cannot unlock tutor tools for existing learner identities", () => {
+  const student = setup({role:"student"}).render("components/AccountWorkspace", "default", {mode:"educator"});
+  assert.match(student, /Educator access required/);
+  assert.doesNotMatch(student, /href="\/dashboard\/tutor\/(verification|availability|group-classes)"/);
+  const tutor = setup({role:"tutor"}).render("components/AccountWorkspace", "default", {mode:"educator"});
+  assert.match(tutor, /href="\/dashboard\/tutor\/verification"/);
+  assert.match(tutor, /href="\/dashboard\/tutor\/availability"/);
+});
+
+test("learner workspace links to existing learning functionality without misrepresenting tutor access", () => {
+  for (const role of ["student","tutor"]) {
+    const html = setup({role,coursesEnabled:true}).render("components/AccountWorkspace", "default", {mode:"learner"});
+    assert.match(html, /href="\/courses\/learning"/);
+    assert.equal(html.includes('href="/dashboard/student/group-classes"'), role==="student");
   }
 });
