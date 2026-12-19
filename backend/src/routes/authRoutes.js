@@ -10,7 +10,7 @@ const {
 } = require("../controllers/authController");
 
 // Import the middleware that checks whether a user is logged in.
-const { authenticate } = require("../middleware/authMiddleware");
+const { authenticate, protect } = require("../middleware/authMiddleware");
 
 // Create a router to handle authentication requests.
 const router = express.Router();
@@ -36,6 +36,16 @@ router.post("/logout", authenticate, require("../controllers/logoutController").
 // Protected current-user route
 // Return the logged-in user's information after verifying their token.
 router.get("/me", authenticate, getMe);
+router.put("/workspace-mode", protect, async (req,res) => {
+  if (!req.is("application/json") || Object.keys(req.query).length) return res.status(400).json({success:false});
+  try {
+    const mode = await require("../services/personalWorkspaceService").saveWorkspaceMode(require("../config/db"), req.user, req.body);
+    return res.json({success:true,mode});
+  } catch (error) {
+    const status = [400,403,503].includes(error.status) ? error.status : 503;
+    return res.status(status).json({success:false,message:"Unable to save workspace preference."});
+  }
+});
 
 // Export the router so it can be used in the main server.
 

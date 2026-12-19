@@ -31,6 +31,7 @@ const sources = new Map(files.map(file => [
 
 function setup({
   role,
+  accountMode,
   pathname = "/",
   loading = false,
   verificationRequired = false,
@@ -41,6 +42,7 @@ function setup({
   const user = role
     ? {
         role,
+        accountMode,
         id: "1",
         fullName: "Example User",
         emailVerified: !verificationRequired,
@@ -67,7 +69,7 @@ function setup({
           return file === "components/Header" ? { ...React, useState: () => [true, () => {}] } : React;
         }
         if (id === "next/link") return ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children);
-        if (id === "next/navigation") return { usePathname: () => pathname };
+        if (id === "next/navigation") return { usePathname: () => pathname, useRouter: () => ({push(){}}) };
         if (id === "next/headers") return { cookies: async () => ({ get: () => ({ value: "admin-session" }) }) };
         if (id === "next/server") return { NextResponse: { json: (...args) => Response.json(...args) } };
         if (id === "@/context/AuthContext") return { useAuth: () => ({ user, loading }) };
@@ -334,7 +336,7 @@ test("professional workspace offers real meeting tools to eligible personal acco
     assert.match(html, /Professional workspace/);
     assert.match(html, /href="\/meetings"/);
     assert.match(html, /href="\/meetings\/settings"/);
-    assert.equal(html.includes('href="/jobs"'), role === "student");
+    assert.ok(html.includes('href="/jobs"'));
     assert.doesNotMatch(html, /href="\/dashboard\/tutor\/verification"/);
   }
   const denied = setup({role:"student", verificationRequired:true, meetingsEnabled:true})
@@ -358,4 +360,10 @@ test("learner workspace links to existing learning functionality without misrepr
     assert.match(html, /href="\/courses\/learning"/);
     assert.equal(html.includes('href="/dashboard/student/group-classes"'), role==="student");
   }
+});
+
+test("saved server mode is the account dashboard preference across browser sessions", () => {
+  const html=setup({role:"tutor",accountMode:"professional"}).render("components/Header","Header");
+  assert.match(html,/href="\/dashboard\/workspace\/professional"[^>]*aria-current="page"/);
+  assert.match(html,/Professional account/);
 });

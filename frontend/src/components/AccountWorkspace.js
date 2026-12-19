@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
-import { useAccountMode } from "@/context/useAccountMode";
 import { MobileNav } from "./MobileNav";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "./Icons";
@@ -24,11 +22,6 @@ function Tile({ href, label, description, icon }) {
 
 export default function AccountWorkspace({ mode }) {
   const { user, loading } = useAuth();
-  const { select } = useAccountMode(user);
-  const canRemember = isPersonalRole(user?.role) && !user?.verificationRequired;
-  useEffect(() => {
-    if (canRemember) select(mode);
-  }, [mode, select, canRemember]);
   const entry = ACCOUNT_MODES.find(item => item.id === mode);
   if (loading && !user) return <div className="page-wrap py-10" role="status">Checking your account…</div>;
   if (!user) return <div className="page-wrap py-10"><Link className="btn-primary" href={"/login?next=/dashboard/workspace/" + mode}>Log in to open your workspace</Link></div>;
@@ -69,7 +62,7 @@ export default function AccountWorkspace({ mode }) {
       add("/meetings", "Meetings", "Start or schedule a meeting and view meeting history.", "calendar");
       add("/meetings/settings", "Meeting settings", "Manage conferencing preferences.", "settings");
     }
-    if (student) add("/jobs", "Careers", "Browse opportunities, applications and career profile.", "briefcase");
+    add("/jobs", "Careers", "Browse opportunities, applications and career profile.", "briefcase");
     add("/profile", "Professional profile", "Manage your public profile and network.", "user");
     add("/messages", "Messages", "Continue professional conversations.", "message");
   }
@@ -93,7 +86,6 @@ export default function AccountWorkspace({ mode }) {
         </section>}
         {mode === "learner" && educator && <p className="rounded-xl border border-[#e3e7ef] bg-white p-4 text-sm text-[#566680]">Your existing educator account can enrol in courses. Student-only tutoring bookings, campus services and class enrolments are not yet available to educator accounts.</p>}
         {mode === "professional" && !meetings && <p className="rounded-xl border border-[#e3e7ef] bg-white p-4 text-sm text-[#566680]">Meetings are unavailable for this account or environment. Check your email verification and existing meeting availability.</p>}
-        {mode === "professional" && educator && <p className="rounded-xl border border-[#e3e7ef] bg-white p-4 text-sm text-[#566680]">Career applications currently require the existing student account permissions.</p>}
         <div className="grid gap-3 md:grid-cols-2">{tiles.map(tile => <Tile key={tile.href} {...tile}/>)}</div>
       </section>
     </main>

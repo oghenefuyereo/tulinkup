@@ -20,7 +20,7 @@ for(const [k,v] of Object.entries({category:"other",description:" ",message:"-1"
 for(const k of ["reviewing","dismissed","removed"])test("Admin action "+k,()=>assert.equal(validate("admin",{...decision,state:k},origin).state,k));
 for(const [k,v] of Object.entries({state:"purge",revision:0,jobRevision:-1,note:"",reviewer:1}))test("Refuse moderation "+k,()=>assert.throws(()=>validate("admin",{...decision,[k]:v},origin)));
 for(const mode of ["student","employer","school"])test(mode+" cannot moderate",()=>assert.throws(()=>validate(mode,decision,origin)));
-test("Reports require authenticated student",async()=>await assert.rejects(mock(()=>({})).svc.call("student",report,{role:"tutor",userId:1}),{code:"42501"}));
+test("Reports require personal account",async()=>{await mock(()=>({})).svc.call("student",report,{role:"tutor",userId:1});await assert.rejects(mock(()=>({})).svc.call("student",report,{role:"admin",userId:1}),{code:"42501"});});
 test("Review requires admin session",async()=>await assert.rejects(mock(()=>({})).svc.call("admin",decision,{userId:1}),{code:"42501"}));
 for(const op of ["factorLookup","setupLookup","stageFactor","enableFactor"])test("Internal "+op+" refused",()=>assert.throws(()=>validate("employer",{op,session},origin)));
 test("Reject malformed codes",()=>{

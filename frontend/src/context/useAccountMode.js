@@ -20,13 +20,15 @@ export function useAccountMode(user) {
   const key = preferenceKey(user);
   const role = user?.role;
   const id = user?.id;
+  const savedMode = user?.accountMode;
   const getSnapshot = useCallback(() => {
     if (!key) return null;
+    if (isAccountMode(savedMode)) return savedMode;
     if (temporary.has(key)) return temporary.get(key);
     try { return readAccountMode(window.localStorage, {id, role}); }
     catch { return defaultAccountMode(role); }
-  }, [key, id, role]);
-  const getServerSnapshot = useCallback(() => defaultAccountMode(role), [role]);
+  }, [key, id, role, savedMode]);
+  const getServerSnapshot = useCallback(() => key && isAccountMode(savedMode) ? savedMode : defaultAccountMode(role), [key, savedMode, role]);
   const active = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const select = useCallback(mode => {
     if (!key || !isAccountMode(mode)) return;

@@ -170,7 +170,7 @@ function createRecruitment({db,origin,mail=sendEmail,provider=()=>require("../co
   try{return (await mail({to,idempotencyKey:"recruitment:"+key,subject,text:message+"\n"+link,html:'<div style="font:16px/1.6 Arial;color:#173472"><h2>TuLinkUp Jobs</h2><p>'+escapeHtml(message)+'</p><a href="'+escapeHtml(link)+'">Open TuLinkUp</a></div>'}))?.sent===true;}catch{return false;}
  }
  async function call(mode,b,user,ip){
-  if(mode==="student"&&(user?.role!=="student"||!user.userId)||mode==="admin"&&(!user?.userId||!user.sessionDigest))deny("42501");
+  if(mode==="student"&&(!["student","tutor"].includes(user?.role)||!user.userId)||mode==="admin"&&(!user?.userId||!user.sessionDigest))deny("42501");
   const d=validate(mode,b,origin),op=b.op;
   if(op.startsWith("support"))return (await db.query("SELECT public.hiring_support_api($1,$2,$3,$4,$5,$6,$7) AS value",[origin,mode,mode==="admin"?user.userId:null,mode==="admin"?user.sessionVersion:null,mode==="admin"?user.sessionDigest:hash(b.session),op,d])).rows[0].value;
   const auth=(proof,action,input)=>rpc("employer",null,null,proof,action,input);

@@ -257,12 +257,14 @@ const getMe = async (req, res) => {
          u.email_verified_at,
          u.phone,
          u.role,
+         CASE WHEN u.role IN ('student','tutor') THEN wp.mode END AS preferred_account_mode,
          tp.profile_image_url,
          (
            u.role = 'student'
            AND sp.profile_image_path IS NOT NULL
          ) AS has_profile_image
        FROM public.users u
+       LEFT JOIN public.personal_workspace_preferences wp ON wp.user_id=u.id
        LEFT JOIN public.tutor_profiles tp
          ON tp.user_id = u.id
          AND u.role = 'tutor'

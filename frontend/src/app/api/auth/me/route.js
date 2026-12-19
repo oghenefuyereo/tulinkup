@@ -60,6 +60,7 @@ export async function GET() {
         verificationRequired: user.verificationRequired === true,
         maskedEmail: local && domain ? `${local[0]}•••@${domain}` : null,
         role: user.role,
+        accountMode: ["student","tutor"].includes(user.role) && ["learner","educator","professional"].includes(user.preferred_account_mode) ? user.preferred_account_mode : null,
         ...(user.role === "admin" && user.adminAccess ? { adminAccess: user.adminAccess } : {}),
         hasProfileImage:
           user.role === "student" &&

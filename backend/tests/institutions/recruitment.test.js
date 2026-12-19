@@ -63,7 +63,7 @@ for(const [name,mode,b] of [
  ["school self-accept","school",{op:"partner",session,id,state:"accept"}],
  ["forged interview","school",{op:"decision",session,id,job,state:"interview",note:"",url:"https://other.org",revision:1}]
 ])test("Reject "+name,()=>assert.rejects(api.call(mode,b,student)));
-test("Tutor cannot impersonate student",()=>assert.rejects(api.call("student",apply,{...student,role:"tutor"})));
+test("Tutor can apply with own identity, admin cannot use candidate access",async()=>{const {a}=await api.call("student",apply,{...student,role:"tutor"});assert.equal(a[2],student.userId);await assert.rejects(api.call("student",apply,{...student,role:"admin"}));});
 test("Resume encryption authenticates application",async()=>{
  const file=Buffer.from("%PDF-1.4\n%%EOF").toString("base64");
  const {a}=await api.call("student",{...apply,file},student);

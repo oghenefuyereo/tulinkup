@@ -23,7 +23,8 @@ test("Member detail derives student from session",async()=>{
  const {service,queries}=mock();
  await service.call("student",{op:"detail",id},{role:"student",userId:"12"});
  assert.deepEqual(queries[0],[origin,"student","12",null,null,"detail",{id}]);
- await assert.rejects(service.call("student",{op:"detail",id},{role:"tutor",userId:"12"}));
+ await service.call("student",{op:"detail",id},{role:"tutor",userId:"12"});
+ await assert.rejects(service.call("student",{op:"detail",id},{role:"admin",userId:"12"}));
 });
 for(const [name,change] of Object.entries({ownership:{company:id},missing:{session:null},short:{about:" "},stale:{revision:0},invalid:{visible:"yes"},file:{image:"replace"},unwanted:{logo:"unused"}}))
  test("Invalid brand "+name,()=>assert.throws(()=>validate("employer",{...brand,...change},origin)));

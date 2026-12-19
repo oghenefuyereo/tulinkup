@@ -34,7 +34,8 @@ test("Alert uses authenticated actor",async()=>{
  const svc=createRecruitment({origin,db:{query:async(_,args)=>{actual=args;return {rows:[{value:{saved:true}}]};}}});
  await svc.call("student",alert,{userId:12,role:"student"});
  assert.deepEqual(actual.slice(0,3),[origin,"student",12]);assert.equal(actual[6].consent,true);
- await assert.rejects(svc.call("student",alert,{userId:13,role:"tutor"}),{code:"42501"});
+ await svc.call("student",alert,{userId:13,role:"tutor"});
+ await assert.rejects(svc.call("student",alert,{userId:13,role:"admin"}),{code:"42501"});
 });
 for(const op of ["pauseAlert","resumeAlert","deleteAlert"]){
  test(op+" validates owner action payload",()=>{

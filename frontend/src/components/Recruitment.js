@@ -171,7 +171,7 @@ export function JobAccess({id,published,job}){
  const wrap=controls=>job?<RoleSummary job={job}>{controls}</RoleSummary>:controls;
  if(loading)return wrap(<p role="status">Checking application access…</p>);
  if(!user)return wrap(<div className={row}><Link className="btn-primary" href={"/login?job="+id}>{published?"Log in to apply":"Student sign-in"}</Link><Link href="/register" className="btn-secondary">Create a student account</Link></div>);
- if(user.role!=="student")return wrap(<p>Only verified students can apply.</p>);
+ if(!["student","tutor"].includes(user.role))return wrap(<p>Only verified personal accounts can apply.</p>);
  return <StudentJob key={id} id={id} published={published} job={job}/>;
 }
 function StudentJob({id,job}){
@@ -387,7 +387,7 @@ export function Jobs(){
  }
  return <main className={stack}><Banner title="Jobs and internships"><p>Find your next opportunity on campus or with a verified employer.</p></Banner>
  {!loading && !user && (<div className={row}><Link className="btn-secondary" href="/employers">Employer dashboard</Link><Link className="btn-secondary" href="/institutions/dashboard">School recruitment</Link></div>)}
- {loading?<p>Checking account…</p>:!user?<Link className="btn-primary" href="/login">Sign in to browse jobs</Link>:user.role!=="student"?<p>Use a verified student account to browse and apply.</p>:<>
+ {loading?<p>Checking account…</p>:!user?<Link className="btn-primary" href="/login">Sign in to browse jobs</Link>:!["student","tutor"].includes(user.role)?<p>Use a verified personal account to browse and apply.</p>:<>
  <nav className={row}>{Object.entries({all:"Discover",campus:"Campus jobs",placements:"Internships & co-op",saved:"Saved",alerts:"Job alerts",applications:"My applications",interviews:"Interviews",profile:"Career profile",reports:"My reports"}).map(([k,label])=>
  <button key={k} className={tab===k?"btn-primary":"btn-secondary"} aria-pressed={tab===k} onClick={()=>chooseTab(k)}>{label}</button>)}</nav>
  {tab==="reports"?<Reports key={user.id??user.userId}/>:tab==="alerts"?<Alerts key={user.id??user.userId}/>:tab==="profile"?<Profile key={user.id??user.userId}/>:<Board key={(user.id??user.userId)+tab} tab={tab}/>}</>}
