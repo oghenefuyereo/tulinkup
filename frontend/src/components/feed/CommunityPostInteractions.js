@@ -547,7 +547,9 @@ export default function CommunityPostInteractions({
   canAcceptAnswer = false,
   resolutionBusy = false,
   onAcceptAnswer,
-  onAcceptedAnswerDeleted
+  onAcceptedAnswerDeleted,
+  extraActions = null,
+  repostCount = 0
 }) {
   const [summary, setSummary] = useState(null);
   const [showReactions, setShowReactions] = useState(false);
@@ -579,6 +581,8 @@ export default function CommunityPostInteractions({
     return () => controller.abort();
   }, [postId, refresh]);
 
+  useEffect(()=>{const sync=e=>{if(String(e.detail?.postId)===String(postId)){if(e.detail.summary)setSummary(e.detail.summary);else setRefresh(v=>v+1);setRevision(v=>v+1);}};window.addEventListener("tulinkup:post-interactions",sync);return()=>window.removeEventListener("tulinkup:post-interactions",sync);},[postId]);
+
   async function mutate(path, options) {
     if (mutating.current) {
       throw new Error("Please wait for the current action.");
@@ -591,6 +595,7 @@ export default function CommunityPostInteractions({
     try {
       const data = await request(postId, path, options);
 
+      window.dispatchEvent(new CustomEvent("tulinkup:post-interactions",{detail:{postId,summary:data.summary||(typeof data.reactionCount==="number"?data:null)}}));
       if (data.summary) {
         setSummary(data.summary);
       } else if (typeof data.reactionCount === "number") {
@@ -660,6 +665,7 @@ export default function CommunityPostInteractions({
   if (!summary) {
     return (
       <div className="border-t border-[#e7eaf1] pt-3">
+        {extraActions&&<div className="flex items-stretch justify-end gap-1">{extraActions}</div>}
         {error ? (
           <>
             <p role="alert" className="text-xs text-[#68758c]">
@@ -689,7 +695,7 @@ export default function CommunityPostInteractions({
       aria-busy={busy}
       className="min-w-0 space-y-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68758c]">
+      {(summary.reactionCount>0||summary.commentCount>0||repostCount>0)&&<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68758c]">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center -space-x-1">
           {REACTIONS.filter(
@@ -705,16 +711,16 @@ export default function CommunityPostInteractions({
           ))}
 
           </div>
-          <span>
+          {summary.reactionCount>0&&<span>
             {summary.reactionCount} {
               summary.reactionCount === 1
                 ? "reaction"
                 : "reactions"
             }
-          </span>
+          </span>}
         </div>
 
-        <button
+        <div className="flex gap-2">{repostCount>0&&<span>{repostCount} {repostCount===1?"repost":"reposts"}</span>}{summary.commentCount>0&&<button
           type="button"
           aria-expanded={showComments}
           onClick={() => setShowComments(value => !value)}
@@ -725,11 +731,11 @@ export default function CommunityPostInteractions({
               ? "comment"
               : "comments"
           }
-        </button>
-      </div>
+        </button>}</div>
+      </div>}
 
       <div
-        className="relative grid grid-cols-2 gap-1 border-y border-[#e7eaf1] py-1"
+        className="relative flex items-stretch gap-1 [&>*]:flex-1 [&>*]:min-w-0 border-y border-[#e7eaf1] py-1"
         onKeyDown={event => {
           if (event.key === "Escape") {
             setShowReactions(false);
@@ -742,7 +748,7 @@ export default function CommunityPostInteractions({
             disabled={busy}
             aria-expanded={showReactions}
             onClick={() => setShowReactions(value => !value)}
-            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition hover:bg-[#f3f6fb] disabled:opacity-50 ${
+            className={`flex min-h-11 w-full flex-col sm:flex-row items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] sm:text-sm font-semibold transition hover:bg-[#f3f6fb] disabled:opacity-50 ${
               selected ? "text-[#26469b]" : "text-[#68758c]"
             }`}
           >
@@ -790,13 +796,14 @@ export default function CommunityPostInteractions({
             setShowReactions(false);
             setShowComments(value => !value);
           }}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition hover:bg-[#f3f6fb] ${
+          className={`flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] sm:text-sm font-semibold transition hover:bg-[#f3f6fb] ${
             showComments ? "text-[#26469b]" : "text-[#68758c]"
           }`}
         >
           <FeedIcon name="comment" />
           Comment
         </button>
+        {extraActions}
       </div>
 
       {error && (

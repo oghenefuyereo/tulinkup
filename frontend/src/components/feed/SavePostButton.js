@@ -6,7 +6,8 @@ export default function SavePostButton({
   loading = false,
   enabled = true,
   error = "",
-  onToggle
+  onToggle,
+  compact = false
 }) {
   if (!enabled) return null;
 
@@ -33,7 +34,7 @@ export default function SavePostButton({
         : "Save";
 
   return (
-    <div className="inline-flex flex-col items-start gap-1">
+    <div className={compact?"flex min-w-0 flex-col items-stretch gap-1":"inline-flex flex-col items-start gap-1"}>
       <button
         type="button"
         disabled={disabled}
@@ -57,9 +58,10 @@ export default function SavePostButton({
           }
         }}
         className={[
-          "inline-flex min-h-10 items-center",
+          "inline-flex min-h-11 items-center",
+          compact?"flex-col sm:flex-row w-full px-1 text-[11px] sm:text-sm":"px-3 text-sm",
           "justify-center gap-2 rounded-lg",
-          "px-3 py-2 text-sm font-medium",
+          "py-2 font-medium",
           "transition-colors",
           "focus-visible:outline-none",
           "focus-visible:ring-2",
@@ -109,7 +111,7 @@ export default function SavePostButton({
           </svg>
         )}
 
-        <span>{label}</span>
+        <span>{compact&&(loading||pending)?"Save":label}</span>
       </button>
 
       {error && (

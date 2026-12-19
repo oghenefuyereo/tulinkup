@@ -1,5 +1,12 @@
 "use client";
 import ContentShare from "../ContentShare";
+import Link from "next/link";
+import {ProfileAvatar} from "../UserAvatar";
+import {CompanyLogo} from "../JobSharing";
+import {CourseThumbnail} from "../courses/CourseMarketplace";
+import {sharingRequest} from "@/lib/contentSharing.mjs";
+import {postFromTarget,mergeFeedRows} from "@/lib/repostPresentation.mjs";
+import {useReposts,useSharingStatuses,targetKey} from "./useRepostPresentation";
 
 import {
   useState,
@@ -459,7 +466,9 @@ export function PostCard({
   editing,
   onEdit,
   onCancelEdit,
-  onChanged
+  onChanged,
+  repostHeader = null,
+  sharingStatus
 }) {
   const [confirmDelete, setConfirmDelete] =
     useState(false);
@@ -550,6 +559,7 @@ export function PostCard({
 
   return (
     <article className="relative min-w-0 space-y-4 rounded-2xl border border-[#e5e9f0] bg-white p-4 shadow-sm sm:p-5">
+      {repostHeader}
       <header className="flex items-start gap-3">
         {post.isOwner ? (
           <UserAvatar size={44} />
@@ -732,24 +742,13 @@ export function PostCard({
           {error}
         </p>
       )}
-      {!editing && !confirmDelete && bookmark?.enabled && (
-        <div className="flex justify-end">
-          <SavePostButton
-            enabled={bookmark.enabled}
-            saved={bookmark.saved}
-            pending={bookmark.pending}
-            loading={bookmark.loading}
-            error={bookmark.error}
-            onToggle={bookmark.onToggle}
-          />
-        </div>
-      )}
-
-      {!editing&&!confirmDelete&&post.visibility==="community"&&<ContentShare kind="post" id={post.postId} label="Share post"/>}
+      {!interactionsEnabled&&!editing&&!confirmDelete&&<div className="flex gap-1 border-t pt-2 [&>*]:flex-1">{post.visibility==="community"&&<ContentShare kind="post" id={post.postId} status={sharingStatus} compact/>}{bookmark?.enabled&&<SavePostButton {...bookmark} compact/>}</div>}
       {interactionsEnabled && !editing && (
         <CommunityPostInteractions
           key={`${post.postId}:${post.editedAt || ""}:${post.visibility}`}
           postId={post.postId}
+          repostCount={Number(sharingStatus?.count)||0}
+          extraActions={!confirmDelete&&<>{post.visibility==="community"&&<ContentShare kind="post" id={post.postId} label="Share post" status={sharingStatus} compact/>}{bookmark?.enabled&&<SavePostButton {...bookmark} compact/>}</>}
           isQuestion={isQuestion}
           acceptedAnswerId={isQuestion ? post.acceptedAnswerId : null}
           canAcceptAnswer={isQuestion && post.isOwner && !confirmDelete}
@@ -772,7 +771,8 @@ export function CommunityPostFeed({
   authorId = null,
   headingOverride = null,
   emptyMessage = null,
-  onPostsChanged = null
+  onPostsChanged = null,
+  includeReposts = false
 }) {
   const heading = headingOverride || (
     postType === "question" ? "Community questions" :
@@ -801,9 +801,12 @@ export function CommunityPostFeed({
     !user?.verificationRequired &&
     Boolean(viewerId);
 
+  const reposts = useReposts(includeReposts&&canUseBookmarks,viewerId);
+  const targets=[...posts.filter(p=>p.visibility==="community").map(p=>({kind:"post",id:p.postId})),...reposts.items.map(i=>i.target)];
+  const sharingStates=useSharingStatuses(targets,canUseBookmarks,viewerId);
   const bookmarks = useSavedPostStates({
     viewerId,
-    postIds: posts.map(post => String(post.postId)),
+    postIds: [...posts.map(post => String(post.postId)),...reposts.items.filter(i=>i.target.kind==="post").map(i=>String(i.target.id))],
     enabled: canUseBookmarks
   });
 
@@ -1101,35 +1104,18 @@ export function CommunityPostFeed({
         </div>
       )}
 
-      {posts.map(post => (
-        <PostCard
-          key={post.postId}
-          post={post}
-          bookmark={{
-            enabled: bookmarks.enabled,
-            saved: bookmarks.statuses[String(post.postId)],
-            pending: Boolean(
-              bookmarks.pending[String(post.postId)]
-            ),
-            loading:
-              bookmarks.loading &&
-              !Object.hasOwn(
-                bookmarks.statuses,
-                String(post.postId)
-              ),
-            error: bookmarks.errors[String(post.postId)] || "",
-            onToggle: () =>
-              bookmarks.toggle(String(post.postId))
-          }}
-          educationalEnabled={educationalEnabled}
-          editing={editingId === post.postId}
-          onEdit={() => setEditingId(post.postId)}
-          onCancelEdit={() => setEditingId(null)}
-          onChanged={reload}
-        />
-      ))}
+      {includeReposts&&reposts.error&&<p role="status" className="text-sm text-slate-600">Reposts unavailable. <button type="button" onClick={reposts.refresh} className="font-semibold underline">Retry</button></p>}
+      {(!includeReposts||reposts.ready)&&(includeReposts?mergeFeedRows(posts,reposts.items,Boolean(cursor),reposts.more):posts.map(post=>({key:"post:"+post.postId,post}))).map(row => {
+        const post=row.post||postFromTarget(row.repost.target);
+        const status=sharingStates[targetKey(row.repost?.target.kind??"post",row.repost?.target.id??post?.postId)];
+        const bookmark=post?{enabled:bookmarks.enabled,saved:bookmarks.statuses[String(post.postId)],pending:Boolean(bookmarks.pending[String(post.postId)]),
+          loading:bookmarks.loading&&!Object.hasOwn(bookmarks.statuses,String(post.postId)),error:bookmarks.errors[String(post.postId)]||"",onToggle:()=>bookmarks.toggle(String(post.postId))}:null;
+        return row.repost?<RepostCard key={row.key} item={row.repost} sharingStatus={status} bookmark={bookmark} onChanged={reposts.refresh}/>:<PostCard key={row.key}
+          post={post} bookmark={bookmark} sharingStatus={status} educationalEnabled={educationalEnabled}
+          editing={editingId===post.postId} onEdit={()=>setEditingId(post.postId)} onCancelEdit={()=>setEditingId(null)} onChanged={reload}/>;
+      })}
 
-      {loading && (
+      {(loading||(includeReposts&&reposts.loading)) && (
         <p role="status" className="panel p-5 text-sm text-[#68758c]">
           Loading {heading.toLowerCase()}...
         </p>
@@ -1151,7 +1137,7 @@ export function CommunityPostFeed({
         </div>
       )}
 
-      {!loading && !error && posts.length === 0 && (
+      {!loading && !error && posts.length === 0 && (!includeReposts||reposts.ready&&!reposts.items.length) && (
         <div className="panel p-6 text-center">
           <p className="text-sm font-bold text-[#17233d]">
             {authorId ? "No posts yet" : `No ${heading.toLowerCase()} yet`}
@@ -1164,10 +1150,10 @@ export function CommunityPostFeed({
         </div>
       )}
 
-      {cursor && !loading && !error && (
+      {(cursor||includeReposts&&reposts.more) && !loading && !reposts.loading && !error && (
         <button
           type="button"
-          onClick={() => load(cursor)}
+          onClick={() => {if(cursor)void load(cursor);if(includeReposts&&reposts.more)void reposts.next();}}
           className={`${secondaryButton} w-full`}
         >
           Load more
@@ -1175,4 +1161,44 @@ export function CommunityPostFeed({
       )}
     </section>
   );
+}
+
+
+export function RepostCard({item,sharingStatus,bookmark,onChanged}){
+ const [report,setReport]=useState(false),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const t=item.target,post=postFromTarget(t);
+ useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(""),3500);return()=>clearTimeout(timer);},[notice]);
+ async function submit(){
+  setBusy(true);
+  try{await sharingRequest({action:"report",repostId:item.id,reason});setNotice("Report submitted.");setReport(false);setReason("");}catch(e){setNotice(e.message);}finally{setBusy(false);}
+ }
+ const header=<div className="space-y-2 border-b border-[#e5e9f0] pb-3">
+  <div className="flex items-center gap-2 text-xs text-[#68758c]"><FeedIcon name="repeat" className="h-4 w-4 shrink-0"/><span className="min-w-0 flex-1 break-words"><strong>{item.actor}</strong> reposted · <RelativeTime value={item.createdAt}/></span>
+    {!item.own&&<button type="button" className="rounded p-1 hover:bg-slate-100" aria-label="Report repost" onClick={()=>setReport(v=>!v)}><FeedIcon name="more"/></button>}
+  </div>
+  {post&&<Link href={t.path} className="text-xs font-semibold text-[#26469b] hover:underline">View original</Link>}
+  {item.thoughts&&<p className="whitespace-pre-wrap break-words text-sm">{item.thoughts}</p>}
+  {report&&<div className="space-y-2"><label className="block text-sm">Reason for reporting<textarea className="w-full rounded-lg border p-2" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><button className="btn-primary" disabled={busy||!reason.trim()} onClick={submit}>Submit report</button></div>}
+  {notice&&<p role="status" className="text-xs">{notice}</p>}
+ </div>;
+ if(post)return <PostCard post={post} bookmark={bookmark} sharingStatus={sharingStatus===null?null:sharingStatus??(item.own?{own:item.id,canShare:t.canShare,canRepost:t.canRepost}:undefined)} repostHeader={header} educationalEnabled={true} onChanged={onChanged}/>;
+ const label={tutor:"View tutor profile",course:"View course & enrol",group:"View class & enrol",job:"View job",certificate:"Verify certificate"}[t.kind]||"View original";
+ return <article className="panel min-w-0 space-y-3 p-4 sm:p-5">{header}
+   <div className="space-y-3 rounded-xl border border-[#dce3ee] p-3">
+   {t.kind==="course"&&<CourseThumbnail value={t.thumbnail} title={t.title}/>}
+   <div className="flex items-center gap-3">
+    {t.kind==="tutor"&&<ProfileAvatar imageUrl={t.imageUrl} size={56} initials={t.title?.[0]}/>}
+    {t.kind==="job"&&<CompanyLogo company={t.company}/>}
+    {t.kind==="certificate"&&<div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl border-2 border-amber-400 bg-amber-50 text-2xl">✓</div>}
+    <div className="min-w-0"><p className="text-xs font-semibold text-[#68758c]">{({tutor:"Tutor",course:"Course",group:"Live class",job:"Opportunity",certificate:"Certificate of completion"})[t.kind]}</p><h3 className="break-words text-lg font-bold text-[#173472]">{t.certificateTitle||t.title}</h3><p className="text-sm text-slate-600">{t.author}</p></div>
+   </div>
+   {t.kind==="tutor"&&Number(t.reviewCount)>0&&<p className="text-sm font-semibold text-amber-700">★ {Number(t.rating).toFixed(1)} ({t.reviewCount} reviews)</p>}
+   <p className="text-sm text-slate-600">{[t.subject,t.level,t.format?.replaceAll("_"," "),t.location,t.jobType,t.arrangement,t.pay].filter(Boolean).join(" · ")}</p>
+   {t.scheduledAt&&<p className="text-sm text-slate-600"><time dateTime={t.scheduledAt}>{new Date(t.scheduledAt).toLocaleString()}</time> · {t.durationMinutes} min</p>}
+   {t.issuedAt&&<p className="text-sm text-slate-600">Issued <time dateTime={t.issuedAt}>{new Date(t.issuedAt).toLocaleDateString()}</time></p>}
+   {t.description&&<p className="line-clamp-4 whitespace-pre-wrap break-words text-sm">{t.description}</p>}
+   <Link href={t.path} className="btn-secondary inline-flex">{label}</Link>
+   </div>
+   <div className="flex gap-1 border-t pt-1 [&>*]:flex-1"><ContentShare kind={t.kind} id={t.id} status={sharingStatus===null?null:sharingStatus??(item.own?{own:item.id,canShare:t.canShare,canRepost:t.canRepost}:undefined)} compact/></div>
+ </article>;
 }

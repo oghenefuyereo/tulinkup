@@ -181,12 +181,12 @@ export function LearningFeed() {
         ))}
       </div>
 
-      {canUsePosts&&activeFilter==="For you"&&<RepostFeed key={String(accountId)+":recent"} compact onSeeAll={()=>setActiveFilter("Reposts")}/>}
       {canUsePosts&&activeFilter==="Reposts"&&<RepostFeed key={String(accountId)}/>}
       {showPosts && (
         <CommunityPostFeed
           key={`${user.role}:${accountId}:${activeFilter}`}
           revision={postRevision}
+          includeReposts={activeFilter==="For you"}
           educationalEnabled={educationalEnabled}
           videoEnabled={videoEnabled}
           postType={

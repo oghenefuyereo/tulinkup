@@ -43,3 +43,17 @@ test("admin moderation requires super admin and passes MFA session proof",async(
  await service.admin({role:"admin",adminAccess:{tier:"super_admin"},userId:"7",sessionVersion:3,sessionDigest:"proof"},b);
  assert.deepEqual(args[1],["https://stage.invalid","7",3,"proof","hide",JSON.stringify({id:uuid,note:"Policy violation"})]);
 });
+test("batch status validates bounded references without accepting actor or scope",()=>{
+ const good={action:"status",targets:[{kind:"post",id:"1"},{kind:"course",id:uuid}]};
+ assert.deepEqual(validate(good),{action:"status",data:{targets:good.targets}});
+ for(const targets of [[],Array(21).fill(good.targets[0]),[{kind:"post",id:"0"}],[{kind:"announcement",id:uuid}],[{kind:"post",id:"1",actor:"2"}]])assert.throws(()=>validate({action:"status",targets}),{code:"22023"});
+ assert.throws(()=>validate({...good,scope:"other"}),{code:"22023"});
+});
+test("batch status applies feature flags and uses authenticated actor and scope",async()=>{
+ let args;const service=createContentSharing({scope:"stage",env,db:{query:async(...a)=>{args=a;return {rows:[{result:{statuses:[{kind:"post",id:"1",postType:"text",count:2},{kind:"post",id:"2",postType:"video",count:1}]}}]};}}});
+ const request={action:"status",targets:[{kind:"post",id:"1"},{kind:"post",id:"2"}]};
+ await assert.rejects(()=>service.execute(null,request),{code:"42501"});
+ const data=await service.execute({role:"student",userId:"9"},request);
+ assert.deepEqual(data.statuses,[{kind:"post",id:"1",postType:"text",count:2}]);
+ assert.deepEqual(args[1],["stage","9","status",null,null,JSON.stringify({targets:request.targets})]);
+});

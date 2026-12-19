@@ -10,6 +10,7 @@ import {
 
 import { useAuth } from "@/context/AuthContext";
 import { PostCard } from "./CommunityPosts";
+import { useSharingStatuses, targetKey } from "./useRepostPresentation";
 import useSavedPostStates from "./useSavedPostStates";
 
 import {
@@ -44,6 +45,8 @@ function SavedPostsCollection({ viewerId, postType }) {
     postIds: posts.map(post => String(post.postId)),
     enabled: true
   });
+
+  const sharingStates = useSharingStatuses(posts.filter(post=>post.visibility==="community").map(post=>({kind:"post",id:post.postId})),true,viewerId);
 
   const mutationPending = Object.values(
     bookmarks.pending
@@ -263,6 +266,7 @@ function SavedPostsCollection({ viewerId, postType }) {
           <PostCard
             key={id}
             post={post}
+            sharingStatus={sharingStates[targetKey("post",id)]}
             educationalEnabled={true}
             editing={editingId === id}
             onEdit={() => setEditingId(id)}

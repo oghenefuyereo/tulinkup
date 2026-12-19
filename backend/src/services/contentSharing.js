@@ -12,6 +12,7 @@ function id(kind,value){
 }
 function validate(b){
  const action=b?.action;
+ if(action==="status"){shape(b,["action","targets"]);if(!Array.isArray(b.targets)||b.targets.length<1||b.targets.length>20)fail();for(const t of b.targets){shape(t,["kind","id"]);if(!id(t.kind,t.id))fail();}return {action,data:{targets:b.targets}};}
  if(action==="feed"){shape(b,["action","offset"]);if(!Number.isInteger(b.offset)||b.offset<0||b.offset>100000)fail();return {action,data:{offset:b.offset}};}
  if(action==="report"){shape(b,["action","repostId","reason"]);if(typeof b.repostId!=="string"||!uuid.test(b.repostId)||typeof b.reason!=="string"||!b.reason.trim()||b.reason.length>500||b.reason.includes("\0"))fail();return {action,data:{repostId:b.repostId,reason:b.reason.trim()}};}
  if(!["target","repost","undo","intent"].includes(action)||!id(b.kind,b.id))fail();
@@ -49,6 +50,7 @@ function createContentSharing({db,scope,env=process.env}){
    result.target=canonical(result.target);
    if((env.STUDENT_COMMUNITY_ENABLED!=="true"||env.COMMUNITY_POSTS_ENABLED!=="true"))result.target.canRepost=false;
   }
+  if(result.statuses)result.statuses=result.statuses.filter(item=>postEnabled(item,env));
   if(result.items)result.items=result.items.filter(item=>postEnabled(item.target,env)).map(item=>({...item,target:canonical(item.target)}));
   return result;
  }
