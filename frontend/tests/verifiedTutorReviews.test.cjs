@@ -46,25 +46,27 @@ test("admin review actions also require the configured trusted admin origin",asy
  assert.equal(calls.length,0);
 });
 
-function sessionForm(rating,comment="",existing=null){
+function sessionForm(rating,comment="",existing=null,{fail=false,ineligible=false,malformed=false}={}){
  const states=[true,true,existing,rating,comment,false,"",false];
  let index=0;
  const requests=[],exports={};
+ let serverReview=existing;
  const source=fs.readFileSync(path.join(root,"components/reviews/SessionReview.js"),"utf8");
  const js=ts.transpileModule(source,{fileName:"SessionReview.jsx",compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  vm.runInNewContext(js,{exports,require(id){
-  if(id==="react")return {useState:()=>[states[index++],()=>{}]};
+  if(id==="react")return {useState:()=>{const i=index++;return [states[i],value=>{states[i]=typeof value==="function"?value(states[i]):value;}];}};
   if(id==="react/jsx-runtime")return require(id);
-  if(id==="./reviewApi")return {reviewAction:async body=>{requests.push(body);return {eligible:true,review:{rating:body.rating,comment:body.comment}};}};
+  if(id==="./reviewApi")return {reviewAction:async body=>{requests.push(body);if(fail)throw Error("Save failed");if(ineligible)return {eligible:false};if(body.action==="inspect")return {eligible:true,review:serverReview};if(malformed)return {eligible:true,review:null};serverReview={rating:body.rating,comment:body.comment.trim(),hidden:existing?.hidden??false};return {eligible:true,review:serverReview};}};
   throw Error("Unexpected dependency "+id);
  }});
- const tree=exports.default({sessionType:"one_on_one",sessionId:"7"});
+ const render=()=>{index=0;return exports.default({sessionType:"one_on_one",sessionId:"7"});};
+ const tree=render();
  const find=(node,match)=>{
   if(Array.isArray(node))return node.map(child=>find(child,match)).find(Boolean);
   if(!node||typeof node!=="object")return undefined;
   return match(node)?node:find(node.props?.children,match);
  };
- return {tree,requests,field:find(tree,node=>node.type==="textarea"),form:find(tree,node=>node.type==="form"),submit:find(tree,node=>node.type==="button"&&node.props.type==="submit")};
+ return {tree,requests,render,find,field:find(tree,node=>node.type==="textarea"),form:find(tree,node=>node.type==="form"),submit:find(tree,node=>node.type==="button"&&node.props.type==="submit")};
 }
 test("rating-only form requires stars but not written feedback",async()=>{
  const empty=sessionForm(0);
@@ -84,4 +86,48 @@ test("existing rating can be updated with optional written feedback",async()=>{
  assert.equal(form.submit.props.children,"Save changes");
  await form.form.props.onSubmit({preventDefault(){}});
  assert.equal(form.requests[0].comment,"Later feedback");
+});
+
+test("successful save closes editor and displays the saved review and edit button",async()=>{
+ const form=sessionForm(5,"  Updated text  ",{rating:4,comment:"Original",hidden:true});
+ await form.form.props.onSubmit({preventDefault(){}});
+ const tree=form.render();
+ assert.equal(form.find(tree,node=>node.type==="form"),undefined);
+ assert.ok(form.find(tree,node=>node.type==="button"&&node.props.children==="Edit review"));
+ assert.ok(form.find(tree,node=>node.type==="p"&&node.props.children==="Updated text"));
+ assert.ok(form.find(tree,node=>node.props?.role==="status"&&node.props.children==="Your rating was saved."));
+ assert.ok(form.find(tree,node=>node.type==="p"&&node.props.children==="This review is hidden by moderation."));
+});
+test("first star-only save also exits edit mode",async()=>{
+ const form=sessionForm(4);
+ await form.form.props.onSubmit({preventDefault(){}});
+ const tree=form.render();
+ assert.equal(form.find(tree,node=>node.type==="textarea"),undefined);
+ assert.ok(form.find(tree,node=>node.type==="button"&&node.props.children==="Edit review"));
+});
+test("failed save or ineligible response keeps the form open with entered feedback",async()=>{
+ for(const opts of [{fail:true},{ineligible:true},{malformed:true}]){
+  const form=sessionForm(3,"Keep this text",{rating:4,comment:"Original"},opts);
+  await form.form.props.onSubmit({preventDefault(){}});
+  const tree=form.render();
+  assert.equal(form.find(tree,node=>node.type==="textarea").props.value,"Keep this text");
+  assert.ok(form.find(tree,node=>node.props?.role==="alert"));
+  assert.equal(form.find(tree,node=>node.props?.role==="status"&&node.props.children==="Your rating was saved."),undefined);
+ }
+});
+
+test("edit can reopen the saved review and closing without saving discards a draft",async()=>{
+ const form=sessionForm(5,"Original");
+ await form.form.props.onSubmit({preventDefault(){}});
+ const edit=()=>form.find(form.render(),node=>node.type==="button"&&node.props.children==="Edit review");
+ await edit().props.onClick();
+ let tree=form.render();
+ assert.equal(form.find(tree,node=>node.type==="textarea").props.value,"Original");
+ assert.ok(form.find(tree,node=>node.type==="button"&&node.props["aria-label"]==="5 stars"&&node.props["aria-pressed"]));
+ form.find(tree,node=>node.type==="textarea").props.onChange({target:{value:"Unsaved"}});
+ tree=form.render();
+ form.find(tree,node=>node.type==="button"&&node.props.children==="Close").props.onClick();
+ assert.ok(form.find(form.render(),node=>node.type==="p"&&node.props.children==="Original"));
+ await edit().props.onClick();
+ assert.equal(form.find(form.render(),node=>node.type==="textarea").props.value,"Original");
 });
