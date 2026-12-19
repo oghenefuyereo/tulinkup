@@ -6,13 +6,14 @@ const express = require("express");
 const { protect } = require("../middleware/authMiddleware");
 
 // Import the function that handles profile updates.
-const { updateProfile } = require("../controllers/profileController");
+const { updateProfile, getEducatorProfile } = require("../controllers/profileController");
 
 // Create a router to handle profile requests.
 const router = express.Router();
 
 // Protected route to allow logged-in users to update their profiles.
 router.put("/", protect, updateProfile);
+router.get("/educator", protect, getEducatorProfile);
 
  // Manage authenticated student learning profiles.
 const {

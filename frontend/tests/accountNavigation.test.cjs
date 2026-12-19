@@ -14,7 +14,7 @@ const files = [
   "components/DashboardShell", "components/AdminDashboardShell",
   "components/messaging/MessagingWorkspace", "app/(platform)/messages/page",
   "app/api/messages/[...path]/route", "lib/adminNavigation", "lib/platformRoutes", "lib/meetingsClient",
-  "lib/accountModes.mjs", "context/useAccountMode", "components/AccountModeSwitcher", "components/AccountWorkspace", "lib/coursesClient",
+  "lib/accountModes.mjs", "context/useAccountMode", "components/AccountModeSwitcher", "components/AccountWorkspace", "components/EducatorActivation", "lib/coursesClient",
 ];
 const sources = new Map(files.map(file => [
   file,
@@ -32,6 +32,7 @@ const sources = new Map(files.map(file => [
 function setup({
   role,
   accountMode,
+  educatorApproved = false,
   pathname = "/",
   loading = false,
   verificationRequired = false,
@@ -43,6 +44,7 @@ function setup({
     ? {
         role,
         accountMode,
+        educatorApproved,
         id: "1",
         fullName: "Example User",
         emailVerified: !verificationRequired,
@@ -347,7 +349,11 @@ test("professional workspace offers real meeting tools to eligible personal acco
 
 test("educator mode cannot unlock tutor tools for existing learner identities", () => {
   const student = setup({role:"student"}).render("components/AccountWorkspace", "default", {mode:"educator"});
-  assert.match(student, /Educator access required/);
+  assert.match(student, /Apply for educator access/);
+  assert.doesNotMatch(student, /Create and manage courses/);
+  const approved = setup({role:"student", educatorApproved:true, coursesEnabled:true}).render("components/AccountWorkspace", "default", {mode:"educator"});
+  assert.match(approved, /Create and manage courses/);
+  assert.doesNotMatch(approved, /href="\/dashboard\/tutor\/(verification|availability|group-classes)"/);
   assert.doesNotMatch(student, /href="\/dashboard\/tutor\/(verification|availability|group-classes)"/);
   const tutor = setup({role:"tutor"}).render("components/AccountWorkspace", "default", {mode:"educator"});
   assert.match(tutor, /href="\/dashboard\/tutor\/verification"/);

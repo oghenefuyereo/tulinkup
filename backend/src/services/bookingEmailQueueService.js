@@ -112,17 +112,17 @@ async function enqueueGroupCancellationEmail(client, groupClass, enrollments) {
 }
 
 // Queue one notification inside the administrator's approval transaction.
-async function enqueueTutorApprovalEmail(client, userId, status) {
+async function enqueueTutorApprovalEmail(client, userId, status, educatorWorkspace = false) {
   if (!emailEnabled() || !["approved", "rejected"].includes(status)) return;
 
   const users = await getUsers(client, [userId]);
   const tutor = users.get(String(userId));
-  if (!tutor || tutor.role !== "tutor" ||
+  if (!tutor || tutor.role !== (educatorWorkspace ? "student" : "tutor") ||
       tutor.account_status !== "active" || !isValidEmail(tutor.email)) return;
 
   const payload = {
     to: tutor.email,
-    ...tutorApprovalDecisionEmail({ name: nameOf(tutor), status }),
+    ...tutorApprovalDecisionEmail({ name: nameOf(tutor), status, educatorWorkspace }),
   };
   await client.query(
     `INSERT INTO public.booking_email_queue (id, scope, recipient_user_id, payload)

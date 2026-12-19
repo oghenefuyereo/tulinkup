@@ -228,6 +228,6 @@ export default function CourseBuilder({courseId}){
   if(!COURSES_ENABLED||!UUID.test(courseId??""))return <Notice error>Course builder not available.</Notice>;
   if(loading)return <Notice>Loading your account…</Notice>;
   if(!user)return <section className={panel}><p className={muted}>Sign in to open the course builder.</p><Link className="btn-primary mt-3" href="/login">Sign in</Link></section>;
-  if(user.role!=="tutor"||!user.emailVerified||user.verificationRequired)return <Notice error>Course authoring requires an approved, verified tutor account.</Notice>;
+  if((user.role!=="tutor"&&user.educatorApproved!==true)||!user.emailVerified||user.verificationRequired)return <Notice error>Course authoring requires approved educator access and a verified email.</Notice>;
   return <Builder key={String(user.id)+":"+courseId} courseId={courseId}/>;
 }

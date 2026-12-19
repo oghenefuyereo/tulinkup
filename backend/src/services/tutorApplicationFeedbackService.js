@@ -1,7 +1,7 @@
 "use strict";
 
 const {
-  withTutorVerificationTransaction
+  withTutorApplicationTransaction
 } = require("./tutorVerificationService");
 
 async function getMyApplicationFeedback(
@@ -18,7 +18,7 @@ async function getMyApplicationFeedback(
     );
   }
 
-  return withTutorVerificationTransaction(
+  return withTutorApplicationTransaction(
     tutorUserId,
     async (client, id) => {
       const result = await client.query(

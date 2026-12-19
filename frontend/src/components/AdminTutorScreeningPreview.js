@@ -103,7 +103,7 @@ export default function AdminTutorScreeningPreview({
   const reviewAvailable =
     hasSubmittedInterview || current?.status === 404;
   const questions={experience:"Experience and qualifications",motivation:"Why do you want to teach on TuLinkUp?",teachingApproach:"Teaching approach",professionalBoundaries:"Professional boundaries",safeguarding:"Safeguarding"};
-  const sections = ["Professional profile", "Brief tutor interview", "Didit identity verification", "Private review notes and history"];
+  const sections = ["Professional profile", "Brief tutor interview", ...(tutor.educatorApplicant ? [] : ["Didit identity verification"]), "Private review notes and history"];
   return (
     <section className="panel mt-6 p-6" aria-labelledby="screening-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -142,7 +142,7 @@ export default function AdminTutorScreeningPreview({
 
             <h2 id="screening-title"
               className="break-words text-xl font-extrabold text-[#173472]">
-              {tutor.fullName}
+              {tutor.fullName}{tutor.educatorApplicant && <span className="block text-sm">Course authoring only · learner account</span>}
             </h2>
 
             {profile?.title && (
@@ -174,7 +174,7 @@ export default function AdminTutorScreeningPreview({
         </button>
 
       </div>
-      <p className="mt-3 text-sm text-slate-600">Review the tutor&apos;s professional profile, submitted interview and independent verification records.</p>
+      <p className="mt-3 text-sm text-slate-600">{tutor.educatorApplicant ? "Review the submitted course educator profile and interview. This decision does not verify identity or grant tutoring access." : "Review the tutor’s professional profile, submitted interview and independent verification records."}</p>
       <div className="mt-5 grid gap-3">
         {sections.map(section => <details key={section}
           className="group overflow-hidden rounded-xl border border-slate-200">
@@ -243,7 +243,7 @@ export default function AdminTutorScreeningPreview({
                   onClick={() => onDecision("approved")}
                   className="rounded-xl bg-[#26469b] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Approve tutor
+                  {tutor.educatorApplicant ? "Approve course authoring" : "Approve tutor"}
                 </button>
               )}
             </div>

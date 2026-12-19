@@ -18,7 +18,7 @@ function mapCourseError(error) {
 const invalid=()=>{throw new CourseError(400,"Check the course information.");};
 function actor(user, writing=false) {
   const id=user?.userId;
-  if (!["student","tutor"].includes(user?.role) || (writing && user.role!=="tutor") ||
+  if (!["student","tutor"].includes(user?.role) || (writing && user.role!=="tutor" && user.educatorApproved!==true) ||
       !["string","number"].includes(typeof id) || (typeof id==="number"&&!Number.isSafeInteger(id)) ||
       !/^[1-9][0-9]{0,18}$/.test(String(id)) || BigInt(id)>9223372036854775807n)
     throw new CourseError(403,"Course access is unavailable.");

@@ -715,7 +715,7 @@ async function getAdminStudents(req, res) {
   const offset = (page - 1) * limit;
 
   const conditions = [
-    "u.role = $1"
+    "(u.role = $1 OR (u.role='student' AND public.personal_educator_application_status(u.id) NOT IN ('draft')))"
   ];
 
   const values = ["student"];
@@ -1362,6 +1362,7 @@ async function getAdminTutors(req, res) {
         email: tutor.email,
 
         role: tutor.role,
+        ...(tutor.role === "student" ? { educatorApplicant: true } : {}),
 
         accountStatus: tutor.account_status,
 

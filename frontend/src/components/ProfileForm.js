@@ -83,6 +83,7 @@ export function ProfileForm({
   subjects = [],
   accountOnly = false,
   returnToProfile = false,
+  educatorOnly = false,
 }) {
   // Initialize the router for refreshing profile information.
   const router = useRouter();
@@ -95,17 +96,17 @@ export function ProfileForm({
     error: "",
   });
 
-  const isTutor = user.role === "tutor" && !accountOnly;
-  const professionalOnly = isTutor && returnToProfile;
-  const { rules, error: pricingError } = useMarketplacePricing(isTutor);
+  const isTutor = (user.role === "tutor" || educatorOnly) && !accountOnly;
+  const professionalOnly = isTutor && (returnToProfile || educatorOnly);
+  const { rules, error: pricingError } = useMarketplacePricing(isTutor && !educatorOnly);
   const pricingHelp = rules ? `Enter $0 for free tutoring or a paid rate from ${formatCurrency(rules.minPrivateHourlyRateCents)} to ${formatCurrency(rules.maxPrivateHourlyRateCents)} CAD per hour.` : pricingError ? "Pricing is unavailable. Reload before saving." : "Loading current pricing rules…";
 
   // Store the tutor's current hourly rate.
   const [hourlyRate, setHourlyRate] = useState(
     String(
-      profile?.hourlyRate ??
+      educatorOnly ? "0" : profile?.hourlyRate ??
       profile?.hourly_rate ??
-      ""
+      (educatorOnly ? "0" : "")
     )
   );
 
@@ -113,9 +114,9 @@ export function ProfileForm({
   const hourlyRateCents = toRateCents(hourlyRate);
 
   const isValidHourlyRate =
-    validPrice(hourlyRateCents, rules);
+    educatorOnly ? hourlyRateCents === 0 : validPrice(hourlyRateCents, rules);
 
-  const revenue = isValidHourlyRate
+  const revenue = !educatorOnly && isValidHourlyRate
     ? calculateRevenue(hourlyRateCents, rules.platformCommissionPercent)
     : null;
 
@@ -240,7 +241,7 @@ export function ProfileForm({
       });
 
       // Refresh the page to display the updated profile information.
-      if (user.role === "admin") void refreshUser();
+      if (user.role === "admin" || educatorOnly) void refreshUser();
 
       if (returnToProfile) {
         // Reload the authenticated profile with fresh
@@ -348,8 +349,8 @@ export function ProfileForm({
               />
             </label>
 
-            {/* Allow tutors to set their hourly teaching rate. */}
-            <label>
+            {/* Course-only educator applicants cannot set tutoring pricing. */}
+            {!educatorOnly && <label>
               <span className="form-label">
                 Private tutoring hourly rate (CAD)
               </span>
@@ -381,7 +382,7 @@ export function ProfileForm({
                   Enter a valid rate within the current limits, with up to two decimal places.
                 </span>
               )}
-            </label>
+            </label>}
 
 
           </div>

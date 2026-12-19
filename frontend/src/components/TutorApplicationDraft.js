@@ -8,7 +8,7 @@ const questions = [
   "How would you maintain professional boundaries with students?",
   "How would you respond to a student safety concern?"
 ];
-export default function TutorApplicationDraft() {
+export default function TutorApplicationDraft({onChanged, courseOnly = false} = {}) {
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -118,6 +118,7 @@ export default function TutorApplicationDraft() {
       if (!Number.isSafeInteger(data.application.write_version) || data.application.write_version < 1) throw new Error("Invalid version");
       version.current = data.application.write_version;
       setApplicationStatus(data.application.status);
+      void onChanged?.();
       if (submitting) {
         setAnswers(keys.map(key => data.application.answers[key] || ""));
         setDeclared(data.application.declared === true);
@@ -176,7 +177,7 @@ export default function TutorApplicationDraft() {
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-extrabold text-[#173472]">
-          Tutor application
+          {courseOnly ? "Educator application" : "Tutor application"}
         </h2>
 
         <span role="status"
@@ -210,17 +211,17 @@ export default function TutorApplicationDraft() {
               </span>
               <div>
                 <h3 className="font-bold text-emerald-800">
-                  Congratulations! Your tutor profile has been approved.
+                  {courseOnly ? "Your course authoring access has been approved." : "Congratulations! Your tutor profile has been approved."}
                 </h3>
                 <p className="mt-2 text-sm text-emerald-700">
-                  The TuLinkUp administration team has approved your tutor profile.
+                  {courseOnly ? "You can create courses. Tutoring remains separately restricted." : "The TuLinkUp administration team has approved your tutor profile."}
                 </p>
               </div>
             </div>
           ) : rejected ? (
             <div className="rounded-xl border border-red-200 bg-red-50 p-5">
               <h3 className="font-bold text-red-800">
-                Your tutor profile has not been approved.
+                {courseOnly ? "Your course authoring access has not been approved." : "Your tutor profile has not been approved."}
               </h3>
               <p className="mt-2 text-sm text-red-700">
                 Review your notifications or contact the administration team for more information.
@@ -256,7 +257,7 @@ export default function TutorApplicationDraft() {
                       : "Awaiting administrator review"}
                   </h3>
                   <p className="mt-1 text-sm text-slate-600">
-                    Tutor approval is a separate decision.
+                    {courseOnly ? "Course authoring requires administrative approval." : "Tutor approval is a separate decision."}
                   </p>
                 </div>
               </div>

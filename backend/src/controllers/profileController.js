@@ -56,6 +56,8 @@ async function updateProfile(req, res) {
 
   const professionalOnly =
     req.body?.scope === "professional";
+  const educatorProfessional = professionalOnly && role === "student" && Boolean(req.user.educatorApplicationStatus);
+  const teachingProfile = (role === "tutor" && !accountOnly) || educatorProfessional;
 
   if (
     Object.hasOwn(req.body || {}, "scope") &&
@@ -98,7 +100,7 @@ async function updateProfile(req, res) {
   }
 
   if (professionalOnly) {
-    if (role !== "tutor") {
+    if (role !== "tutor" && !educatorProfessional) {
       return res.status(403).json({
         error: "Access denied.",
       });
@@ -158,12 +160,14 @@ async function updateProfile(req, res) {
     });
   }
 
+  if (educatorProfessional && hourlyRate !== 0) return res.status(400).json({error:"Private tutoring pricing is not available for course educators."});
+
   // Store the validated subjects and hourly rate.
   let normalizedSubjects = [];
   let hourlyRateCents = null;
 
   // Tutors need to provide additional information about their services.
-  if (role === "tutor" && !accountOnly) {
+  if (teachingProfile) {
     // Check that all required tutor details are complete and valid.
     if (
       typeof title !== "string" ||
@@ -225,7 +229,7 @@ async function updateProfile(req, res) {
     await client.query("BEGIN");
 
     // Retrieve the current pricing rules and validate the tutor's hourly rate.
-    if (role === "tutor" && !accountOnly) {
+    if (teachingProfile) {
       const pricing = await getPricingConfig(client, { lock: true });
 
       try {
@@ -244,7 +248,13 @@ async function updateProfile(req, res) {
 
     // Update the user's name and phone number in the users table.
     const updatedUser = professionalOnly
-      ? await client.query(
+      ? educatorProfessional
+        ? await client.query(
+            `SELECT id, full_name, email, phone, role FROM public.users
+             WHERE id=$1 AND role='student' AND account_status='active'
+             AND email_verified_at IS NOT NULL AND public.personal_educator_application_status(id) IS NOT NULL
+             FOR UPDATE`, [userId])
+        : await client.query(
           `SELECT id, full_name, email, phone, role
            FROM public.users
            WHERE id = $1
@@ -271,8 +281,18 @@ async function updateProfile(req, res) {
       });
     }
 
+    // Recheck after acquiring the account lock, in a new statement snapshot.
+    // Concurrent admin decisions take the same account lock before the profile lock.
+    if (educatorProfessional) {
+      const check=await client.query("SELECT public.personal_educator_course_access($1) AS approved, public.personal_educator_application_status($1) AS status",[userId]);
+      if (check.rows[0]?.approved !== false || !check.rows[0]?.status) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({error:"The reviewed educator profile is locked. Contact support for changes."});
+      }
+    }
+
     // Save the tutor's professional information if the user is a tutor.
-    if (role === "tutor" && !accountOnly) {
+    if (teachingProfile) {
       await client.query(
         `INSERT INTO public.tutor_profiles
           (
@@ -344,7 +364,19 @@ async function updateProfile(req, res) {
   }
 }
 
+// Expose only the authenticated learner's own educator application profile.
+async function getEducatorProfile(req, res) {
+  res.set("Cache-Control","private, no-store");
+  if (req.user?.role !== "student" || !req.user.educatorApplicationStatus) return res.status(403).json({error:"Educator application required."});
+  try {
+    const result=await pool.query(`SELECT title, location, bio, qualifications, experience, hourly_rate, subject
+      FROM public.tutor_profiles WHERE user_id=$1 AND public.personal_educator_application_status(user_id) IS NOT NULL`,[req.user.userId]);
+    return res.json({profile:result.rows[0] ?? null});
+  } catch { return res.status(503).json({error:"Educator profile unavailable."}); }
+}
+
 // Export the function so it can be used in the profile routes.
 module.exports = {
+  getEducatorProfile,
   updateProfile,
 };

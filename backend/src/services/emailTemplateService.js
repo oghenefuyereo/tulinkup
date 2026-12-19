@@ -262,11 +262,17 @@ function passwordResetEmail({ name, token, administrator = false }) {
 }
 
 // Tutor profile approval is distinct from identity or background verification.
-function tutorApprovalDecisionEmail({ name, status }) {
+function tutorApprovalDecisionEmail({ name, status, educatorWorkspace = false }) {
   if (!["approved", "rejected"].includes(status)) {
     throw new Error("Invalid tutor approval email status.");
   }
   const approved = status === "approved";
+  if (educatorWorkspace) return createTemplate({
+    subject: "TuLinkUp educator application update", name,
+    heading: approved ? "Course authoring approved" : "Educator application update",
+    paragraphs: [approved ? "You can now create courses from your existing account. Tutoring and group-class hosting remain separately restricted." : "Your course authoring access is not approved. Contact support for next steps."],
+    actionLabel: "Open educator workspace", actionUrl: createActionUrl("/dashboard/workspace/educator")
+  });
   return createTemplate({
     subject: approved
       ? "Your TuLinkUp tutor profile has been approved"

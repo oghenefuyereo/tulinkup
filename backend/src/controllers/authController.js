@@ -288,6 +288,8 @@ const getMe = async (req, res) => {
       success: true,
       user: {
         ...result.rows[0],
+        educator_application_status: req.user.educatorApplicationStatus ?? null,
+        educator_approved: req.user.educatorApproved === true,
         ...(req.user.adminAccess ? { adminAccess: req.user.adminAccess } : {}),
         verificationRequired: emailVerificationRequired(result.rows[0])
       },

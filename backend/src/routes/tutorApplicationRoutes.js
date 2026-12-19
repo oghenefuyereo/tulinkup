@@ -6,7 +6,7 @@ const router = express.Router();
 router.use((req,res,next)=>{res.set("Cache-Control","private, no-store");next();});
 router.use(protect);
 router.use((req,res,next)=>{
-  if(req.user?.role !== "tutor" || !req.user.userId) return res.status(403).json({success:false,message:"Tutor access required."});
+  if(!["tutor","student"].includes(req.user?.role) || !req.user.userId || (req.user.role==="student" && req.user.verificationRequired)) return res.status(403).json({success:false,message:"Tutor access required."});
   if(Object.keys(req.query).length) return res.status(400).json({success:false,message:"Unexpected query parameters."});
   // Keep the new workflow disabled until isolated integration validation.
   if(process.env.TUTOR_APPLICATION_LIVE_ENABLED !== "true") return res.status(503).json({success:false,message:"Tutor application unavailable."});

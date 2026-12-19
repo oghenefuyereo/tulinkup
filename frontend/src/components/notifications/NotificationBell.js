@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
 import { Icon } from "../Icons";
 
 const content = {
@@ -70,6 +71,7 @@ const content = {
 };
 
 export default function NotificationBell() {
+  const {user}=useAuth();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
@@ -164,7 +166,12 @@ export default function NotificationBell() {
           {!data && !error && <p role="status" className="p-4 text-sm text-[#68758c]">Loading notifications…</p>}
           {data && !data.notifications.length && <p className="p-5 text-sm text-[#68758c]">You&apos;re all caught up. New updates will appear here.</p>}
           {data?.notifications.map((item) => {
-            const message = content[item.event_type];
+            const courseEducatorNotice = user?.role==="student" && ["tutor_approved","tutor_rejected"].includes(item.event_type);
+            const message = courseEducatorNotice ? {
+              title:item.event_type==="tutor_approved"?"Educator access approved":"Educator application update",
+              message:item.event_type==="tutor_approved"?"You can create courses from your educator workspace.":"Your course authoring access is not approved. Visit your educator workspace for next steps.",
+              href:"/dashboard/workspace/educator"
+            } : content[item.event_type];
             if (!message) return null;
             const courseLink = item.event_type.startsWith("course_") && /^[0-9a-f-]{36}$/i.test(item.course_id ?? "") ? "/courses/" + item.course_id : null;
             const href = courseLink || message.href || "/dashboard/tutor";

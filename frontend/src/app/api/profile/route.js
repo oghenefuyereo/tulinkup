@@ -305,6 +305,7 @@ export async function POST(request) {
     }
 
     const accountOnly = form.get("scope") === "account";
+    const educatorProfessional = professionalOnly && user.role === "student" && Boolean(user.educator_application_status) && Boolean(user.email_verified_at);
 
     if (
       form.has("scope") &&
@@ -349,7 +350,7 @@ export async function POST(request) {
     }
 
     if (professionalOnly) {
-      if (user.role !== "tutor") {
+      if (user.role !== "tutor" && !educatorProfessional) {
         return profileJson(
           { error: "Access denied." },
           { status: 403 }
@@ -392,7 +393,7 @@ export async function POST(request) {
         };
 
     // Collect additional profile information for tutor accounts.
-    if (user.role === "tutor" && !accountOnly) {
+    if ((user.role === "tutor" && !accountOnly) || educatorProfessional) {
       // Get the tutor's professional title and location.
       const title = text("title", 120);
       const location = text("location", 120);

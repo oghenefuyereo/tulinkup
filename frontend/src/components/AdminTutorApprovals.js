@@ -430,7 +430,7 @@ export default function AdminTutorApprovals({ canDecide = false, canReview = fal
                     >
                       <td className="p-4">
                         <p className="font-bold text-[#173472]">
-                          {tutor.fullName}
+                          {tutor.fullName}{tutor.educatorApplicant && <span className="block text-xs text-slate-500">Learner · course authoring applicant</span>}
                         </p>
 
                         <p className="mt-1 break-all text-xs text-slate-500">

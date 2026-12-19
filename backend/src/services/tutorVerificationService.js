@@ -37,7 +37,8 @@ async function requireActiveTutor(client, tutorUserId) {
 async function withTutorVerificationTransaction(
   tutorUserId,
   callback,
-  database = pool
+  database = pool,
+  personalApplication = false
 ) {
   const id = validateVerificationId(tutorUserId);
   const client = await database.connect();
@@ -62,7 +63,11 @@ async function withTutorVerificationTransaction(
       "SET LOCAL idle_in_transaction_session_timeout = '30s'"
     );
 
-    await requireActiveTutor(client, id);
+    if (personalApplication) {
+      const account = await client.query(
+        "SELECT id FROM public.users WHERE id=$1 AND account_status='active' AND (role='tutor' OR (role='student' AND email_verified_at IS NOT NULL)) FOR SHARE", [id]);
+      if (account.rowCount !== 1) throw verificationError("Active educator application access required.", 403);
+    } else await requireActiveTutor(client, id);
 
     const result = await callback(client, id);
 
@@ -233,7 +238,11 @@ async function getTutorVerification(
   );
 }
 
+function withTutorApplicationTransaction(userId, callback, database) {
+  return withTutorVerificationTransaction(userId, callback, database, true);
+}
 module.exports = {
+  withTutorApplicationTransaction,
   listTutorVerifications,
   getTutorVerification,
   withTutorVerificationTransaction,

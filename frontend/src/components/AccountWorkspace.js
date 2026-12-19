@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import EducatorActivation from "./EducatorActivation";
 import { MobileNav } from "./MobileNav";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "./Icons";
@@ -21,7 +22,7 @@ function Tile({ href, label, description, icon }) {
 }
 
 export default function AccountWorkspace({ mode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
   const entry = ACCOUNT_MODES.find(item => item.id === mode);
   if (loading && !user) return <div className="page-wrap py-10" role="status">Checking your account…</div>;
   if (!user) return <div className="page-wrap py-10"><Link className="btn-primary" href={"/login?next=/dashboard/workspace/" + mode}>Log in to open your workspace</Link></div>;
@@ -80,10 +81,7 @@ export default function AccountWorkspace({ mode }) {
           <h1 className="text-3xl font-extrabold tracking-tight text-[#173472]">{entry.label} workspace</h1>
           <p className="mt-2 text-[#566680]">Welcome, {user.fullName}. {entry.description}.</p>
         </header>
-        {mode === "educator" && student && <section className="rounded-2xl border border-[#e3e7ef] bg-white p-5">
-          <h2 className="text-lg font-extrabold text-[#173472]">Educator access required</h2>
-          <p className="mt-2 text-sm leading-6 text-[#566680]">Teaching tools require the existing tutor account and verification. Activation on an existing learner account is not available yet. Switching workspaces does not change your account permissions.</p>
-        </section>}
+        {mode === "educator" && student && <EducatorActivation user={user} refreshUser={refreshUser}/>}
         {mode === "learner" && educator && <p className="rounded-xl border border-[#e3e7ef] bg-white p-4 text-sm text-[#566680]">Your existing educator account can enrol in courses. Student-only tutoring bookings, campus services and class enrolments are not yet available to educator accounts.</p>}
         {mode === "professional" && !meetings && <p className="rounded-xl border border-[#e3e7ef] bg-white p-4 text-sm text-[#566680]">Meetings are unavailable for this account or environment. Check your email verification and existing meeting availability.</p>}
         <div className="grid gap-3 md:grid-cols-2">{tiles.map(tile => <Tile key={tile.href} {...tile}/>)}</div>

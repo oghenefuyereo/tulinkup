@@ -105,7 +105,7 @@ function validateAccount(record, mode, query) {
 
   if (
     expectedRole &&
-    record.role !== expectedRole
+    record.role !== expectedRole && !(mode === "tutors" && record.role === "student" && record.educatorApplicant === true)
   ) {
     invalid();
   }
@@ -122,6 +122,7 @@ function validateAccount(record, mode, query) {
     fullName: record.fullName,
     email: record.email,
     role: record.role,
+    ...(mode === "tutors" && record.role === "student" ? {educatorApplicant: true} : {}),
     accountStatus: record.accountStatus,
     createdAt: record.createdAt,
   };

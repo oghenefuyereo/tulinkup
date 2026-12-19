@@ -1,5 +1,5 @@
 "use strict";
-const { withTutorVerificationTransaction } = require("./tutorVerificationService");
+const { withTutorApplicationTransaction } = require("./tutorVerificationService");
 const { validateApplicationAnswers } = require("../utils/tutorApplicationValidation");
 const fields = "id, revision, status, questionnaire_version, write_version, answers, declared, environment, created_at, updated_at, submitted_at";
 function conflict() { return Object.assign(new Error("Application changed. Refresh before continuing."), {statusCode:409}); }
@@ -11,10 +11,10 @@ async function recordApplicationEvent(client,id,applicationId,event) {
   await client.query("INSERT INTO public.tutor_application_events (application_id,actor_user_id,event_type) VALUES ($1,$2,$3)",[applicationId,id,event]);
 }
 async function getMyApplication(userId,database) {
-  return withTutorVerificationTransaction(userId,latest,database);
+  return withTutorApplicationTransaction(userId,latest,database);
 }
 async function getMyApplicationOverview(userId,database) {
-  return withTutorVerificationTransaction(userId,async(client,id)=>{
+  return withTutorApplicationTransaction(userId,async(client,id)=>{
     const application=await latest(client,id);
 
     const result=await client.query(
@@ -36,7 +36,7 @@ async function getMyApplicationOverview(userId,database) {
 
 async function writeApplication(userId,body,submitting,database) {
   const data=validateApplicationAnswers(body,submitting);
-  return withTutorVerificationTransaction(userId,async(client,id)=>{
+  return withTutorApplicationTransaction(userId,async(client,id)=>{
     // Serialize application writes per tutor without upgrading the shared user-row lock.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended('tulinkup:application:' || $1::text,0))",[id]);
     const current=await latest(client,id);

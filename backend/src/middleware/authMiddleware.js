@@ -65,6 +65,8 @@ async function authenticate(req, res, next) {
       `SELECT id, role, account_status, session_version, email_verified_at,
          (SELECT tier FROM public.admin_access WHERE user_id = u.id AND u.role = 'admin') AS admin_tier,
          CASE WHEN u.role = 'admin' THEN public.effective_administrator_permissions(u.id) END AS admin_permissions,
+         CASE WHEN u.role='student' THEN public.personal_educator_application_status(u.id) END AS educator_application_status,
+         CASE WHEN u.role='student' THEN public.personal_educator_course_access(u.id) ELSE false END AS educator_approved,
          EXISTS (SELECT FROM public.revoked_auth_sessions WHERE session_digest = $2) AS session_revoked
        FROM public.users u
        WHERE u.id = $1`,
@@ -134,6 +136,8 @@ async function authenticate(req, res, next) {
     req.user = {
       userId: user.id,
       role: user.role,
+      educatorApplicationStatus: user.educator_application_status ?? null,
+      educatorApproved: user.educator_approved === true,
       sessionVersion: user.session_version,
       sessionDigest: digest,
       sessionExpires: decoded.exp,

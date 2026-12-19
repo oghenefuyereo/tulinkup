@@ -58,3 +58,12 @@ test("respects the email feature flag", async () => {
     process.env.EMAIL_ENABLED = "true";
   }
 });
+
+test("course-only educator email does not advertise private tutoring", async()=>{
+  const client=mockClient({...tutor,role:"student"});
+  await enqueueTutorApprovalEmail(client,tutor.id,"approved",true);
+  assert.equal(client.jobs.length,1);
+  assert.match(client.jobs[0].payload.text,/Course authoring approved/);
+  assert.match(client.jobs[0].payload.text,/dashboard\/workspace\/educator/);
+  assert.doesNotMatch(client.jobs[0].payload.text,/dashboard\/tutor/);
+});

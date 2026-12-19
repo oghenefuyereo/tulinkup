@@ -133,7 +133,7 @@ async function updateTutorApproval(input, database) {
 
       // Lock the account before locking its profile.
       const accountResult = await client.query(
-        `SELECT id, role, account_status
+        `SELECT id, role, account_status, email_verified_at
          FROM public.users
          WHERE id = $1::bigint
          FOR SHARE`,
@@ -145,7 +145,7 @@ async function updateTutorApproval(input, database) {
       if (
         accountResult.rows.length !== 1 ||
         String(account.id) !== userId ||
-        account.role !== "tutor"
+        !["tutor","student"].includes(account.role)
       ) {
         throw approvalError("Tutor account not found.", 404);
       }
@@ -157,6 +157,15 @@ async function updateTutorApproval(input, database) {
         );
       }
 
+      if (account.role === "student") {
+        const application = await client.query(
+          "SELECT status, declared, submitted_at FROM public.tutor_applications WHERE tutor_user_id=$1 AND environment='live' ORDER BY revision DESC LIMIT 1 FOR SHARE",[userId]);
+        const a=application.rows[0];
+        if (!account.email_verified_at || !a || a.status==="draft" || !a.declared || !a.submitted_at ||
+            (decision.status==="approved" && !["submitted","under_review","resubmitted"].includes(a.status))) {
+          throw approvalError("A verified, submitted educator application is required.",409);
+        }
+      }
       // Lock the profile to prevent simultaneous approval changes.
       const profileResult = await client.query(
         `SELECT id, user_id, approval_status
@@ -257,7 +266,7 @@ async function updateTutorApproval(input, database) {
 
       // Commit the decision, audit record and email outbox entry together.
       // The existing worker delivers the email outside this transaction.
-      await enqueueTutorApprovalEmail(client, userId, row.approval_status);
+      await enqueueTutorApprovalEmail(client, userId, row.approval_status, account.role === "student");
       await enqueueTutorApprovalNotification(client, userId, row.approval_status);
 
       return {
