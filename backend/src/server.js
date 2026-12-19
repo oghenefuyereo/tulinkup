@@ -263,6 +263,10 @@ app.use("/api/tutor-verifications", tutorVerificationRoutes);
 app.use("/api/tutor-applications", tutorApplicationRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/community", require("./routes/communityPostRoutes"));
+app.use("/api/sharing",require("./routes/contentSharingRoutes").createContentSharingRoutes({
+ service:require("./services/contentSharing").createContentSharing({db:pool,scope:new URL(FRONTEND_URL).origin}),
+ ...require("./middleware/authMiddleware"),requireSuperAdmin:require("./middleware/adminMiddleware").requireSuperAdmin
+}));
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/availability", availabilityRoutes);
 app.use("/api/media", mediaRoutes);

@@ -1,5 +1,6 @@
 "use client";
 
+import RepostFeed from "./RepostFeed";
 import { UserAvatar } from "@/components/UserAvatar";
 
 import { useState } from "react";
@@ -18,6 +19,7 @@ const filters = [
   "Questions",
   "Resources",
   "Videos",
+  "Reposts",
 ];
 
 function EmptyState({ message, href, label }) {
@@ -179,6 +181,8 @@ export function LearningFeed() {
         ))}
       </div>
 
+      {canUsePosts&&activeFilter==="For you"&&<RepostFeed key={String(accountId)+":recent"} compact onSeeAll={()=>setActiveFilter("Reposts")}/>}
+      {canUsePosts&&activeFilter==="Reposts"&&<RepostFeed key={String(accountId)}/>}
       {showPosts && (
         <CommunityPostFeed
           key={`${user.role}:${accountId}:${activeFilter}`}

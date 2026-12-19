@@ -101,7 +101,7 @@ function Outline({modules,current,select,completed=[]}){
     </div>)}
   </section>;
 }
-function Overview({base}){
+function Overview({base,initialPreview}){
   const router=useRouter();
   const {data,error,retry}=useCourse(base+"/overview");
   const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
@@ -135,7 +135,7 @@ function Overview({base}){
       <div className="flex flex-wrap gap-2"><WishlistButton course={c}/><ShareCourse course={c}/>{!c.isOwner&&<ReportCourse base={base}/>}</div>
       {message&&<Feedback error={message}/>}
     </header>
-    <MarketplacePreviews base={base} course={c}/>
+    <MarketplacePreviews base={base} course={c} initialPreview={initialPreview}/>
     {(c.isOwner||c.enrolled)&&<CourseNotices key={base} base={base} owner={c.isOwner}/>}
     {(c.isOwner||c.enrolled)&&<CourseDiscussions key={base+":discussions"} base={base} lessons={data.modules.flatMap(m=>m.lessons)}/>}
     <Agenda items={data.sessions} owner={c.isOwner} refresh={retry}/>
@@ -193,16 +193,16 @@ function Study({base}){
     <Outline modules={modules} current={lesson.lessonId} select={select} completed={(progress??course.progress)?.completed}/>
   </>;
 }
-export default function CourseLearning({view,courseId}){
+export default function CourseLearning({view,courseId,initialPreview=false}){
   const {user,loading}=useAuth();
   if(!COURSES_ENABLED)return <p>Courses are unavailable.</p>;
   if(loading)return <Feedback/>;
-  if(!user)return <Link href="/login" className="btn-primary">Sign in to view courses</Link>;
+  if(!user)return <Link href={courseId?"/login?course="+encodeURIComponent(courseId)+(initialPreview?"&preview=1":""):"/login"} className="btn-primary">Sign in to view courses</Link>;
   if(!["student","tutor"].includes(user.role)||!user.emailVerified||user.verificationRequired)return <p>Courses require a verified student or tutor account.</p>;
   if(view!=="learning"&&!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(courseId??""))return <p>Course unavailable.</p>;
   const base="/"+courseId;
   return <div className="space-y-4" key={String(user.id??user.userId)+":"+view+":"+courseId}>
     <nav className="flex gap-4"><Link href="/courses" className={link}>← Courses</Link>{view!=="learning"&&<Link href="/courses/learning" className={link}>My learning</Link>}</nav>
-    {view==="learning"?<><h1 className={heading}>My learning</h1><ProgressPanel/><Catalog view="learning"/></>:view==="overview"?<Overview base={base}/>:<Study base={base}/>}
+    {view==="learning"?<><h1 className={heading}>My learning</h1><ProgressPanel/><Catalog view="learning"/></>:view==="overview"?<Overview base={base} initialPreview={initialPreview}/>:<Study base={base}/>}
   </div>;
 }

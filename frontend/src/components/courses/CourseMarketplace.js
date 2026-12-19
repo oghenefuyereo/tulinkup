@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {courseRequest} from "@/lib/coursesClient";
 import CourseVideoPreview from "./CourseVideoPreview";
+import ContentShare from "../ContentShare";
 
 const panel="rounded-2xl border border-[#e3e7ef] bg-white p-4 sm:p-6 space-y-4";
 const field="w-full rounded-xl border border-[#ccd5e5] bg-white px-3 py-2 text-sm";
@@ -40,18 +41,7 @@ export function WishlistButton({course,onChange}){
  return <div className="space-y-1"><button type="button" className="btn-secondary" aria-pressed={saved} disabled={pending} onClick={toggle}>{pending?"Saving…":saved?"♥ Saved to wishlist":"♡ Save to wishlist"}</button>{error&&<p role="alert" className="text-xs text-red-800">{error}</p>}</div>;
 }
 export function ShareCourse({course}){
- const [status,setStatus]=useState("");
- const [showLink,setShowLink]=useState(false);
- const url=()=>new URL("/courses/"+course.courseId,window.location.origin).href;
- async function share(){
-  setStatus("");
-  try{
-   if(navigator.share){await navigator.share({title:course.title,url:url()});return;}
-   if(navigator.clipboard){await navigator.clipboard.writeText(url());setStatus("Course link copied.");return;}
-   setShowLink(true);
-  }catch(err){if(err.name!=="AbortError")setShowLink(true);}
- }
- return <div className="space-y-1"><button type="button" className="btn-secondary" onClick={share}>Share course</button>{status&&<p className={muted} role="status">{status}</p>}{showLink&&<label className="block text-sm">Copy this course link<input readOnly value={url()} className={field} onFocus={e=>e.target.select()}/></label>}</div>;
+ return <ContentShare kind="course" id={course.courseId} label="Share course"/>;
 }
 async function prepareThumbnail(file){
  if(!file||file.size<1||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPG, PNG or WebP image up to 5 MiB.");
@@ -110,12 +100,13 @@ function Preview({base}){
  return <article className="space-y-3 rounded-xl border p-3"><h3 className="font-bold text-[#173472]">{data.title}</h3>{data.mediaId&&<CourseVideoPreview path={base+"/marketplace/video/"+data.mediaId}/>}
  <p className="whitespace-pre-wrap break-words text-sm">{data.body}</p><p className={muted}>Enrol to access the complete course, assessments, resources and progress tracking.</p></article>;
 }
-export function MarketplacePreviews({base,course}){
- const [open,setOpen]=useState("");
+export function MarketplacePreviews({base,course,initialPreview=false}){
+ const [open,setOpen]=useState(initialPreview?"lesson":"");
  if(!course.previewLessonId&&!course.promoMediaId)return null;
- return <section className={panel}><h2 className="text-lg font-bold text-[#173472]">Course preview</h2><div className="flex flex-wrap gap-2">
+ return <section id="course-preview" className={panel}><h2 className="text-lg font-bold text-[#173472]">Course preview</h2><div className="flex flex-wrap gap-2">
  {course.promoMediaId&&<button className="btn-secondary" onClick={()=>setOpen(v=>v==="promo"?"":"promo")}>{open==="promo"?"Close promotional video":"Watch promotional video"}</button>}
  {course.previewLessonId&&<button className="btn-secondary" onClick={()=>setOpen(v=>v==="lesson"?"":"lesson")}>{open==="lesson"?"Close free lesson":"Preview free lesson"}</button>}
+ {course.previewLessonId&&<ContentShare kind="preview" id={course.courseId} label="Share free preview"/>}
  </div>{open==="promo"&&<CourseVideoPreview path={base+"/marketplace/video/"+course.promoMediaId}/>}
  {open==="lesson"&&<Preview base={base}/>}</section>;
 }

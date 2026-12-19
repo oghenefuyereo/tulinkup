@@ -1,4 +1,5 @@
 "use client";
+import RepostFeed from "../feed/RepostFeed";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -379,7 +380,8 @@ function CommunityWorkspace({ initialView, initialKind, role }) {
           ...(canDiscover
             ? [{ value: "discover", label: "Discover" }]
             : []),
-          { value: "network", label: "My network" }
+          { value: "network", label: "My network" },
+          ...(process.env.NEXT_PUBLIC_COMMUNITY_POSTS_ENABLED==="true"?[{value:"reposts",label:"Reposts"}]:[])
         ].map(item => (
           <button
             key={item.value}
@@ -399,7 +401,7 @@ function CommunityWorkspace({ initialView, initialKind, role }) {
 
       {canDiscover && view === "discover"
         ? <CommunityDirectory />
-        : <CommunityNetwork initialKind={initialKind} />}
+        : view==="reposts"?<RepostFeed/>:<CommunityNetwork initialKind={initialKind} />}
     </div>
   );
 }

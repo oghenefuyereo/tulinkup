@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
+import ContentShare from "../ContentShare";
 import {courseRequest} from "@/lib/coursesClient";
 import {saveCertificate} from "@/lib/courseCertificate.mjs";
 
@@ -43,10 +44,6 @@ export function CompleteLesson({base,lessonId,progress,changed}){
 function Award({cert,update,busy}){
   const [notice,setNotice]=useState("");
   const url=()=>window.location.origin+"/verify-course/"+cert.id;
-  async function copy(){
-    try{await navigator.clipboard.writeText(url());setNotice("Verification link copied.");}
-    catch{setNotice(url());}
-  }
   return <article className="space-y-3 rounded-xl border border-slate-200 border-t-4 border-t-[#ecc01b] p-4">
     <p className="text-sm font-bold text-[#26469b]">TuLinkUp · Certificate of completion</p>
     <h3 className="break-words text-lg font-bold">{cert.title}</h3>
@@ -59,7 +56,7 @@ function Award({cert,update,busy}){
         if(!cert.shared&&!window.confirm("Allow anyone with the link to see your name, course title, issue date and certificate ID?"))return;
         setNotice("");update({certificateId:cert.id,shared:!cert.shared});
       }}>{cert.shared?"Make private":"Enable verification"}</button>
-      {cert.shared&&<button className="btn-secondary" onClick={copy}>Copy verification link</button>}
+      {cert.shared&&<ContentShare kind="certificate" id={cert.id} label="Share certificate"/>}
     </div>
     {notice&&<p role="status" className="break-all text-sm">{notice}</p>}
   </article>;

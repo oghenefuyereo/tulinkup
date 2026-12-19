@@ -2,30 +2,14 @@
 import {useState,useEffect} from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {jobPath,shareLinks,logoPath} from "@/lib/jobLinks.mjs";
+import ContentShare from "./ContentShare";
+import {jobPath,logoPath} from "@/lib/jobLinks.mjs";
 
 export function CompanyLogo({company}){
  return company?.id&&company.logo?<Image unoptimized src={logoPath(company)} width={64} height={64} alt="" className="h-16 w-16 shrink-0 rounded-xl border bg-white object-contain p-1"/>:<span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-[#eef2fc] text-xl font-bold text-[#26469b]">{(company?.name||"Company").trim().charAt(0).toUpperCase()}</span>;
 }
-export function ShareJob({id,title,company=false}){
- const [links,set]=useState(null),[notice,say]=useState("");
- const path=jobPath(id,company);
- useEffect(()=>{
-  const t=setTimeout(()=>set({...shareLinks(window.location.origin,path,title),native:typeof navigator.share==="function"}),0);
-  return ()=>clearTimeout(t);
- },[path,title]);
- return <details className="rounded-xl border border-[#e2e7ef] bg-white p-3 text-sm text-[#173472]">
-  <summary className="cursor-pointer font-bold text-[#26469b]">{company?"Share company profile":"Share job"}</summary>
-  {links&&<div className="mt-3 space-y-3">
-   <input aria-label="Public link" className="w-full rounded-lg border p-2" readOnly value={links.href} onFocus={e=>e.target.select()}/>
-   <div className="flex flex-wrap items-center gap-3 font-semibold">
-    <button type="button" className="btn-secondary" onClick={async()=>{try{await navigator.clipboard.writeText(links.href);say("Link copied.");}catch{say("Select and copy the link above.");}}}>Copy link</button>
-    <a href={links.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-    <a href={links.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
-    {links.native&&<button type="button" onClick={async()=>{try{await navigator.share({title,url:links.href});}catch(e){if(e.name!=="AbortError")say("Use Copy link instead.");}}}>More apps</button>}
-   </div><p role="status">{notice}</p>
-  </div>}
- </details>;
+export function ShareJob({id,company=false}){
+ return <ContentShare kind={company?"company":"job"} id={id} label={company?"Share company profile":"Share job"}/>;
 }
 export function CompanyIntro({company,linked=true}){
  return <div className="space-y-3 break-words">

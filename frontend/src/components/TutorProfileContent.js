@@ -1,3 +1,4 @@
+import ContentShare from "./ContentShare";
 import { TutorPresenceBadge } from "@/components/TutorPresenceBadge";
 
 import TutorReviewsPanel from "@/components/reviews/TutorReviewsPanel";
@@ -397,6 +398,7 @@ export default function TutorProfileContent({
               <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">
                 {name}
               </h1>
+              {tutor.userId&&<ContentShare kind="tutor" id={tutor.userId} label="Share profile"/>}
 
               {tutor.verified === true && (
                 <span

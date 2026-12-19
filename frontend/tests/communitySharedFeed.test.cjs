@@ -121,6 +121,8 @@ function load(file, options = {}) {
         return { Icon: Placeholder };
       }
 
+      if (id === "./RepostFeed") return Placeholder;
+
       if (id === "next/link" ||
           id === "./CommunityFollowActions") {
         return Placeholder;

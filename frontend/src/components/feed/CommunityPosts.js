@@ -1,4 +1,5 @@
 "use client";
+import ContentShare from "../ContentShare";
 
 import {
   useState,
@@ -744,6 +745,7 @@ export function PostCard({
         </div>
       )}
 
+      {!editing&&!confirmDelete&&post.visibility==="community"&&<ContentShare kind="post" id={post.postId} label="Share post"/>}
       {interactionsEnabled && !editing && (
         <CommunityPostInteractions
           key={`${post.postId}:${post.editedAt || ""}:${post.visibility}`}

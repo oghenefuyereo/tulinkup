@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import ContentShare from "./ContentShare";
 
 const MAX_GROUP_PRICE_CENTS = 5000;
 const MAX_GROUP_STUDENTS = 50;
@@ -505,6 +506,7 @@ export default function GroupClassDetails({ classId }) {
 
           {/* About the class */}
           <section className="panel p-6">
+            {isPublished&&<ContentShare kind="group" id={classId} label="Share class"/>}
             <h2 className="text-xl font-extrabold">
               About This Class
             </h2>
