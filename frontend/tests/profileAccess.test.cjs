@@ -72,6 +72,7 @@ function setup(role, { missing = false, status = 200, emailVerifiedAt = null } =
         if (id === "react") return require(id);
         if (id === "next/navigation") return { useRouter: () => ({}) };
         if (id === "@/context/AuthContext") return { useAuth: () => ({}) };
+        if (id === "./StudentLearningHistory") return { __esModule: true, default: () => null };
         if (id === "./courses/CoursePortfolio") return { __esModule: true, default: () => null };
         if (id === "@/lib/coursesClient") return { COURSES_ENABLED: false };
         if (id === "next/link") return "a";

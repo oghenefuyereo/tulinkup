@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CoursePortfolio from "./courses/CoursePortfolio";
+import StudentLearningHistory from "./StudentLearningHistory";
 import { COURSES_ENABLED } from "@/lib/coursesClient";
 import StudentProfileForm from "@/components/StudentProfileForm";
 import StudentProfileAvatar from "@/components/StudentProfileAvatar";
@@ -47,25 +48,6 @@ const PORTFOLIO_ITEMS = [
     title: "Showcase",
     description: "Present your best work.",
     icon: "briefcase",
-  },
-];
-
-const LEARNING_ITEMS = [
-  {
-    title: "One-on-one tutoring",
-    icon: "user",
-  },
-  {
-    title: "Group classes",
-    icon: "calendar",
-  },
-  {
-    title: "Courses",
-    icon: "courses",
-  },
-  {
-    title: "Bootcamps",
-    icon: "book",
   },
 ];
 
@@ -615,56 +597,8 @@ export default function StudentProfileView({
 
           ))}
 
-          {/* Future private learning history. */}
           {activeTab === "Learning history" && (
-
-            <div>
-
-              <div className="flex items-center justify-between gap-3">
-
-                <h2 className="text-xl font-extrabold">
-                  Learning history
-                </h2>
-
-                <SoonLabel />
-
-              </div>
-
-              <p className="mt-2 text-sm text-[#68758c]">
-                Track your learning journey and educational progress.
-              </p>
-
-              <div className="mt-6 space-y-3">
-
-                {LEARNING_ITEMS.map((item) => (
-
-                  <div
-                    key={item.title}
-                    className="flex items-center gap-3 rounded-xl border border-[#e5e9f0] p-4"
-                  >
-
-                    <Icon
-                      name={item.icon}
-                      className="h-5 w-5 shrink-0 text-[#26469b]"
-                    />
-
-                    <h3 className="font-semibold">
-                      {item.title}
-                    </h3>
-
-                  </div>
-
-                ))}
-
-              </div>
-
-              <p className="mt-5 text-xs text-[#68758c]">
-                Learning history is planned as a private
-                feature for your account.
-              </p>
-
-            </div>
-
+            <StudentLearningHistory key={ownerId} />
           )}
 
         </div>
