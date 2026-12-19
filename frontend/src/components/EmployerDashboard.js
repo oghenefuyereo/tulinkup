@@ -4,8 +4,9 @@ import {useEffect,useState,useSyncExternalStore} from "react";
 import Link from "next/link";
 import {Icon} from "./Icons";
 import EmployerBrandLogo from "./EmployerBrandLogo";
+import {SupportThread,useEmployerSupportSummary,officialTitle} from "./EmployerSupportInbox";
 import {savedCompanyLogo} from "@/lib/employerBrand.mjs";
-import {usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,
+import {api,usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,
  Network,Analytics,Candidate,EmployerSecurity} from "./Recruitment";
 import {sections,labels,homes,canOpen,startSection,activityLabels,filters} from "@/lib/employerDashboard.mjs";
 
@@ -70,7 +71,7 @@ function Activity({items,open}){
  </ul>;
 }
 
-function ActivityView({section}){
+function ActivityView({section,support}){
  const [page,go]=useState(0),[selected,open]=useState(null);
  const {data,feedback,refresh}=usePanel("employer",{op:"desk",section,filter:"all",page});
  if(selected)return <Applicant id={selected.candidate} showThread={!!selected.kind?.includes("team_")} back={()=>{open(null);refresh();}}/>;
@@ -81,7 +82,7 @@ function ActivityView({section}){
     {[["open","Active jobs","jobs","briefcase"],["applicants","Applications","applicants","user"],["shortlisted","Shortlisted","pipeline","bookmark"],
       ["upcoming","Upcoming interviews","interviews","calendar"],["hired","Hires","analytics","check"],["unread","Unread messages","messages","message"]].map(([k,title,to,icon])=>
      <a key={k} href={"#"+to} className="panel block p-4 transition-colors hover:border-[#26469b]">
-      <div className="flex items-center justify-between gap-2"><strong className="text-3xl text-[#173472]">{summary[k]}</strong>
+      <div className="flex items-center justify-between gap-2"><strong className="text-3xl text-[#173472]">{k==="unread"?Number(summary[k]||0)+Number(support?.unread||0):summary[k]}</strong>
        <Icon name={icon} className="size-6 text-[#26469b]"/></div>
       <span className="mt-2 block text-sm font-semibold text-slate-600">{title}</span>
      </a>)}
@@ -95,6 +96,7 @@ function ActivityView({section}){
     </button>)}
    </section>
   </>}
+  {section==="notifications"&&support?.latest&&<section className={card}><div className="flex flex-wrap justify-between gap-2"><div><h2 className={heading}>{officialTitle(support.latest.kind)}</h2><p className={small}>TuLinkUp Administration · {when(support.latest.createdAt)}{Number(support.unread)>0?" · "+support.unread+" unread":""}</p></div><a href="#messages" className="font-semibold text-[#26469b]">Open official messages →</a></div></section>}
   <section className={card}>
    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={heading}>Recent activity</h2>{feedback}</div>
    {data&&<Activity items={data.items.slice(0,summary?5:10)} open={open}/>}
@@ -149,8 +151,20 @@ function MyJobs({account,brandPanel}){
  </div>;
 }
 
-function Content({section,account,run,refresh,brandPanel}){
+function EmployerMessages({approved,support}){
+ const [tab,setTab]=useState("support");
+ return <div className={stack}>
+  <div className={row} role="group" aria-label="Message inbox">
+   <button type="button" className={tab==="support"?"btn-primary":"btn-secondary"} aria-pressed={tab==="support"} onClick={()=>setTab("support")}>TuLinkUp Support{Number(support.data?.unread)>0?" ("+support.data.unread+")":""}</button>
+   {approved&&<button type="button" className={tab==="applicants"?"btn-primary":"btn-secondary"} aria-pressed={tab==="applicants"} onClick={()=>setTab("applicants")}>Applicant messages</button>}
+  </div>
+  {tab==="support"||!approved?<SupportThread request={api} onChanged={support.refresh}/>:<CandidateList section="messages"/>}
+ </div>;
+}
+
+function Content({section,account,run,refresh,brandPanel,support}){
  const approved=account.state==="approved";
+ if(section==="messages")return <EmployerMessages approved={approved} support={support}/>;
  if(section==="settings")return <form className={card} onSubmit={e=>{
   e.preventDefault();run({op:"preferences",home:new FormData(e.currentTarget).get("home")},"Settings saved.");
  }}>
@@ -183,15 +197,16 @@ function Content({section,account,run,refresh,brandPanel}){
  if(section==="analytics")return <Analytics mode="employer"/>;
  if(section==="partnerships")return <Network mode="employer"/>;
  if(Object.hasOwn(filters,section))return <CandidateList section={section}/>;
- return <ActivityView section={section}/>;
+ return <ActivityView section={section} support={support.data}/>;
 }
 
 function Portal({account,run,busy,feedback,refresh,message}){
  const hash=useSyncExternalStore(subscribe,getHash,emptyHash);
  const section=startSection(account,hash);
+ const support=useEmployerSupportSummary(api);
  const brandPanel=usePanel("employer",{op:"brand"},account.state==="approved");
  const logo=savedCompanyLogo(brandPanel.lastData?.logo);
- function refreshAll(){refresh();if(account.state==="approved")brandPanel.refresh();}
+ function refreshAll(){refresh();support.refresh();if(account.state==="approved")brandPanel.refresh();}
  useEffect(()=>{window.scrollTo(0,0);},[section]);
  const company=account.profile?.name||account.email.split("@")[1];
  const available=sections.filter(([k])=>canOpen(account.state,k));
@@ -207,13 +222,13 @@ function Portal({account,run,busy,feedback,refresh,message}){
      </div>
      <label className="block font-semibold lg:hidden">Dashboard menu
       <select className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3" value={section} onChange={e=>{window.location.hash=e.target.value;}}>
-       {available.map(([k,title])=><option key={k} value={k}>{title}</option>)}
+       {available.map(([k,title])=><option key={k} value={k}>{title}{k==="messages"&&Number(support.data?.unread)>0?" ("+support.data.unread+")":""}</option>)}
       </select>
      </label>
      <nav className="hidden space-y-1 lg:block" aria-label="Employer dashboard">
       {available.map(([k,title,icon])=><a key={k} href={"#"+k} aria-current={section===k?"page":undefined}
         className={"flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold "+(section===k?"bg-[#edf1fc] text-[#26469b]":"text-slate-700 hover:bg-slate-50")}>
-       <Icon name={icon} className="size-5"/>{title}
+       <Icon name={icon} className="size-5"/>{title}{k==="messages"&&Number(support.data?.unread)>0&&<span className="ml-auto rounded-full bg-[#26469b] px-2 py-0.5 text-xs text-white">{support.data.unread}</span>}
       </a>)}
      </nav>
      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
@@ -230,9 +245,9 @@ function Portal({account,run,busy,feedback,refresh,message}){
       {section!=="post"&&<a className="btn-primary" href="#post">+ Post a job</a>}</div>
     </header>
     {(busy||message)&&feedback}
-    {account.reason&&["company","overview"].includes(section)&&<div className="break-words rounded-xl border border-blue-100 bg-blue-50 p-4">Review message · {account.reason}</div>}
+    {account.state==="declined"&&["company","overview"].includes(section)&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4">Changes requested. <a href="#messages" className="font-semibold underline">Read your review message</a> before resubmitting.</div>}
     {account.invitations>0&&account.state==="approved"&&section!=="team"&&<a href="#team" className="block rounded-xl border border-amber-200 bg-amber-50 p-4 font-semibold text-[#173472]">Recruiter invitations waiting · {account.invitations} →</a>}
-    <fieldset disabled={busy} className={stack}><Content key={section} section={section} account={account} run={run} refresh={refreshAll} brandPanel={brandPanel}/></fieldset>
+    <fieldset disabled={busy} className={stack}><Content key={section} section={section} account={account} run={run} refresh={refreshAll} brandPanel={brandPanel} support={support}/></fieldset>
    </section>
   </div>
  </main>;

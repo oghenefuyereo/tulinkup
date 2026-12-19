@@ -13,12 +13,13 @@ const conversation={thread:"id before",sendMessage:"id requestId body",joinCall:
 const common={analytics:"page",work:"id",...conversation,offerCall:"id revision starts minutes",endCall:"id revision",editJob:"id revision title type location arrangement pay description deadline",network:"page",partner:"id state",jobs:"page",publish:"id title type location arrangement pay description deadline",close:"job",candidates:"job page",resume:"job id revision",decision:"job id revision state note url"};
 const shapes={
  school:common,employer:{...common,
+ supportSummary:"",supportThread:"page",supportRead:"ids",supportSend:"requestId body",
  desk:"section filter page",reviewApplicant:"id",preferences:"home",team:"page",inviteRecruiter:"email",acceptTeam:"id",removeTeam:"id",
  security:"",beginSetup:"password",confirmSetup:"code",revokeAccess:"",brand:"",saveBrand:"revision about industry location visible image logo",shareJob:"id revision visible",
  drafts:"page",createDraft:"id title type location arrangement pay description deadline",
  editDraft:"id revision title type location arrangement pay description deadline",deleteDraft:"id revision",publishDraft:"id revision",
  password:"email password",setPassword:"email password token",request:"email",exchange:"token",account:"",logout:"",register:"name website representative role about revision consent"},
- admin:{reports:"page filter",moderate:"id revision jobRevision state note",employers:"page",verify:"id revision state note"},
+ admin:{supportInbox:"page",supportThread:"id page",supportRead:"id ids",supportSend:"id requestId body",reports:"page filter",moderate:"id revision jobRevision state note",employers:"page",verify:"id revision state note"},
  student:{samples:"page",removeSamples:"id",...conversation,reportJob:"id category description message",myReports:"page",acceptCall:"id revision",declineCall:"id revision",alerts:"",addAlert:"filter query type arrangement location days consent",pauseAlert:"id",resumeAlert:"id",deleteAlert:"id",detail:"id",browse:"query filter page",mine:"filter page",profile:"",saveProfile:"headline skills experience portfolio certificate",apply:"id job letter file consent",save:"job saved",withdraw:"id revision"}
 };
 function deny(code="22023"){throw Object.assign(new Error("Recruitment unavailable"),{code});}
@@ -89,10 +90,11 @@ function validate(mode,b,origin){
   return {};
  }
  if(op==="thread"&&(typeof d.before!=="string"||!/^([1-9][0-9]{0,17})?$/.test(d.before)))deny();
- if(op==="sendMessage"){
+ if(op==="sendMessage"||op==="supportSend"){
   if(typeof d.requestId!=="string"||!uuid.test(d.requestId))deny();
   d.body=str(d.body,1500);
  }
+ if(op==="supportRead"&&(!Array.isArray(d.ids)||d.ids.length<1||d.ids.length>20||d.ids.some(id=>typeof id!=="string"||!uuid.test(id))||new Set(d.ids).size!==d.ids.length))deny();
  if(op==="offerCall"&&(![15,30,45,60].includes(d.minutes)||typeof d.starts!=="string"||!Number.isFinite(Date.parse(d.starts))||new Date(d.starts).toISOString()!==d.starts))deny();
  if(op==="partner"&&!(mode==="school"?["invite","remove"]:["accept","remove"]).includes(d.state))deny();
  if(op==="password"||op==="setPassword"){
@@ -170,6 +172,7 @@ function createRecruitment({db,origin,mail=sendEmail,provider=()=>require("../co
  async function call(mode,b,user,ip){
   if(mode==="student"&&(user?.role!=="student"||!user.userId)||mode==="admin"&&(!user?.userId||!user.sessionDigest))deny("42501");
   const d=validate(mode,b,origin),op=b.op;
+  if(op.startsWith("support"))return (await db.query("SELECT public.hiring_support_api($1,$2,$3,$4,$5,$6,$7) AS value",[origin,mode,mode==="admin"?user.userId:null,mode==="admin"?user.sessionVersion:null,mode==="admin"?user.sessionDigest:hash(b.session),op,d])).rows[0].value;
   const auth=(proof,action,input)=>rpc("employer",null,null,proof,action,input);
   if(op==="beginSetup"||op==="confirmSetup")return security.setup(auth,origin,b);
   const signed=["student","admin"].includes(mode);
@@ -243,7 +246,7 @@ function createRecruitment({db,origin,mail=sendEmail,provider=()=>require("../co
    }
    const employer=item.kind.startsWith("employer_");
    const path=employer||item.kind==="company_application"?"/employers":item.kind==="school_application"?"/institutions/dashboard":"/jobs?applications=1";
-   const msg=employer?"Your employer account review has been updated.":item.kind.endsWith("_application")?"A candidate has applied to one of your listings. Open your recruitment dashboard.":"Your application status has changed. Check My applications for the latest update.";
+   const msg=item.kind==="employer_support_message"?"TuLinkUp Administration sent you a new message. Open Messages in your employer dashboard.":item.kind==="employer_suspended"?"Your TuLinkUp employer account has been suspended. Contact TuLinkUp support for assistance.":employer?"Your employer account review has been updated.":item.kind.endsWith("_application")?"A candidate has applied to one of your listings. Open your recruitment dashboard.":"Your application status has changed. Check My applications for the latest update.";
    const sent=await deliver(item.to,item.id,"TuLinkUp Jobs update",msg,origin+path);
    await run("finish",{id:item.id,lease:item.lease,sent});
   }

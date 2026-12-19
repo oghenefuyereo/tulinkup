@@ -17,7 +17,7 @@ export const sections=[
 export const homes=["overview","jobs","applicants","messages","interviews"];
 export const labels=Object.fromEntries(sections.map(([key,title])=>[key,title]));
 export const canOpen=(state,key)=>Object.hasOwn(labels,key)&&(
- state==="approved"||(["new","pending","declined"].includes(state)&&["overview","company","post","jobs","security","settings"].includes(key))
+ state==="approved"||(["new","pending","declined"].includes(state)&&["overview","company","post","jobs","security","settings","messages"].includes(key))
 );
 export function startSection(account,hash){
  const name=hash.slice(1);

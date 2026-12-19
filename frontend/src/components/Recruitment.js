@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {ShareJob,RoleSummary,CompanyLogo} from "./JobSharing";
 import EmployerBrandLogo from "./EmployerBrandLogo";
+import {AdminEmployerSupport} from "./EmployerSupportInbox";
 import {savedCompanyLogo} from "@/lib/employerBrand.mjs";
 import {useJobPage,useJobTab} from "./JobBrowseProvider";
 import {initialSearch,previewFields} from "@/lib/jobBrowse.mjs";
@@ -762,14 +763,15 @@ export function Employer({register=false}){
  </AuthCard>;
 }
 
-export {usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,Network,Analytics,Candidate,EmployerSecurity};
+export {api,usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,Network,Analytics,Candidate,EmployerSecurity};
 
 export function EmployerReview(){
- const [page,go]=useState(0);
+ const [page,go]=useState(0),[selected,selectEmployer]=useState(null);
  const {data,feedback,run,busy}=usePanel("admin",{op:"employers",page});
  return <fieldset disabled={busy} className={stack}>
  <h1 className={heading}>Recruitment safety</h1>
  <Reports admin/>
+ <div id="employer-support"><AdminEmployerSupport request={api} selected={selected} onSelect={selectEmployer}/></div>
  <h2 className={heading}>Employer approvals</h2>
  <p>Verify the company and the representative’s authority independently before approval. The sign-in link verifies access to the mailbox only.</p>
  {feedback}
@@ -782,7 +784,8 @@ export function EmployerReview(){
  <p>{x.profile.representative} · {x.profile.role} · {x.email}</p>
  <External href={x.profile.website}>Visit website</External><p>{x.profile.about}</p>
  <Field name="state" label="New status" choices={x.state==="pending"?["approved","declined"]:x.state==="approved"?["suspended"]:["approved"]}/>
- <Field name="note" label="Message visible to the employer" area minLength={3} maxLength={500}/>
+ <Field name="note" label="Official review message sent to the employer" area minLength={3} maxLength={500}/>
+ <Action onClick={()=>{selectEmployer(x.id);document.getElementById("employer-support")?.scrollIntoView({behavior:"smooth"});}}>Open support conversation</Action>
  <button className="btn-primary">Save review</button></form>)}
  <Pager page={page} more={data?.more} go={go}/></fieldset>;
 }

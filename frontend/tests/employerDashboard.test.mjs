@@ -6,9 +6,9 @@ test("All employer sections have distinct navigation keys",()=>{
  assert.equal(new Set(sections.map(([id])=>id)).size,14);
  for(const [id] of sections)assert.ok(canOpen("approved",id));
 });
-for(const state of ["new","pending","declined"])test("Draft access only before approval · "+state,()=>{
- for(const key of ["overview","company","post","jobs","security","settings"])assert.ok(canOpen(state,key));
- for(const key of ["applicants","messages","team","interviews","analytics","partnerships","notifications","pipeline"]){
+for(const state of ["new","pending","declined"])test("Draft and official support access before approval · "+state,()=>{
+ for(const key of ["overview","company","post","jobs","security","settings","messages"])assert.ok(canOpen(state,key));
+ for(const key of ["applicants","team","interviews","analytics","partnerships","notifications","pipeline"]){
   assert.equal(canOpen(state,key),false);
   assert.equal(startSection({state,home:"messages"},"#"+key),"overview");
  }
