@@ -62,6 +62,7 @@ const navigation = [
     href: "/saved-posts",
     icon: "bookmark",
   },
+  { label: "Announcements", href: "/announcements", icon: "bell" },
   {
     label: "My profile",
     href: "/profile",

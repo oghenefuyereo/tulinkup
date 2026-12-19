@@ -228,6 +228,12 @@ app.use("/api/auth", authRoutes);
 require("./routes/institutionRoutes").mountPartnerships(app,partnerships,demos,onboarding,institutionPortal);
 mountRecruitment(app,recruitment);
 app.use("/api/notifications", require("./routes/inAppNotificationRoutes"));
+const {createPlatformAnnouncements,createAnnouncementWorker}=require("./services/platformAnnouncements");
+const platformAnnouncements=createPlatformAnnouncements({db:pool,scope:new URL(FRONTEND_URL).origin});
+const announcementWorker=createAnnouncementWorker({service:platformAnnouncements});
+app.use("/api/platform-announcements",require("./routes/platformAnnouncementRoutes").createPlatformAnnouncementRoutes({
+  service:platformAnnouncements,...require("./middleware/authMiddleware"),requireSuperAdmin:require("./middleware/adminMiddleware").requireSuperAdmin
+}));
 app.post("/api/meetings/email-invitation/stop", require("./routes/meetingEmailStopRoute").createMeetingEmailStopHandler({service:meetingNotificationService}));
 app.use("/api/meetings", createMeetingRoutes({
   service: createMeetingsService({ transact: meetingTransact }),
@@ -440,6 +446,7 @@ async function shutdown(signal, exitCode = 0) {
       demos.stop(),
       communityVideoCleanupWorker?.stop(),
       courseMediaWorker.stop(),
+      announcementWorker.stop(),
       serverClosed,
     ]);
 
@@ -514,6 +521,7 @@ function startWorkers() {
   console.log(`Frontend: ${FRONTEND_URL}`);
 
   sessionReminderWorker.start();
+  announcementWorker.start();
   accountEmailWorker.start();
   startCampusCleanupWorker();
   campusClassroomWorker.start();

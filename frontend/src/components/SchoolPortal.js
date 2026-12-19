@@ -1,5 +1,6 @@
 "use client";
 import InstitutionSignIn from "./InstitutionSignIn";
+import {InstitutionPlatformAnnouncements} from "./PlatformAnnouncementFeed";
 import PeerApplications from "./campus/PeerApplications";
 import {Recruiter} from "./Recruitment";
 import {useEffect,useState} from "react";
@@ -96,6 +97,7 @@ export default function SchoolPortal(){
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">{tabs[tab]}</h2><button type="button" className="text-sm font-medium text-slate-600 underline-offset-4 hover:underline" onClick={()=>run("load")}>{busy?"Please wait…":"Refresh"}</button></div>
    {feedback}
    {tab==="overview"&&<>
+    <section className={panel}><h2 className="text-xl font-bold">Platform announcements</h2><InstitutionPlatformAnnouncements accountKey={school.email}/></section>
     <article className={panel}><h2 className="text-xl font-bold">{school.campus||school.domain}</h2><p className="whitespace-pre-wrap break-words">{school.summary}</p>
      {!school.campus&&<p className="rounded-xl bg-amber-50 p-4">Campus access is pending. Ask your TuLinkUp contact to connect your verified domain to the campus directory.</p>}</article>
     {school.campus&&<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

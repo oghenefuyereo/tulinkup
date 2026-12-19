@@ -9,6 +9,7 @@ const content = {
   tutor_review_group_reminder: {title:"Review your group class tutor",message:"Share feedback about the completed live class you attended.",href:"/dashboard/student/group-classes"},
   meeting_scheduled: {title: "Meeting scheduled", message: "Your meeting has been scheduled.", href: "/meetings"},
   meeting_join_confirmed: {title: "Meeting confirmed", message: "You are a confirmed participant.", href: "/meetings"},
+  platform_announcement: {title:"New platform announcement",message:"TuLinkUp has posted an update.",href:"/announcements"},
   course_announcement: {title:"New course announcement",message:"Your instructor has posted an update."},
   course_assignment_due: {title:"Assignment deadline approaching",message:"Check your course for work due within 24 hours."},
   course_grade_published: {title:"Course grade published",message:"Your instructor has graded your work. Check your gradebook."},
@@ -193,7 +194,7 @@ export default function NotificationBell() {
                   }}
                   className="text-[#26469b] underline"
                 >
-                  {courseLink ? "View course" : "View dashboard"}
+                  {courseLink ? "View course" : item.event_type==="platform_announcement" ? "View announcements" : "View dashboard"}
                 </Link>}
                 {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => markRead(item.id)} className="text-[#26469b] underline disabled:opacity-50">{reading === item.id ? "Updating…" : "Mark as read"}</button>}
               </div>

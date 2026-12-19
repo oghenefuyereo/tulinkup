@@ -71,6 +71,10 @@ function createPortal({db,origin,mail=sendEmail}){
   if(b?.op==="exchange")bad("42501");
   if(b?.op==="recruitment")return require("./recruitment").createRecruitment({db,origin}).call("school",{...b.payload,session:b.session});
   if(typeof b?.op==="string"&&b.op.startsWith("peer"))return peerHiring(run,origin,b,null,true);
+  if(b?.op==="platformAnnouncements"){
+   fields(b,["op","session","offset"]);
+   return require("./platformAnnouncements").createPlatformAnnouncements({db,scope:origin}).list(null,b.offset,b.session);
+  }
   const data=parse(b),op=b.op;
   const call=(key,payload)=>run("SELECT public.institution_portal($1,$2,$3,$4) AS value",[op,digest(key),payload]);
   if(op==="request"){

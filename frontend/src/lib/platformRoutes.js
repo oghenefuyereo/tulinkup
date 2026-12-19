@@ -49,6 +49,7 @@ export function isPlatformRoute(pathname) {
     "/saved",
     "/saved-posts",
     "/profile",
+    "/announcements",
   ];
 
   return routes.some(

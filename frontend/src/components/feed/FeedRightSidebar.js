@@ -7,6 +7,7 @@ import Image from "next/image";
 import { Icon } from "../Icons";
 import { useAuth } from "@/context/AuthContext";
 import PeopleYouMayKnow from "./PeopleYouMayKnow";
+import PlatformAnnouncementFeed from "../PlatformAnnouncementFeed";
 
 // Preserve the existing TuLinkUp subject categories.
 const subjectIcons = {
@@ -277,12 +278,14 @@ export function FeedRightSidebar({
       "subjects",
       "tutors",
       "classes",
+      "announcements",
     ];
   } else if (isSection("/group-classes")) {
     sectionOrder = [
       "classes",
       "subjects",
       "tutors",
+      "announcements",
     ];
   } else if (isCourses) {
     sectionOrder = [
@@ -294,7 +297,10 @@ export function FeedRightSidebar({
     sectionOrder = [
       "jobs",
       "careerTools",
+      "announcements",
     ];
+  } else if (isSection("/announcements")) {
+    sectionOrder = ["tutors", "classes"];
   } else if (isSection("/profile")) {
     sectionOrder = [
       "tutors",
@@ -380,30 +386,8 @@ export function FeedRightSidebar({
       </SidebarSection>
     ),
     announcements: (
-<SidebarSection title={isCourses ? "Course announcements" : "Platform announcements"}>
-        <Link
-          href="/courses"
-          className="block rounded-xl border border-[#f5c518]/30 bg-[#f5c518]/10 p-4 transition-colors hover:bg-[#f5c518]/20"
-        >
-          <div className="flex items-center gap-2">
-            <Icon
-              name="courses"
-              className="h-5 w-5 text-[#26469b]"
-            />
-
-            <h3 className="text-sm font-extrabold text-[#173472]">
-              {process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? "Courses" : "Courses are coming soon!"}
-            </h3>
-          </div>
-
-          <p className="mt-2 text-xs leading-5 text-[#68758c]">
-            {process.env.NEXT_PUBLIC_COURSES_ENABLED === "true" ? "Explore free self-paced courses and pick up where you left off in My learning." : "Structured courses, video lessons and self-paced learning are coming to TuLinkUp."}
-          </p>
-
-          <span className="mt-3 inline-block text-xs font-bold text-[#26469b]">
-            Learn more
-          </span>
-        </Link>
+      <SidebarSection title="Platform announcements">
+        <PlatformAnnouncementFeed compact />
       </SidebarSection>
     ),
     connections: showPeopleRecommendations ? (
