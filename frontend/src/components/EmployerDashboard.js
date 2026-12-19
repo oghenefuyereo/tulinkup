@@ -3,6 +3,8 @@
 import {useEffect,useState,useSyncExternalStore} from "react";
 import Link from "next/link";
 import {Icon} from "./Icons";
+import EmployerBrandLogo from "./EmployerBrandLogo";
+import {savedCompanyLogo} from "@/lib/employerBrand.mjs";
 import {usePanel,Action,Pager,Field,EmployerWorkspace,CompanyForm,BrandManager,Postings,
  Network,Analytics,Candidate,EmployerSecurity} from "./Recruitment";
 import {sections,labels,homes,canOpen,startSection,activityLabels,filters} from "@/lib/employerDashboard.mjs";
@@ -135,9 +137,9 @@ function Team({account,changed}){
  </fieldset>;
 }
 
-function MyJobs({account}){
+function MyJobs({account,brandPanel}){
  const [tab,show]=useState("posted");
- const {data,feedback}=usePanel("employer",{op:"brand"});
+ const {data,feedback}=brandPanel;
  return <div className={stack}>
   <div className={row}>
    <Action className={tab==="posted"?"btn-primary":"btn-secondary"} aria-pressed={tab==="posted"} onClick={()=>show("posted")}>Published &amp; closed</Action>
@@ -147,7 +149,7 @@ function MyJobs({account}){
  </div>;
 }
 
-function Content({section,account,run,refresh}){
+function Content({section,account,run,refresh,brandPanel}){
  const approved=account.state==="approved";
  if(section==="settings")return <form className={card} onSubmit={e=>{
   e.preventDefault();run({op:"preferences",home:new FormData(e.currentTarget).get("home")},"Settings saved.");
@@ -166,9 +168,9 @@ function Content({section,account,run,refresh}){
   </div>
   <EmployerSecurity key={account.email} hasPassword={account.hasPassword} accountRun={run}/>
  </>;
- if(section==="company")return approved?<BrandManager/>:<CompanyForm data={account} run={run}/>;
+ if(section==="company")return approved?<BrandManager panel={brandPanel}/>:<CompanyForm data={account} run={run}/>;
  if(section==="post")return <EmployerWorkspace data={account} create/>;
- if(section==="jobs")return approved?<MyJobs account={account}/>:<EmployerWorkspace data={account}/>;
+ if(section==="jobs")return approved?<MyJobs account={account} brandPanel={brandPanel}/>:<EmployerWorkspace data={account}/>;
  if(!approved)return <>
   <section className={card}><h2 className={heading}>{account.state==="pending"?"Company review in progress":"Prepare your first job"}</h2>
    <p>Your email is verified. Save job drafts while your company is under review. Publishing and applicant access become available after approval.</p>
@@ -187,6 +189,9 @@ function Content({section,account,run,refresh}){
 function Portal({account,run,busy,feedback,refresh,message}){
  const hash=useSyncExternalStore(subscribe,getHash,emptyHash);
  const section=startSection(account,hash);
+ const brandPanel=usePanel("employer",{op:"brand"},account.state==="approved");
+ const logo=savedCompanyLogo(brandPanel.lastData?.logo);
+ function refreshAll(){refresh();if(account.state==="approved")brandPanel.refresh();}
  useEffect(()=>{window.scrollTo(0,0);},[section]);
  const company=account.profile?.name||account.email.split("@")[1];
  const available=sections.filter(([k])=>canOpen(account.state,k));
@@ -196,7 +201,7 @@ function Portal({account,run,busy,feedback,refresh,message}){
    <aside className="min-w-0">
     <div className="panel space-y-3 p-4 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
      <div className="flex items-start gap-3 border-b border-slate-100 pb-4">
-      <div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl border-b-4 border-[#f5c518] bg-[#173472] text-lg font-bold text-white">{company.slice(0,1).toUpperCase()}</div>
+      <EmployerBrandLogo name={company} src={logo}/>
       <div className="min-w-0 break-words"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Employer account</p>
        <p className="font-bold text-[#173472]">{company}</p><p className={small}>{status[account.state]}</p></div>
      </div>
@@ -221,13 +226,13 @@ function Portal({account,run,busy,feedback,refresh,message}){
     <header className="flex flex-wrap items-center justify-between gap-3">
      <div><p className="text-xs font-bold uppercase tracking-widest text-[#26469b]">TuLinkUp Careers</p>
       <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#173472]">{labels[section]}</h1></div>
-     <div className={row}><Action disabled={busy} onClick={refresh}>Refresh account</Action>
+     <div className={row}><Action disabled={busy} onClick={refreshAll}>Refresh account</Action>
       {section!=="post"&&<a className="btn-primary" href="#post">+ Post a job</a>}</div>
     </header>
     {(busy||message)&&feedback}
     {account.reason&&["company","overview"].includes(section)&&<div className="break-words rounded-xl border border-blue-100 bg-blue-50 p-4">Review message · {account.reason}</div>}
     {account.invitations>0&&account.state==="approved"&&section!=="team"&&<a href="#team" className="block rounded-xl border border-amber-200 bg-amber-50 p-4 font-semibold text-[#173472]">Recruiter invitations waiting · {account.invitations} →</a>}
-    <fieldset disabled={busy} className={stack}><Content key={section} section={section} account={account} run={run} refresh={refresh}/></fieldset>
+    <fieldset disabled={busy} className={stack}><Content key={section} section={section} account={account} run={run} refresh={refreshAll} brandPanel={brandPanel}/></fieldset>
    </section>
   </div>
  </main>;

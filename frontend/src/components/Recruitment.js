@@ -3,8 +3,9 @@ import AuthCard from "@/components/AuthCard";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
-import Image from "next/image";
 import {ShareJob,RoleSummary,CompanyLogo} from "./JobSharing";
+import EmployerBrandLogo from "./EmployerBrandLogo";
+import {savedCompanyLogo} from "@/lib/employerBrand.mjs";
 import {useJobPage,useJobTab} from "./JobBrowseProvider";
 import {initialSearch,previewFields} from "@/lib/jobBrowse.mjs";
 import {jobPath} from "@/lib/jobLinks.mjs";
@@ -52,15 +53,16 @@ function errorText(e){
  if(e.message==="pdf")return "Choose a PDF of up to 512 KiB.";
  return ({400:"Check the required fields, links and dates. Applications require a saved career profile.",401:"Sign in again to continue.",403:"Check your sign-in, verified email and permissions.",404:"This opportunity is unavailable.",409:"This record changed or was already submitted. Refresh to check your status."})[e.status]||"Could not confirm your request. Refresh before retrying.";
 }
-function usePanel(mode,params){
+function usePanel(mode,params,enabled=true){
  const [data,set]=useState(null),[message,say]=useState(""),[version,bump]=useState(0),[busy,disable]=useState(false);
  const guard=useRef(false),key=JSON.stringify(params);
  useEffect(()=>{
+  if(!enabled)return;
   let active=true;
   api(mode,JSON.parse(key)).then(result=>{if(active)set({key,version,result});}).catch(err=>{if(active)set({key,version,error:err});});
   return ()=>{active=false;};
- },[key,mode,version]);
- const current=data?.key===key&&(data.version===version||params.op==="account"&&data.result)?data:null;
+ },[key,mode,version,enabled]);
+ const current=enabled&&data?.key===key&&(data.version===version||params.op==="account"&&data.result)?data:null;
  function refresh(){bump(n=>n+1);}
  async function run(body,success="Saved.",callback){
   if(guard.current)return;
@@ -87,7 +89,7 @@ function usePanel(mode,params){
  }
  const feedback=<div className={row}><p role="status">{busy?"Saving…":!current?"Loading…":message||((mode==="employer"&&params.op==="account"&&[401,403].includes(current.error?.status))?"":current.error?errorText(current.error):"")}</p>
  {(mode!=="student"||params.op!=="detail"||current?.error)&&<Action onClick={()=>{say("");refresh();}}>{mode==="student"&&params.op==="detail"?"Retry":params.op==="account"?"Refresh status":"Refresh"}</Action>}</div>;
- return {data:current?.result,error:current?.error,feedback,run,busy,message,refresh};
+ return {data:current?.result,lastData:enabled&&data?.key===key?data.result:undefined,error:current?.error,feedback,run,busy,message,refresh};
 }
 function Pager({page,more,go}){
  return page||more?<div className={row}><Action disabled={!page} onClick={()=>go(page-1)}>Previous</Action>Page {page+1}<Action disabled={!more} onClick={()=>go(page+1)}>Next</Action></div>:null;
@@ -188,13 +190,13 @@ function StudentJob({id,job}){
   </fieldset>}
  </RoleSummary>;
 }
-function BrandManager(){
- const {data,feedback,busy,run}=usePanel("employer",{op:"brand"});
+function BrandManager({panel}){
+ const {data,feedback,busy,run}=panel;
  return <>
   <section id="company-profile" className={card}>
    <h2 className={heading}>Company profile</h2>{feedback}
    {data&&<>
-    <p><strong>{data.name}</strong> · {data.visible?"Public":"Private"}</p>
+    <div className="flex items-center gap-3"><EmployerBrandLogo name={data.name} src={savedCompanyLogo(data.logo)} size={64}/><div className="min-w-0"><p className="font-bold">{data.name}</p><p className="text-sm text-slate-600">{data.visible?"Public":"Private"}{!data.logo?" · No logo uploaded":""}</p></div></div>
     {data.visible&&<><Link className="btn-secondary" href={jobPath(data.id,true)}>View company page</Link><ShareJob company id={data.id} title={data.name+" careers"}/></>}
     <BrandEditor key={data.revision} company={data} run={run} busy={busy}/>
    </>}
@@ -203,7 +205,7 @@ function BrandManager(){
  </>;
 }
 function BrandEditor({company,run,busy}){
- const [preview,set]=useState(company.logo?"data:image/webp;base64,"+company.logo:"");
+ const [preview,set]=useState(savedCompanyLogo(company.logo));
  const [message,warn]=useState(""),[reading,wait]=useState(false),[image,change]=useState("keep");
  const [visible,publish]=useState(company.visible);
  async function choose(e){
@@ -227,10 +229,10 @@ function BrandEditor({company,run,busy}){
   }}>
    <fieldset disabled={busy||reading} className="mt-4 min-w-0 space-y-4">
     <p>{company.website} · Your approved name and website appear on your public profile.</p>
-    {preview&&<Image unoptimized alt="Company logo preview" src={preview} width={96} height={96} className="h-24 w-24 rounded-xl border object-contain p-1"/>}
+    <EmployerBrandLogo name={company.name} src={preview} size={96} preview/>
     <label className="block font-semibold">Company logo (PNG, JPEG or WebP up to 512 KiB)
      <input className={field} type="file" accept="image/jpeg,image/webp,image/png" onChange={choose}/></label>
-    {preview&&<Action onClick={()=>{set("");change("remove");warn("");}}>Remove logo</Action>}
+    {(preview||company.logo&&image!=="remove")&&<Action onClick={()=>{set("");change("remove");warn("");}}>Remove logo</Action>}
     {message&&<p role="alert">{message}</p>}
     <Field name="industry" optional label="Industry" maxLength={80} value={company.profile.industry}/>
     <Field name="location" optional label="Head office location" maxLength={100} value={company.profile.location}/>
