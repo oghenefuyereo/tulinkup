@@ -65,3 +65,14 @@ test("Login branding stays in place and other signed-out forms skip the learning
  assert.ok(logo.includes('staticBrand ? {} : { href }'));
  assert.ok(logo.includes('href = "/"'));
 });
+
+test("Employer portal logo returns to employer overview, never the learner login",()=>{
+ const header=read("components/Header.js");
+ const employer=header.slice(header.indexOf("// Employer sign-in uses a dedicated session"),header.indexOf("// Keep only the brand in a meeting room"));
+ assert.match(employer,/pathname === "\/dashboard\/employer" \|\| pathname === "\/dashboard\/employer\/"/);
+ assert.match(employer,/<Logo href="#overview" ariaLabel="TuLinkUp employer overview" \/>/);
+ assert.doesNotMatch(employer,/<Logo\s*\/>|href="\/login"/);
+ assert.match(read("components/Logo.js"),/href\.startsWith\("#"\) \? "a" : Link/);
+ // Existing institution and personal-account branding are not changed.
+ assert.match(header,/aria-label="TuLinkUp institution header"[\s\S]*?<Logo staticBrand \/>/);
+});

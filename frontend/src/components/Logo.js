@@ -6,13 +6,15 @@ import Link from "next/link";
 import Image from "next/image";
 
 // Create a reusable logo component for the website.
-export function Logo({ light = false, staticBrand = false, href = "/" }) {
-  const Wrapper = staticBrand ? "span" : Link;
+export function Logo({ light = false, staticBrand = false, href = "/", ariaLabel }) {
+  // Hash-based portals listen for native hashchange events; a Next Link can
+  // update history without emitting that event.
+  const Wrapper = staticBrand ? "span" : typeof href === "string" && href.startsWith("#") ? "a" : Link;
   return (
     <Wrapper
       {...(staticBrand ? {} : { href })}
       className="inline-flex items-center gap-2.5"
-      aria-label={staticBrand ? "TuLinkUp" : href === "/login" ? "TuLinkUp login" : "TuLinkUp home"}
+      aria-label={ariaLabel ?? (staticBrand ? "TuLinkUp" : href === "/login" ? "TuLinkUp login" : "TuLinkUp home")}
     >
       {/* Display the official TuLinkUp SVG logo. */}
       <Image
