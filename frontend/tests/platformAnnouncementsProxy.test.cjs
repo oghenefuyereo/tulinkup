@@ -16,6 +16,7 @@ function setup({token="test-token",trusted=true,upstreamStatus=200}={}){
  },require(id){
   if(id==="next/server")return {NextResponse};
   if(id==="next/headers")return {cookies:async()=>({get:()=>token?{value:token}:undefined})};
+  if(id==="@/lib/announcementForm.mjs"){const helper={};vm.runInNewContext(compile("lib/announcementForm.mjs"),{exports:helper,URL});return helper;}
   if(id==="@/lib/adminMutationSecurity")return {isTrustedAdminOrigin:()=>trusted};
   throw Error("Unexpected dependency "+id);
  }});
@@ -52,4 +53,22 @@ test("upstream denial returns safe error and private no-store",async()=>{
  const r=await POST(post());assert.equal(r.status,403);
  assert.equal(r.headers.get("cache-control"),"private, no-store");
  assert.equal((await r.json()).message,"Access denied.");
+});
+
+const form={action:"create",id:"8327a98d-4cce-44b6-94d9-5c031cb6011b",title:"Introducing TuLinkUp Courses — Learn for Free",body:"Explore free courses and earn certificates.",audience:"everyone",image_url:null,action_url:"/courses",action_label:null,starts_at:"2026-12-18T18:00:00.000Z",ends_at:null,published:true,pinned:true,notify:true};
+test("proxy fills a missing optional label before forwarding the announcement",async()=>{
+ const {POST,calls}=setup();
+ const response=await POST(post(form));assert.equal(response.status,200);
+ const forwarded=JSON.parse(calls[0].opts.body);
+ assert.equal(forwarded.action_label,"Learn more");
+ assert.equal(forwarded.action_url,"/courses");
+ // Verify the actual existing backend parser accepts the request.
+ const {parse}=require("../../backend/src/services/platformAnnouncements");
+ assert.equal(parse(forwarded).data.action_label,"Learn more");
+});
+test("proxy returns precise validation errors without forwarding invalid announcements",async()=>{
+ for(const [changes,expected] of [[{action_url:"javascript:alert(1)"},/Destination/],[{action_url:null,action_label:"Go"},/destination/],[{ends_at:"2026-12-17T18:00:00.000Z"},/Expiration/],[{title:" "},/Title/]]){
+  const {POST,calls}=setup();const response=await POST(post({...form,...changes}));
+  assert.equal(response.status,400);assert.match((await response.json()).message,expected);assert.equal(calls.length,0);
+ }
 });

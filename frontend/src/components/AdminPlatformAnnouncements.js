@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {AnnouncementCard} from "./PlatformAnnouncementFeed";
+import {buildAnnouncementBody} from "@/lib/announcementForm.mjs";
 
 const field="w-full rounded-lg border border-[#ccd5e5] bg-white p-2.5 text-sm";
 const panel="rounded-xl border border-[#dbe2ed] bg-white p-4 sm:p-5 space-y-3";
@@ -31,9 +32,7 @@ export default function AdminPlatformAnnouncements(){
   e.preventDefault();if(busy)return;
   setBusy(true);setError("");setNotice("");
   try{
-   const body={action:draft.version===undefined?"create":"update",id:draft.id,...(draft.version===undefined?{}:{version:draft.version}),title:draft.title,body:draft.body,audience:draft.audience,
-    image_url:draft.image_url.trim()||null,action_url:draft.action_url.trim()||null,action_label:draft.action_label.trim()||null,
-    starts_at:new Date(draft.starts_at).toISOString(),ends_at:draft.ends_at?new Date(draft.ends_at).toISOString():null,published:draft.published,pinned:draft.pinned,notify:draft.notify};
+   const body=buildAnnouncementBody(draft);
    await request(body);setDraft(null);setNotice("Announcement saved.");setPage(p=>({offset:0,version:p.version+1}));
   }catch(e){setError(e.message);}finally{setBusy(false);}
  }
@@ -59,7 +58,7 @@ export default function AdminPlatformAnnouncements(){
     </div>
     <label className="block">Image URL (optional)<input className={field} maxLength={1000} placeholder="https://… or /images/…" value={draft.image_url} onChange={e=>set("image_url",e.target.value)}/></label>
     <div className="grid gap-3 sm:grid-cols-2">
-     <label>Action label (optional)<input className={field} maxLength={60} value={draft.action_label} onChange={e=>set("action_label",e.target.value)}/></label>
+     <label>Action label (optional)<input className={field} placeholder="Learn more" maxLength={60} value={draft.action_label} onChange={e=>set("action_label",e.target.value)}/></label>
      <label>Destination (optional)<input className={field} maxLength={1000} placeholder="/courses or https://…" value={draft.action_url} onChange={e=>set("action_url",e.target.value)}/></label>
     </div>
     <label className="flex gap-2"><input type="checkbox" checked={draft.pinned} onChange={e=>set("pinned",e.target.checked)}/>Pin announcement</label>
@@ -69,7 +68,7 @@ export default function AdminPlatformAnnouncements(){
     <p className="text-xs text-[#68758c]">Institution-only portal accounts see announcements in their school dashboard; notifications go to eligible verified platform accounts. Images should be trusted public HTTPS files, not private links.</p>
    </fieldset>
    {draft.title.trim()&&<div><h3 className="mb-2 text-sm font-semibold">Preview</h3><AnnouncementCard item={draft}/></div>}
-   {error&&<p role="alert" className="text-red-700">{error}</p>}
+   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
    <div className="flex gap-3"><button className="btn-primary" disabled={busy}>{busy?"Saving…":"Save announcement"}</button><button type="button" className="btn-secondary" disabled={busy} onClick={()=>{setDraft(null);setError("");}}>Cancel</button></div>
   </form>}
   <section className={panel}>

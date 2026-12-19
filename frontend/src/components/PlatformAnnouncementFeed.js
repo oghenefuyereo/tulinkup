@@ -3,11 +3,8 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import {useAuth} from "@/context/AuthContext";
 
-export function announcementUrl(value,image=false){
- if(typeof value!=="string"||value.length>1000||/[\s\\\x00-\x1f\x7f]/.test(value)||/%(?:2f|5c|0[0-9a-f])/i.test(value))return null;
- if(value.startsWith("/")&&!value.startsWith("//"))return !image||/^\/images\/[\w./-]+\.(png|jpe?g|webp|gif|avif)$/i.test(value)?value:null;
- try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&u.hostname.includes(".")?u.href:null;}catch{return null;}
-}
+import {announcementUrl} from "@/lib/announcementForm.mjs";
+
 export function AnnouncementCard({item,compact=false}){
  const image=announcementUrl(item.image_url,true),href=announcementUrl(item.action_url);
  return <article className="space-y-2 rounded-xl border border-[#dbe2ed] bg-white p-4">

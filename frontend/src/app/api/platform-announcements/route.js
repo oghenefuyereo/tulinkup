@@ -1,6 +1,7 @@
 import {NextResponse} from "next/server";
 import {cookies} from "next/headers";
 import {isTrustedAdminOrigin} from "@/lib/adminMutationSecurity";
+import {normalizeAnnouncementBody} from "@/lib/announcementForm.mjs";
 export const dynamic="force-dynamic";
 const reply=(data,status)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 const fail=(status,message)=>reply({success:false,message},status);
@@ -20,7 +21,7 @@ async function forward(method,token,body,offset){
   const data=await bounded(response.body,1048576,signal);
   if(response.ok&&data?.success===true)return reply(data,response.status);
   const status=[400,401,403,404,409,429].includes(response.status)?response.status:503;
-  return fail(status,({400:"Check announcement details.",401:"Sign in again.",403:"Access denied.",404:"Announcement unavailable.",409:"Announcement changed. Refresh before retrying.",429:"Try again later.",503:"Announcements temporarily unavailable."})[status]);
+  return fail(status,({400:"The server rejected the announcement. Check the publication date, optional links and message, then try again.",401:"Sign in again.",403:"Access denied.",404:"Announcement unavailable.",409:"Announcement changed. Refresh before retrying.",429:"Try again later.",503:"Announcements temporarily unavailable."})[status]);
  }catch{return fail(503,"Announcements temporarily unavailable.");}
 }
 export async function GET(request){
@@ -37,5 +38,7 @@ export async function POST(request){
  let body;
  try{body=await bounded(request.body,16384,AbortSignal.timeout(10000));if(!body||typeof body!=="object"||Array.isArray(body))throw Error("Invalid request");}
  catch{return fail(400,"Invalid announcement request.");}
+ try{body=normalizeAnnouncementBody(body);}
+ catch(error){return fail(400,error?.name==="AnnouncementValidationError"?error.message:"Invalid announcement request.");}
  return forward("POST",token,body);
 }
