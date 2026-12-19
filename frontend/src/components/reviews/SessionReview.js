@@ -1,0 +1,37 @@
+"use client";
+import {useState} from "react";
+import {reviewAction} from "./reviewApi";
+const button="rounded-xl border border-[#dbe2ed] px-4 py-2 text-sm font-semibold text-[#26469b] hover:bg-[#eef3ff] disabled:opacity-50";
+export default function SessionReview({sessionType,sessionId}){
+ const [open,setOpen]=useState(false),[eligible,setEligible]=useState(null),[existing,setExisting]=useState(null);
+ const [rating,setRating]=useState(5),[comment,setComment]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);
+ async function inspect(){
+  setOpen(true);setBusy(true);setError("");setSaved(false);
+  try{const data=await reviewAction({action:"inspect",sessionType,sessionId:String(sessionId)});setEligible(data.eligible);setExisting(data.review);setRating(data.review?.rating||5);setComment(data.review?.comment||"");}
+  catch(e){setEligible(null);setError(e.message);}finally{setBusy(false);}
+ }
+ async function submit(e){
+  e.preventDefault();setBusy(true);setError("");setSaved(false);
+  try{const data=await reviewAction({action:"save",sessionType,sessionId:String(sessionId),rating,comment});if(!data.eligible)throw Error("This session is not eligible for a review.");setExisting(data.review);setSaved(true);}
+  catch(e){setError(e.message);}finally{setBusy(false);}
+ }
+ return <div className="mt-3 w-full">
+  {!open?<button className={button} type="button" onClick={inspect}>Rate or review tutor</button>:<div className="space-y-3 rounded-xl border border-[#dbe2ed] p-4">
+   <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{existing?"Edit your review":"Review your tutor"}</h3><button type="button" className={button} disabled={busy} onClick={()=>setOpen(false)}>Close</button></div>
+   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
+   {eligible===null&&busy&&<p role="status">Checking session…</p>}
+   {eligible===null&&!busy&&<button type="button" className={button} onClick={inspect}>Retry</button>}
+   {eligible===false&&<p className="text-sm text-[#68758c]">Only completed sessions you booked, or completed group classes with recorded attendance, are eligible.</p>}
+   {eligible===true&&<form onSubmit={submit} className="space-y-3">
+    <fieldset disabled={busy}><legend className="text-sm font-semibold">Rating</legend><div className="flex flex-wrap gap-1">
+     {[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={n+" stars"} aria-pressed={rating===n} onClick={()=>setRating(n)} className={"rounded px-2 text-2xl "+(n<=rating?"text-amber-500":"text-slate-400")}>{n<=rating?"★":"☆"}</button>)}
+    </div><p className="text-xs">{rating} out of 5</p></fieldset>
+    <label className="block text-sm font-semibold">Review<textarea className="mt-1 w-full rounded-lg border border-[#dbe2ed] p-2" rows={4} value={comment} maxLength={800} required disabled={busy} onChange={e=>setComment(e.target.value)} /></label>
+    <p className="text-xs text-[#68758c]">Your review is public under “Verified student”. Do not share personal details. {comment.length}/800</p>
+    {existing?.hidden&&<p className="text-sm text-amber-800">This review is hidden by moderation. Editing will not republish it.</p>}
+    <button type="submit" disabled={busy||!comment.trim()} className="rounded-xl bg-[#26469b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy?"Saving…":existing?"Save changes":"Submit review"}</button>
+    {saved&&<p role="status" className="text-sm text-green-700">Your review was saved.</p>}
+   </form>}
+  </div>}
+ </div>;
+}

@@ -1,5 +1,6 @@
 // Import the database connection to manage tutor profiles.
 const pool = require("../config/db");
+const {reviewStats,statsFor}=require("../services/verifiedTutorReviews");
 
 const {
   tutorPresenceService
@@ -131,8 +132,11 @@ const getTutorProfiles = async (req, res) => {
     `);
 
     // Format the pricing information for each tutor.
+    const stats=await reviewStats(pool,result.rows.map(tutor=>tutor.user_id));
     const tutors = result.rows.map((tutor) => ({
       ...formatTutorPricing(tutor, pricing),
+      ...statsFor(stats,tutor.user_id),
+      review_count:statsFor(stats,tutor.user_id).reviewCount,
 
       presenceStatus: tutorPresenceService.getPresence(
         tutor.user_id
@@ -188,11 +192,14 @@ const getTutorProfileBySlug = async (req, res) => {
     const pricing = await getPricingConfig();
 
     // Prepare the tutor's profile and pricing information.
+    const stats=statsFor(await reviewStats(pool,[result.rows[0].user_id]),result.rows[0].user_id);
     const tutor = {
       ...formatTutorPricing(
         result.rows[0],
         pricing
       ),
+      ...stats,
+      review_count:stats.reviewCount,
 
       presenceStatus: tutorPresenceService.getPresence(
         result.rows[0].user_id

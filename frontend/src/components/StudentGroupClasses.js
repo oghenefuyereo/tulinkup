@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import SessionReview from "./reviews/SessionReview";
 
 const statusStyles = {
   confirmed: "bg-green-100 text-green-700",
@@ -957,6 +958,7 @@ export default function StudentGroupClasses() {
                             </p>
                           )}
 
+                        {!isCancelled&&item.status==="completed"&&["attended","confirmed"].includes(item.enrollment_status)&&<SessionReview sessionType="group" sessionId={String(item.id)}/>}
                         {/* Display the completed classroom notice. */}
                         {!isCancelled &&
                           item.status === "completed" && (

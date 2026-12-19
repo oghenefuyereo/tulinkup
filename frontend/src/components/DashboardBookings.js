@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "./Icons";
 import { ProfileAvatar } from "./UserAvatar";
+import SessionReview from "./reviews/SessionReview";
 import MessageTutorButton from "./messaging/MessageTutorButton";
 
 import { storedCommission, commissionCents } from "@/lib/marketplacePricing.mjs";
@@ -900,6 +901,7 @@ export function DashboardBookings({
                 )}
 
 
+              {role==="student"&&booking.status==="completed"&&<SessionReview sessionType="one_on_one" sessionId={bookingId}/>}
             </div>
           </article>
         );

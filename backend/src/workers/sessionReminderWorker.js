@@ -1,6 +1,7 @@
 "use strict";
 
 const pool = require("../config/db");
+const {queueReviewReminders}=require("../services/verifiedTutorReviews");
 const {
   queueDueSessionReminders,
   reminderSchedulerEnabled,
@@ -27,6 +28,8 @@ function createSessionReminderWorker(database = pool) {
     } catch {
       console.error("Missed session notification cycle failed.");
     }
+    if(!running)return;
+    try{await queueReviewReminders(database);}catch{console.warn("Tutor review reminders will retry.");}
   }
 
   // Wait for each cycle to finish before scheduling the next one.

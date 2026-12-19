@@ -1,5 +1,6 @@
 import { TutorPresenceBadge } from "@/components/TutorPresenceBadge";
 
+import TutorReviewsPanel from "@/components/reviews/TutorReviewsPanel";
 import TutorProfileSections from "@/components/TutorProfileSections";
 import MessageTutorButton from "@/components/messaging/MessageTutorButton";
 
@@ -331,63 +332,7 @@ export default function TutorProfileContent({
 
     {
       label: "Reviews",
-      content: (
-        <div>
-          <h2 className="text-xl font-extrabold">
-            Student reviews
-          </h2>
-
-          {extras.reviews.length ? (
-            <div className="mt-5 space-y-5">
-              {extras.reviews.map((review) => (
-                <article
-                  key={review.id}
-                  className="border-t border-[#edf0f5] pt-5 first:border-0"
-                >
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <p className="font-bold">
-                      {review.student}
-                    </p>
-
-                    <p className="text-sm font-bold text-[#b58a00]">
-                      {"★".repeat(
-                        Math.max(
-                          0,
-                          Math.min(
-                            5,
-                            Math.floor(
-                              Number(review.rating) || 0
-                            )
-                          )
-                        )
-                      )}
-                    </p>
-                  </div>
-
-                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[#66728a]">
-                    {review.comment}
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="py-10 text-center">
-              <Icon
-                name="star"
-                className="mx-auto mb-3 h-10 w-10 text-[#9aa6bd]"
-              />
-
-              <p className="font-bold">
-                No reviews yet.
-              </p>
-
-              <p className="mt-2 text-sm text-[#68758c]">
-                Student reviews will appear here.
-              </p>
-            </div>
-          )}
-        </div>
-      ),
+      content: <TutorReviewsPanel key={String(tutor.userId??tutor.user_id??ownerId)} tutorId={String(tutor.userId??tutor.user_id??ownerId)} owner={owner}/>,
     },
 
     {

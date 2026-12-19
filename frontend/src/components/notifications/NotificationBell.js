@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Icon } from "../Icons";
 
 const content = {
+  tutor_review_booking_reminder: {title:"Review your tutor",message:"Share feedback about your completed tutoring session.",href:"/dashboard/student"},
+  tutor_review_group_reminder: {title:"Review your group class tutor",message:"Share feedback about the completed live class you attended.",href:"/dashboard/student/group-classes"},
   meeting_scheduled: {title: "Meeting scheduled", message: "Your meeting has been scheduled.", href: "/meetings"},
   meeting_join_confirmed: {title: "Meeting confirmed", message: "You are a confirmed participant.", href: "/meetings"},
   course_announcement: {title:"New course announcement",message:"Your instructor has posted an update."},

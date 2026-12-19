@@ -1,5 +1,6 @@
 // Import the database connection to retrieve tutor information.
 const pool = require("../config/db");
+const {reviewStats,statsFor,publicReviews}=require("../services/verifiedTutorReviews");
 const { getCompletedSessionCount } = require("../services/tutorCompletedSessions");
 
 const {
@@ -236,6 +237,7 @@ async function getMyTutorProfile(req, res) {
       profile: {
         ...row,
 
+        ...statsFor(await reviewStats(pool,[userId]),userId),
         completedSessionCount: await getCompletedSessionCount(pool, userId),
         biography: row.bio || "",
 
@@ -277,8 +279,10 @@ async function getTutors(req, res) {
     const pricingConfig = await getPricingConfig();
 
     // Format each tutor's details and create a unique profile URL.
+    const stats=await reviewStats(pool,result.rows.map(row=>row.user_id));
     const tutors = result.rows.map((row) => ({
       ...formatTutor(row, pricingConfig),
+      ...statsFor(stats,row.user_id),
       slug: makeSlug(row.full_name, row.user_id),
     }));
 
@@ -335,6 +339,7 @@ async function findTutorBySlug(slug) {
   // Return the tutor's formatted profile information.
   return {
     ...formatTutor(row, pricingConfig),
+    ...statsFor(await reviewStats(pool,[row.user_id]),row.user_id),
     slug: canonicalSlug,
   };
 }
@@ -391,8 +396,8 @@ async function getTutorExtras(req, res) {
       });
     }
 
-    // Keep reviews empty until review integration is implemented.
-    const reviews = [];
+    // Keep availability operational if review retrieval is temporarily unavailable.
+    const reviewPage = await publicReviews(pool,tutor.userId).catch(()=>({reviews:[],more:false,unavailable:true}));
 
     // Get the tutor's upcoming availability, limited to 20 slots.
     const result = await pool.query(
@@ -426,7 +431,9 @@ async function getTutorExtras(req, res) {
     // Return the tutor's reviews and availability information.
     return res.json({
       success: true,
-      reviews,
+      reviews:reviewPage.reviews,
+      reviewMore:reviewPage.more,
+      reviewUnavailable:reviewPage.unavailable===true,
       availability,
     });
   } catch (error) {
