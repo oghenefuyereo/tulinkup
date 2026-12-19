@@ -43,6 +43,7 @@ function createContentSharing({db,scope,env=process.env}){
   if(["post","course","preview","certificate"].includes(r.kind)&&["repost","intent"].includes(r.action)){
    const current=await query("target",r.kind,r.id,{});
    if(!postEnabled(current.target,env))fail("P0404");
+   if(r.action==="repost"&&r.kind==="post"&&current.target.authorId!=null&&String(current.target.authorId)===String(actor))fail("42501");
   }
   const result=await query(r.action,r.kind,r.id,r.data);
   if(result.target){

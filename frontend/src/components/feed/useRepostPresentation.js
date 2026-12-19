@@ -1,15 +1,24 @@
 "use client";
 import {useCallback,useEffect,useState,useRef} from "react";
 import {sharingRequest} from "@/lib/contentSharing.mjs";
+import {statusFromTarget} from "@/lib/postSharingPresentation.mjs";
 export function targetKey(kind,id){return kind+":"+String(id);}
 export function useSharingStatuses(targets,enabled=true,viewer=""){
  const key=JSON.stringify([...new Map(targets.map(t=>[targetKey(t.kind,t.id),{kind:t.kind,id:String(t.id)}])).values()]);
  const [state,setState]=useState({key:"",viewer:"",values:{}}),[version,setVersion]=useState(0);
  useEffect(()=>{
-  const sync=()=>setVersion(v=>v+1);
-  window.addEventListener("tulinkup:reposts",sync);
-  return()=>window.removeEventListener("tulinkup:reposts",sync);
- },[]);
+  const sync=e=>{
+   const detail=e.detail, updated=statusFromTarget(detail?.state);
+   if(updated&&detail?.kind&&detail?.id){
+    const k=targetKey(detail.kind,detail.id);
+    setState(prev=>prev.viewer===viewer&&prev.key===key&&Object.hasOwn(prev.values,k)?{...prev,values:{...prev.values,[k]:updated}}:prev);
+   }
+   setVersion(v=>v+1);
+  };
+  const refresh=()=>setVersion(v=>v+1);
+  window.addEventListener("tulinkup:reposts",sync);window.addEventListener("focus",refresh);
+  return()=>{window.removeEventListener("tulinkup:reposts",sync);window.removeEventListener("focus",refresh);};
+ },[key,viewer]);
  useEffect(()=>{
   if(!enabled)return;
   const targets=JSON.parse(key);if(!targets.length)return;

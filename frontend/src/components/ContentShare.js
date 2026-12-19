@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useAuth} from "@/context/AuthContext";
 import {sharingLinks,sharingRequest} from "@/lib/contentSharing.mjs";
 import {listConversations,sendMessage} from "@/lib/messagingApi";
+import {sharingControls,statusFromTarget,statusSignature} from "@/lib/postSharingPresentation.mjs";
 import {FeedIcon} from "./feed/CommunityPostUI";
 
 const channels=[["whatsapp","WhatsApp"],["facebook","Facebook"],["linkedin","LinkedIn"],["x","X"],["telegram","Telegram"],["email","Email"]];
@@ -10,34 +11,38 @@ const action="flex min-h-11 w-full min-w-0 flex-col sm:flex-row items-center jus
 const option="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold hover:bg-slate-100 disabled:opacity-50";
 export default function ContentShare(props){
  const {user}=useAuth();
- return <ShareMenu key={String(user?.userId??user?.id??"guest")+":"+props.kind+":"+props.id} signedIn={Boolean(user)} {...props}/>;
+ return <ShareMenu key={String(user?.userId??user?.id??"guest")+":"+props.kind+":"+props.id} signedIn={Boolean(user)} viewerId={String(user?.userId??user?.id??"")} {...props}/>;
 }
-function ShareMenu({kind,id,label="Share",compact=false,status, signedIn}){
+function ShareMenu({kind,id,label="Share",compact=false,status,signedIn,viewerId,authorId,isOwner=false}){
  const [state,setState]=useState(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [mode,setMode]=useState("share"),[thoughts,setThoughts]=useState(""),[compose,setCompose]=useState(false),[conversations,setConversations]=useState(null),[recipient,setRecipient]=useState("");
  const [toast,setToast]=useState("");const timer=useRef(null),dialog=useRef(null),lock=useRef(false),trigger=useRef(null);
- const key={kind,id:String(id)}, own=state?state.own:status?.own, target=state?.target;
+ const [local,setLocal]=useState(null);
+ const signature=statusSignature(status);
+ const currentStatus=local?.base===signature?local.status:status;
+ const {own,canRepost,canShare}=sharingControls({kind,authorId,viewerId,isOwner,signedIn,status:currentStatus});
+ const key={kind,id:String(id)}, target=state?.target;
  const links=target?.canShare?sharingLinks(window.location.origin,target.path,target.title):null;
- const canRepost=kind!=="company"&&kind!=="preview"&&signedIn&&(status===undefined||status?.canRepost||status?.own);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  useEffect(()=>{
-  const sync=e=>{if(e.detail?.kind===kind&&e.detail?.id===String(id))setState(e.detail.state??null);};
+  const sync=e=>{if(e.detail?.kind===kind&&e.detail?.id===String(id)&&e.detail.state){setState(e.detail.state);setLocal({base:signature,status:statusFromTarget(e.detail.state)});}};
   window.addEventListener("tulinkup:reposts",sync);return()=>window.removeEventListener("tulinkup:reposts",sync);
- },[kind,id]);
+ },[kind,id,signature]);
  function flash(message){clearTimeout(timer.current);setToast(message);timer.current=setTimeout(()=>setToast(""),3200);}
  function close(){dialog.current?.close();trigger.current?.focus();}
  async function open(next,e){
   if(lock.current)return;trigger.current=e.currentTarget;setMode(next);setCompose(false);setThoughts("");setConversations(null);setRecipient("");setNotice("");setState(null);
   dialog.current?.showModal();lock.current=true;setBusy(true);
-  try{setState(await sharingRequest({action:"target",...key}));}
+  try{const data=await sharingRequest({action:"target",...key});setState(data);setLocal({base:signature,status:statusFromTarget(data)});}
   catch(e){setNotice(e.message);}finally{setBusy(false);lock.current=false;}
  }
  const intent=channel=>void sharingRequest({action:"intent",...key,channel}).catch(()=>{});
  async function mutation(action,text=thoughts){
   if(lock.current)return;lock.current=true;setBusy(true);setNotice("");
   try{
-   await sharingRequest({action,...key,...(action==="repost"?{thoughts:text}:{})});
-   const updated=await sharingRequest({action:"target",...key}).catch(()=>null);
+   const result=await sharingRequest({action,...key,...(action==="repost"?{thoughts:text}:{})});
+   const fallback={...state,own:action==="undo"?null:result.own,count:Math.max(0,(Number(state?.count)||0)+(action==="undo"?-1:state?.own?0:1))};
+   const updated=await sharingRequest({action:"target",...key}).catch(()=>fallback);
    window.dispatchEvent(new CustomEvent("tulinkup:reposts",{detail:{...key,state:updated}}));
    close();flash(action==="undo"?"Repost removed.":"Reposted to the Learning Feed.");
   }catch(e){setNotice(e.message);}finally{setBusy(false);lock.current=false;}
@@ -55,9 +60,9 @@ function ShareMenu({kind,id,label="Share",compact=false,status, signedIn}){
  }
  const shareButton=<button type="button" className={compact?action+" text-[#68758c]":"btn-secondary"} onClick={e=>open("share",e)} aria-label={label}><FeedIcon name="share"/><span>{compact?"Share":label}</span></button>;
  const repostButton=canRepost?<button type="button" className={compact?action+" "+(own?"text-emerald-700":"text-[#68758c]"):"btn-secondary "+(own?"text-emerald-700":"")} aria-pressed={Boolean(own)} onClick={e=>open("repost",e)}><FeedIcon name="repeat"/><span>{own?"Reposted":"Repost"}</span></button>:null;
- if(status===null&&compact)return null;
+ if(currentStatus===null&&compact)return null;
  return <>
-  {compact?<>{repostButton}{status?.canShare!==false&&shareButton}</>:<div className="flex flex-wrap gap-2">{shareButton}{repostButton}</div>}
+  {compact?<>{repostButton}{canShare&&shareButton}</>:<div className="flex flex-wrap gap-2">{shareButton}{repostButton}</div>}
   <dialog ref={dialog} onClick={e=>{if(e.target===dialog.current)close();}} onCancel={e=>{e.preventDefault();close();}} aria-label={mode==="share"?label:"Repost options"}
    className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-white p-5 text-[#17233d] shadow-xl backdrop:bg-slate-900/50 sm:inset-0 sm:m-auto sm:h-fit sm:max-w-md sm:rounded-2xl">
    <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">

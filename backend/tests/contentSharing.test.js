@@ -57,3 +57,16 @@ test("batch status applies feature flags and uses authenticated actor and scope"
  assert.deepEqual(data.statuses,[{kind:"post",id:"1",postType:"text",count:2}]);
  assert.deepEqual(args[1],["stage","9","status",null,null,JSON.stringify({targets:request.targets})]);
 });
+test("author can externally share own community post but cannot repost it even with thoughts",async()=>{
+ const calls=[];
+ const service=createContentSharing({scope:"stage",env,db:{query:async(...a)=>{
+  calls.push(a[1]);return {rows:[{result:a[1][2]==="target"?{target:{kind:"post",id:"1",postType:"text",authorId:"9",canShare:true,canRepost:String(a[1][1])!=="9"}}:{saved:true}}]};
+ }}});
+ const user={role:"student",userId:9};
+ await assert.rejects(()=>service.execute(user,{action:"repost",kind:"post",id:"1",thoughts:""}),{code:"42501"});
+ await assert.rejects(()=>service.execute(user,{action:"repost",kind:"post",id:"1",thoughts:"My thoughts"}),{code:"42501"});
+ assert.equal(calls.every(c=>c[2]==="target"),true);
+ assert.equal((await service.execute(user,{action:"intent",kind:"post",id:"1",channel:"copy"})).saved,true);
+ assert.equal((await service.execute(user,{action:"intent",kind:"post",id:"1",channel:"message"})).saved,true);
+ assert.equal((await service.execute({role:"student",userId:"10"},{action:"repost",kind:"post",id:"1",thoughts:""})).saved,true);
+});
