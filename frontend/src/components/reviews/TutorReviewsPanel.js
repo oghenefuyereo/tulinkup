@@ -13,7 +13,7 @@ function ReviewItem({review,owner,canReport,onChanged}){
  return <article className="space-y-2 border-t border-[#edf0f5] pt-4 first:border-0">
   <div className="flex flex-wrap justify-between gap-2"><span className="font-bold">{review.student}</span><span aria-label={review.rating+" out of 5"} className="text-amber-600">{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span></div>
   <p className="text-xs text-[#68758c]">{review.session_type==="group"?"Group live class":"One-on-one tutoring"} · {new Date(review.created_at).toLocaleDateString("en-CA")}</p>
-  <p className="whitespace-pre-wrap break-words text-sm">{review.comment}</p>
+  {review.comment?.trim()&&<p className="whitespace-pre-wrap break-words text-sm">{review.comment}</p>}
   {review.reply&&<div className="mt-2 rounded-xl bg-[#f4f7fc] p-3"><p className="text-sm font-semibold">Tutor response</p><p className="whitespace-pre-wrap break-words text-sm">{review.reply}</p></div>}
   <div className="flex gap-2">
    {owner&&<button type="button" className={button} onClick={()=>{setAction("reply");setValue(review.reply||"");setMessage("");}}>{review.reply?"Edit response":"Respond"}</button>}

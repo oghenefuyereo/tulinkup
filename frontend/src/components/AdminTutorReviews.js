@@ -12,7 +12,7 @@ function ModerationItem({review,onDone}){
  return <article className="space-y-3 rounded-xl border border-[#dbe2ed] bg-white p-4">
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{review.tutor} · {review.rating}/5</h2><span className="text-sm font-semibold">{review.hidden?"Hidden":"Published"} · {review.report_count} open reports</span></div>
   <p className="text-xs text-[#68758c]">{review.session_type==="group"?"Group live class":"One-on-one tutoring"} · {new Date(review.created_at).toLocaleDateString("en-CA")}</p>
-  <p className="whitespace-pre-wrap break-words">{review.comment}</p>
+  {review.comment?.trim()?<p className="whitespace-pre-wrap break-words">{review.comment}</p>:<p className="text-sm text-[#68758c]">Star rating only</p>}
   {review.reply&&<div className="rounded-lg bg-slate-50 p-3"><p className="font-semibold text-sm">Tutor response</p><p className="whitespace-pre-wrap break-words text-sm">{review.reply}</p></div>}
   {review.reasons?.length>0&&<div className="rounded-lg bg-amber-50 p-3 text-sm"><p className="font-semibold">Open report reasons (up to 10)</p><ul className="list-disc pl-5">{review.reasons.map((r,i)=><li key={i} className="whitespace-pre-wrap break-words">{r}</li>)}</ul></div>}
   <label className="block text-sm font-semibold">Moderation reason<textarea rows={3} maxLength={800} value={note} onChange={e=>setNote(e.target.value)} className="mt-1 block w-full rounded-lg border p-2" placeholder="Required for any action"/></label>

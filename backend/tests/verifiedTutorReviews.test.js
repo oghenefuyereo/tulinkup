@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const {parse,publicReviews,reviewStats,statsFor,runReview,queueReviewReminders}=require("../src/services/verifiedTutorReviews");
 const session={sessionType:"one_on_one",sessionId:"42"};
 test("review request validation rejects unverified legacy submission and malformed values",()=>{
- for(const body of [{tutorId:"2",rating:5,comment:"Good"}, {...session,action:"save",rating:"5",comment:"Good"},{...session,action:"save",rating:0,comment:"Good"},{...session,action:"save",rating:5,comment:"  "},{...session,action:"save",rating:5,comment:"x".repeat(801)},{...session,sessionId:"9223372036854775808",action:"inspect"},{...session,sessionType:"meeting",action:"inspect"},{action:"admin_list",offset:-1,filter:"all"}])assert.throws(()=>parse(body),{statusCode:400});
+ for(const body of [{tutorId:"2",rating:5,comment:"Good"}, {...session,action:"save",rating:"5",comment:"Good"},{...session,action:"save",rating:0,comment:"Good"},{...session,action:"save",rating:5,comment:42},{...session,action:"save",rating:5,comment:"x".repeat(801)},{...session,sessionId:"9223372036854775808",action:"inspect"},{...session,sessionType:"meeting",action:"inspect"},{action:"admin_list",offset:-1,filter:"all"}])assert.throws(()=>parse(body),{statusCode:400});
  assert.deepEqual(parse({...session,action:"save",rating:5,comment:" Excellent ",tutorId:"999"}),{action:"save",data:{...session,rating:5,comment:"Excellent"}});
 });
 test("student authorization, session references and scope are server controlled",async()=>{
@@ -24,3 +24,12 @@ test("public review pagination and aggregate mapping",async()=>{
  assert.deepEqual(statsFor(stats,2),{rating:4.5,reviewCount:2});assert.deepEqual(statsFor(stats,3),{rating:null,reviewCount:0});
 });
 test("reminders call scope-bound RPC",async()=>{await queueReviewReminders({query:async(sql,params)=>{assert.match(sql,/verified_review_due_reminders/);assert.equal(params.length,1);}});});
+
+test("optional comment supports omitted, empty, whitespace and explicit clear without weakening rating validation",()=>{
+ const base={...session,action:"save",rating:4};
+ assert.deepEqual(parse(base),{action:"save",data:{...session,rating:4}});
+ for(const comment of ["","  \n  ",null])assert.deepEqual(parse({...base,comment}),{action:"save",data:{...session,rating:4,comment:""}});
+ for(const comment of [false,{},[],"x".repeat(801)])assert.throws(()=>parse({...base,comment}),{statusCode:400});
+ for(const rating of [undefined,0,6,3.5,"4"])assert.throws(()=>parse({...base,rating}),{statusCode:400});
+ assert.throws(()=>parse({action:"report",reviewId:"00000000-0000-0000-0000-000000000001",text:""}),{statusCode:400});
+});

@@ -13,8 +13,12 @@ function parse(b) {
   if(!["one_on_one","group"].includes(b.sessionType)||!id(b.sessionId))fail();
   const data={sessionType:b.sessionType,sessionId:b.sessionId};
   if(action==="save"){
-   if(!Number.isInteger(b.rating)||b.rating<1||b.rating>5||!text(b.comment))fail();
-   Object.assign(data,{rating:b.rating,comment:b.comment.trim()});
+   if(!Number.isInteger(b.rating)||b.rating<1||b.rating>5)fail();
+   data.rating=b.rating;
+   if(Object.hasOwn(b,"comment")){
+    if(b.comment!==null&&(typeof b.comment!=="string"||b.comment.length>800))fail();
+    data.comment=(b.comment??"").trim();
+   }
   }
   return {action,data};
  }

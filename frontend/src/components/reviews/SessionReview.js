@@ -4,14 +4,14 @@ import {reviewAction} from "./reviewApi";
 const button="rounded-xl border border-[#dbe2ed] px-4 py-2 text-sm font-semibold text-[#26469b] hover:bg-[#eef3ff] disabled:opacity-50";
 export default function SessionReview({sessionType,sessionId}){
  const [open,setOpen]=useState(false),[eligible,setEligible]=useState(null),[existing,setExisting]=useState(null);
- const [rating,setRating]=useState(5),[comment,setComment]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);
+ const [rating,setRating]=useState(0),[comment,setComment]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);
  async function inspect(){
   setOpen(true);setBusy(true);setError("");setSaved(false);
-  try{const data=await reviewAction({action:"inspect",sessionType,sessionId:String(sessionId)});setEligible(data.eligible);setExisting(data.review);setRating(data.review?.rating||5);setComment(data.review?.comment||"");}
+  try{const data=await reviewAction({action:"inspect",sessionType,sessionId:String(sessionId)});setEligible(data.eligible);setExisting(data.review);setRating(data.review?.rating||0);setComment(data.review?.comment||"");}
   catch(e){setEligible(null);setError(e.message);}finally{setBusy(false);}
  }
  async function submit(e){
-  e.preventDefault();setBusy(true);setError("");setSaved(false);
+  e.preventDefault();if(!Number.isInteger(rating)||rating<1||rating>5)return;setBusy(true);setError("");setSaved(false);
   try{const data=await reviewAction({action:"save",sessionType,sessionId:String(sessionId),rating,comment});if(!data.eligible)throw Error("This session is not eligible for a review.");setExisting(data.review);setSaved(true);}
   catch(e){setError(e.message);}finally{setBusy(false);}
  }
@@ -23,14 +23,14 @@ export default function SessionReview({sessionType,sessionId}){
    {eligible===null&&!busy&&<button type="button" className={button} onClick={inspect}>Retry</button>}
    {eligible===false&&<p className="text-sm text-[#68758c]">Only completed sessions you booked, or completed group classes with recorded attendance, are eligible.</p>}
    {eligible===true&&<form onSubmit={submit} className="space-y-3">
-    <fieldset disabled={busy}><legend className="text-sm font-semibold">Rating</legend><div className="flex flex-wrap gap-1">
+    <fieldset disabled={busy}><legend className="text-sm font-semibold">Rating (required)</legend><div className="flex flex-wrap gap-1">
      {[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={n+" stars"} aria-pressed={rating===n} onClick={()=>setRating(n)} className={"rounded px-2 text-2xl "+(n<=rating?"text-amber-500":"text-slate-400")}>{n<=rating?"★":"☆"}</button>)}
-    </div><p className="text-xs">{rating} out of 5</p></fieldset>
-    <label className="block text-sm font-semibold">Review<textarea className="mt-1 w-full rounded-lg border border-[#dbe2ed] p-2" rows={4} value={comment} maxLength={800} required disabled={busy} onChange={e=>setComment(e.target.value)} /></label>
-    <p className="text-xs text-[#68758c]">Your review is public under “Verified student”. Do not share personal details. {comment.length}/800</p>
+    </div><p className="text-xs">{rating?rating+" out of 5":"Select a star rating"}</p></fieldset>
+    <label className="block text-sm font-semibold">Written review (optional)<textarea className="mt-1 w-full rounded-lg border border-[#dbe2ed] p-2" rows={4} value={comment} maxLength={800} placeholder="Share feedback if you wish" disabled={busy} onChange={e=>setComment(e.target.value)} /></label>
+    <p className="text-xs text-[#68758c]">You can submit stars alone and add feedback later. Your rating and any review are public under “Verified student”. Do not share personal details. {comment.length}/800</p>
     {existing?.hidden&&<p className="text-sm text-amber-800">This review is hidden by moderation. Editing will not republish it.</p>}
-    <button type="submit" disabled={busy||!comment.trim()} className="rounded-xl bg-[#26469b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy?"Saving…":existing?"Save changes":"Submit review"}</button>
-    {saved&&<p role="status" className="text-sm text-green-700">Your review was saved.</p>}
+    <button type="submit" disabled={busy||rating<1||rating>5} className="rounded-xl bg-[#26469b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy?"Saving…":existing?"Save changes":comment.trim()?"Submit review":"Submit rating"}</button>
+    {saved&&<p role="status" className="text-sm text-green-700">Your rating was saved.</p>}
    </form>}
   </div>}
  </div>;
